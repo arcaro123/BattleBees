@@ -18,8 +18,39 @@ jobs:
           python-version: "3.12"
       - name: Compilar a WebAssembly
         run: |
-          pip install pygbag
+          pip install pygbag==0.9.3
           python -m pygbag --build --app_name BattleBees --title "The BattleBees" .
+      - name: Adaptar el llenç a mòbils i ordinadors
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          compile(Path("main.py").read_bytes(), "main.py", "exec")
+          p = Path("build/web/index.html")
+          s = p.read_text(encoding="utf-8")
+          for key, value in (("fb_ar", "2.0"), ("fb_width", '"1080"'), ("fb_height", '"540"')):
+              s, count = re.subn(r"("+key+r"\s*:\s*)(?:\"[^\"]*\"|[\d.]+)", lambda m: m[1] + value, s, count=1)
+              assert count == 1, key
+          s = re.sub(r'<meta name="viewport"[^>]*>', "", s)
+          assert "</head>" in s
+          s = s.replace("</head>", '''<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<style id="battlebees-responsive">
+          html, body {
+            width: 100%; height: 100%; margin: 0; padding: 0;
+            overflow: hidden; overscroll-behavior: none;
+            background: #181412 !important;
+          }
+          #canvas {
+            position: fixed !important; inset: 0 !important; margin: auto !important;
+            width: min(100vw, 200vh) !important;
+            height: min(50vw, 100vh) !important;
+            width: min(100vw, 200dvh) !important;
+            height: min(50vw, 100dvh) !important;
+            padding: 0 !important; border: 0 !important;
+            touch-action: none; image-rendering: pixelated;
+          }
+          </style>\n</head>''', 1)
+          p.write_text(s, encoding="utf-8")
+          PY
       - name: Publicar a GitHub Pages (branca gh-pages)
         uses: JamesIves/github-pages-deploy-action@v4
         with:

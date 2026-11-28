@@ -4042,7 +4042,7 @@ import time as _time
 import json
 import shutil
 
-W, H = 1000, 540
+W, H = 1080, 540  # format panoràmic 2:1
 STEP = 1.0 / 60.0                      # pas de lògica fix (60 Hz): partida determinista
 screen = None
 clock = None
@@ -5010,6 +5010,10 @@ def load_images_iter(progress=None, out=None):
     rest = [(n, v) for n, v in spr.items() if not n.startswith(("ally_", "enemy_"))]
     for n_, (n, v) in enumerate(rest):
         img[n] = [surf(f) for f in v] if isinstance(v, list) else surf(v)
+        # Eixampla només les capes de fons i el panell, no els personatges.
+        if (n.startswith("bg_") or n == "ui_panel") and isinstance(img[n], pygame.Surface):
+            if img[n].get_width() == 1000:
+                img[n] = pygame.transform.scale(img[n], (W, img[n].get_height()))
         if n_ % 15 == 0:
             yield 0.8 + 0.2 * n_ / max(1, len(rest))
     if out is None:
@@ -8625,9 +8629,10 @@ class Game(GameUI):
         self.tip = 0
         self.cap = None
         self.result = None
-        self.btn_units = [pygame.Rect(8 + i * 100, UI_Y + 10, 94, 84) for i in range(DECK_MAX)]
-        self.btn_wild = pygame.Rect(8 + 6 * 100, UI_Y + 10, 94, 84)
-        self.btn_wallet = pygame.Rect(724, UI_Y + 10, 112, 84)
+        slot_step = (W - 300) // 7
+        self.btn_units = [pygame.Rect(8 + i * slot_step, UI_Y + 10, slot_step - 6, 84) for i in range(DECK_MAX)]
+        self.btn_wild = pygame.Rect(8 + 6 * slot_step, UI_Y + 10, slot_step - 6, 84)
+        self.btn_wallet = pygame.Rect(W - 276, UI_Y + 10, 112, 84)
         self.btn_cannon = pygame.Rect(W - 150, UI_Y + 10, 140, 84)
         self.btn_speed = pygame.Rect(W // 2 - 62, 6, 56, 26)
         self.btn_pause = pygame.Rect(W // 2 + 6, 6, 56, 26)
