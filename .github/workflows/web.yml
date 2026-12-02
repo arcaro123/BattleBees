@@ -49,6 +49,18 @@ jobs:
             touch-action: none; image-rendering: pixelated;
           }
           </style>\n</head>''', 1)
+          # Versioned archive URLs prevent browsers from reusing an older game build.
+          import os
+          version = os.environ["GITHUB_SHA"][:12]
+          for suffix in (".apk", ".tar.gz"):
+              original = "battlebees" + suffix
+              versioned = "battlebees-" + version + suffix
+              archive = p.parent / original
+              assert archive.is_file(), original
+              archive.rename(p.parent / versioned)
+              s = s.replace(original, versioned)
+          s, count = re.subn(r'(archive\s*:\s*)"battlebees"', lambda m: m[1] + '"battlebees-' + version + '"', s, count=1)
+          assert count == 1, "archive"
           p.write_text(s, encoding="utf-8")
           PY
       - name: Publicar a GitHub Pages (branca gh-pages)

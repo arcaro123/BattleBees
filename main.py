@@ -6015,7 +6015,15 @@ class GameUI:
         full_ = len(self.cats) >= self.bee_cap()
         txt("Abelles: %d/%d" % (len(self.cats), self.bee_cap()), 262, 45, FONT_S, (250, 120, 100) if full_ else (176, 214, 150))
         # velocitat i pausa
-        for r, label in ((self.btn_speed, f"x{self.speed}"), (self.btn_pause, "II")):
+        if self.stage.get("survival"):
+            for speed, r in enumerate(self.btn_surv_speeds, 1):
+                active = speed == self.speed
+                button(r, C_PRI if active else C_BTN)
+                txt(f"x{speed}", r.centerx, r.centery, FONT_S, (252, 250, 236) if active else C_DARK, center=True, shadow=False)
+            controls = ((self.btn_pause, "II"),)
+        else:
+            controls = ((self.btn_speed, f"x{self.speed}"), (self.btn_pause, "II"))
+        for r, label in controls:
             button(r, C_BTN)
             txt(label, r.centerx, r.centery, FONT, C_DARK, center=True, shadow=False)
         for i, (r, lab, tot) in enumerate(((self.btn_abil[0], "[Q] Eixam", self.swarm_cd()), (self.btn_abil[1], "[E] Cura", self.heal_cd()))):
@@ -6557,6 +6565,12 @@ class GameUI:
         self.ui_button(sr, "Supervivència" if okS else "Bloquejat", self.begin_survival, okS, FONT_S)
         best = int(self.sv.get("surv_best", 0))
         txt("Rècord %d:%02d" % (best // 60, best % 60) if okS else "Supera 3 nivells", sr.centerx, sr.bottom + 12, FONT_S, C_TXT, center=True)
+        if okS:
+            txt("Velocitat:", 818, H - 24, FONT_S, C_TXT, center=True)
+            for speed in (1, 2, 3):
+                rr = pygame.Rect(862 + (speed - 1) * 65, H - 42, 60, 36)
+                self.ui_button(rr, f"x{speed}", lambda speed=speed: setattr(self, "survival_speed", speed), True, FONT_S,
+                               "primary" if self.survival_speed == speed else "normal")
         txt("Consumibles:", 540, 404, FONT, C_TXT)
         for i, it in enumerate(SHOP_ITEMS):
             rr = pygame.Rect(540 + i * 112, 426, 106, 56)
@@ -8635,6 +8649,7 @@ class Game(GameUI):
         self.btn_wallet = pygame.Rect(W - 276, UI_Y + 10, 112, 84)
         self.btn_cannon = pygame.Rect(W - 150, UI_Y + 10, 140, 84)
         self.btn_speed = pygame.Rect(W // 2 - 62, 6, 56, 26)
+        self.btn_surv_speeds = [pygame.Rect(W // 2 - 130 + i * 44, 6, 40, 26) for i in range(3)]
         self.btn_pause = pygame.Rect(W // 2 + 6, 6, 56, 26)
         self.stage_i = 0
         self.stage = STAGES[0]
@@ -8645,6 +8660,7 @@ class Game(GameUI):
         self.flash = 0.0
         self.paused = False
         self.speed = 1
+        self.survival_speed = 1
         self.confirm_reset = False
         self.mpage = self.spage = self.upage = self.epage = self.bpage = self.rpage = 0
         rr = random.Random(4)
@@ -9196,7 +9212,13 @@ class Game(GameUI):
 
     def toggle_speed(self):
         max_speed = 3 if self.stage.get("survival") else 2
-        self.speed = self.speed % max_speed + 1
+        self.set_battle_speed(self.speed % max_speed + 1)
+
+    def set_battle_speed(self, speed):
+        if self.stage.get("survival"):
+            self.speed = self.survival_speed = max(1, min(3, speed))
+        else:
+            self.speed = max(1, min(2, speed))
 
     def abandon(self):
         if self.stage.get("survival") or (self.stage.get("boss") and not self.headless):
@@ -9223,7 +9245,9 @@ class Game(GameUI):
             return
         self.stage_i = i
         self.stage = stage or STAGES[i]
-        if not self.stage.get("survival") and self.speed > 2:
+        if self.stage.get("survival"):
+            self.set_battle_speed(self.survival_speed)
+        elif self.speed > 2:
             self.speed = 2
         self.deck = [BEE_BY_KEY[k] for k in self.sv["deck"]]
         self.daytag = "day"
@@ -10720,10 +10744,15 @@ async def _main_inner():
                         if not g.click(ev.pos):
                             g.dlg_advance()
                     elif g.state == "play" and not g.paused and not g.modal:
-                        if g.btn_speed.collidepoint(ev.pos):
-                            g.toggle_speed()
-                        elif g.btn_pause.collidepoint(ev.pos):
+                        if g.btn_pause.collidepoint(ev.pos):
                             g.toggle_pause()
+                        elif g.stage.get("survival"):
+                            for speed, r in enumerate(g.btn_surv_speeds, 1):
+                                if r.collidepoint(ev.pos):
+                                    g.set_battle_speed(speed)
+                                    break
+                        elif g.btn_speed.collidepoint(ev.pos):
+                            g.toggle_speed()
                         for i, r in enumerate(g.btn_units):
                             if r.collidepoint(ev.pos):
                                 g.spawn_bee(i)
