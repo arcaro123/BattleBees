@@ -4172,6 +4172,8 @@ for _b in BEE_UNITS:
 UPG_BASE = {"common": 80, "rare": 160, "legend": 320}
 
 ENEMIES = {
+    "eternal_guardian": dict(name="Guardià de l'Eternitat", sprite="royal_spawn", scale=1.65, hp=12000, atk=90, range=35, speed=36, atkcd=1.8,
+                             kb=3, r=58, reward=1000, hover=0, ranged=False, style="bite"),
     "royal_larva": dict(name="Larva Reina", sprite="royal_spawn", scale=1.5, hp=15000, atk=58, range=30, speed=28, atkcd=1.3,
                         kb=5, r=56, reward=600, hover=0, ranged=False, style="crunch"),
     "royal_butterfly": dict(name="Papallona Reial", hp=9000, atk=62, range=170, speed=40, atkcd=1.4, kb=5, r=48, reward=700,
@@ -4798,7 +4800,7 @@ def bestiary_order():
         for k in stage_enemy_ids(s):
             if k not in order:
                 order.append(k)
-    for _k in ("royal_spawn", "royal_larva", "royal_butterfly"):
+    for _k in ("royal_spawn", "royal_larva", "royal_butterfly", "eternal_guardian"):
         if _k not in order:
             order.append(_k)
     return order
@@ -5043,6 +5045,18 @@ def load_images_iter(progress=None, out=None):
     pygame.draw.arc(tower, gold, (28, 64, 14, 16), 0, math.pi, 2)
     pygame.draw.rect(tower, light, (34, 70, 2, 10))
     img["base_hive_eternal"] = pygame.transform.scale(tower, (140, 180))
+    guardian = []
+    for frame in img["enemy_royal_spawn"]:
+        body = frame.copy()
+        body.fill((170, 140, 220, 255), special_flags=pygame.BLEND_RGBA_MULT)
+        art = pygame.Surface((body.get_width(), body.get_height() + 16), pygame.SRCALPHA)
+        art.blit(body, (0, 16))
+        x = body.get_width() // 2
+        pygame.draw.polygon(art, (45, 28, 54), [(x-17, 18), (x-20, 1), (x-8, 10), (x, 0), (x+8, 10), (x+20, 1), (x+17, 18)])
+        pygame.draw.polygon(art, (231, 179, 65), [(x-15, 16), (x-17, 4), (x-8, 13), (x, 3), (x+8, 13), (x+17, 4), (x+15, 16)])
+        pygame.draw.polygon(art, (91, 246, 223), [(x, 7), (x+4, 12), (x, 16), (x-4, 12)])
+        guardian.append(art)
+    img["enemy_eternal_guardian"] = guardian
     if out is None:
         out = {}
     out.update(img)
@@ -5392,6 +5406,8 @@ class Unit:
         self.last_c = (0, 0)
         self.last_fr = -1
         self.key = ("ally_" + d["key"]) if side == 0 else ("enemy_" + d.get("sprite", d["id"]))
+        if side == 1 and d["id"] == "eternal_guardian":
+            self.key = "enemy_eternal_guardian"
         if side == 0 and str(d["key"]).startswith("wild_"):
             self.key = "tamed_" + d.get("sprite", d["id"])
 
@@ -5422,6 +5438,11 @@ class Unit:
                 g.spawn_fx(self.pfx_name, self.x, self.y - self.d["hover"] - 30)
         if self.slow_t > 0:
             self.slow_t -= dt
+        if self.d.get("id") == "eternal_guardian":
+            self.stun_t = min(self.stun_t, 0.20)
+            self.kb_t = min(self.kb_t, 0.25)
+            self.kb_v = min(self.kb_v, 160)
+            self.slow_t = min(self.slow_t, 0.8)
         if self.stun_t > 0:
             self.stun_t -= dt
             return
@@ -6043,6 +6064,11 @@ class GameUI:
         txt("Abelles: %d/%d" % (len(self.cats), self.bee_cap()), 262, 45, FONT_S, (250, 120, 100) if full_ else (176, 214, 150))
         # velocitat i pausa
         if self.stage.get("survival"):
+            if self.surv_guardian is not None and not self.surv_guardian_won:
+                boss = self.surv_guardian
+                txt(f"GUARDIÀ DE L\'ETERNITAT  ·  FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, FONT_S, C_GOLD, center=True)
+                bar(W // 2 + 45, 67, 380, 14, max(0, boss.hp) / boss.max, C_RED)
+                txt(f"{max(0, int(boss.hp)):,} / {int(boss.max):,}", W // 2 + 45, 74, FONT_S, C_TXT, center=True)
             for speed, r in enumerate(self.btn_surv_speeds, 1):
                 active = speed == self.speed
                 button(r, C_PRI if active else C_BTN)
@@ -6314,6 +6340,11 @@ class GameUI:
             fl = pygame.Surface((W, UI_Y), pygame.SRCALPHA)
             fl.fill((255, 255, 255, max(0, min(255, int(190 * self.flash / 0.3)))))
             screen.blit(fl, (0, 0))
+        if self.stage.get("survival") and self.surv_guardian is not None and self.surv_guardian_windup > 0:
+            boss = self.surv_guardian
+            pulse = 0.5 + 0.5 * math.sin(self.anim * 15)
+            pygame.draw.ellipse(screen, (255, 166, 65), (int(boss.x - 185), GROUND - 5, 370, 45), 2 + int(pulse * 3))
+            txt("ONA D\'ENERGIA!", boss.x, GROUND - 120, FONT, C_GOLD, center=True)
         if self.banner[1] > 0 and self.state == "play":
             a_ = min(1.0, self.banner[1] / 0.8)
             txt(self.banner[0], W // 2, 96, FONT_B if len(self.banner[0]) < 22 else FONT_M,
@@ -6332,7 +6363,7 @@ class GameUI:
         screen.blit(veil, (0, 0))
         txt("HAS ARRIBAT ALS 15 MINUTS!", W // 2, 100, FONT_B, C_GOLD, center=True)
         for i, ln in enumerate(("Pots sortir ara i reclamar la recompensa,", "o continuar: la dificultat pujarà de cop.",
-                                "Minut 20: totes les abelles +1 nivell.", "Primer cop: Bastió de l\'Eternitat i 100 pol·len!")):
+                                "Minut 20: arriba el Guardià de l\'Eternitat!", "Recompensa del minut 20 i un premi extra si el derrotes.")):
             txt(ln, W // 2, 160 + i * 28, FONT, C_TXT, center=True)
         self.ui_button(pygame.Rect(W // 2 - 220, 290, 440, 58), "Sortir i reclamar la recompensa", self.surv_exit, True, FONT_M)
         self.ui_button(pygame.Rect(W // 2 - 220, 362, 440, 58), "Continuar (més difícil)", self.surv_continue, True, FONT_M)
@@ -8309,14 +8340,14 @@ class GameUI:
         pygame.draw.rect(screen, edge, panel, 3, border_radius=12)
         # --- capçalera
         if res.get("survival"):
-            txt("SUPERVIVÈNCIA", W // 2, 64, FONT_B, C_GOLD, center=True)
+            txt("GUARDIÀ DERROTAT!" if res.get("surv_guardian_won") else "SUPERVIVÈNCIA", W // 2, 64, FONT_B, C_GOLD, center=True)
             tm = int(res["time"])
             bt = int(self.sv.get("surv_best", 0))
             txt("Has aguantat %d:%02d" % (tm // 60, tm % 60), W // 2, 112, FONT_M, C_TXT, center=True)
             txt(("NOU RÈCORD!  " if res.get("record") else "Rècord: ") + "%d:%02d" % (bt // 60, bt % 60), W // 2, 146, FONT,
                 (250, 236, 180), center=True)
             if res.get("surv_special"):
-                txt("Totes les abelles que poden pujar: +1 nivell!", W // 2, 172, FONT_S, (150, 230, 150), center=True)
+                txt("Victòria: +5000 mel i +50 pol·len extra!" if res.get("surv_guardian_won") else "Totes les abelles que poden pujar: +1 nivell!", W // 2, 172, FONT_S, (150, 230, 150), center=True)
                 if res.get("surv_new"):
                     txt("BASTIÓ DE L\'ETERNITAT + 100 POL·LEN DESBLOQUEJATS!", W // 2, 192, FONT_S, C_GOLD, center=True)
         elif win:
@@ -8649,6 +8680,11 @@ class Game(GameUI):
         self.surv_hard = False
         self.surv15_done = self.surv20_done = False
         self.surv20_new = False
+        self.surv_guardian = None
+        self.surv_guardian_phase = 1
+        self.surv_guardian_timer = 8.0
+        self.surv_guardian_windup = 0.0
+        self.surv_guardian_won = False
         self.ui_floats = []
         self.hitstop = 0.0
         self.world = None
@@ -9331,6 +9367,11 @@ class Game(GameUI):
         self.surv_hard = False
         self.surv15_done = self.surv20_done = False
         self.surv20_new = False
+        self.surv_guardian = None
+        self.surv_guardian_phase = 1
+        self.surv_guardian_timer = 8.0
+        self.surv_guardian_windup = 0.0
+        self.surv_guardian_won = False
         self.t_full = 0.0
         self.air_spawned = 0
         self.shake = self.hitstop = 0.0
@@ -9724,6 +9765,60 @@ class Game(GameUI):
         self.save()
         return None
 
+    def start_survival_guardian(self):
+        # El guardià substitueix les hordes: no hereta els multiplicadors infinits.
+        living = [u for u in self.cats if u.hp > 0]
+        factors = {"flurry": 2.4, "crit": 1.3, "crush": 1.8, "royal": 1.3, "poison": 1.3}
+        dps = sum(u.d["atk"] * factors.get(u.d["style"], 1.0) / max(0.5, u.d["atkcd"]) for u in living)
+        # 38 segons aproximats de dany concentrat, amb límits per equips molt forts o petits.
+        hp = int(max(9000, min(200000, 38 * dps)))
+        health = sorted(u.max for u in living)
+        median = health[len(health) // 2] if health else 350
+        atk = max(35, min(230, int(median * 0.18)))
+        for e in self.enemies:
+            self.puff(e.x, e.y - 20, (150, 100, 185), 4)
+        self.enemies.clear()
+        self.haz.clear()
+        self.shots.clear()
+        self.events.clear()
+        d = dict(ENEMIES["eternal_guardian"], id="eternal_guardian", hp=hp, atk=atk)
+        boss = Unit(d, 1)
+        boss.cd = 2.0
+        self.enemies.append(boss)
+        self.surv_guardian = boss
+        self.money = float(self.max_money)
+        self.sv["surv_best"] = max(self.sv.get("surv_best", 0), self.time)
+        self.save()
+        self.banner_say("MINUT 20: EL GUARDIÀ DE L\'ETERNITAT!", "roar")
+
+    def update_survival_guardian(self, dt):
+        boss = self.surv_guardian
+        if boss.hp <= 0:
+            return
+        frac = boss.hp / boss.max
+        phase = 1 if frac > 0.70 else 2 if frac > 0.35 else 3
+        if phase != self.surv_guardian_phase:
+            self.surv_guardian_phase = phase
+            boss.d["atkcd"] = (1.8, 1.55, 1.35)[phase - 1]
+            self.banner_say(("GUARDIÀ", "FASE 2: RUPTURA", "FASE 3: ÚLTIMA RESISTÈNCIA")[phase - 1], "roar")
+        if self.surv_guardian_windup > 0:
+            self.surv_guardian_windup -= dt
+            if self.surv_guardian_windup <= 0:
+                # No esborra tot l\'eixam: només una part de les abelles properes.
+                nearby = sorted((u for u in self.cats if u.hp > 0 and abs(u.x - boss.x) <= 185), key=lambda u: abs(u.x - boss.x))
+                limit = (6, 8, 10)[phase - 1]
+                for u in nearby[:limit]:
+                    u.damage(min(240, u.max * (0.12, 0.16, 0.20)[phase - 1]))
+                    u.knock()
+                self.spawn_fx("fx_ring_big", boss.x, GROUND + 8, fps=12)
+                self.add_shake(0.25)
+                self.surv_guardian_timer = (10.0, 8.0, 6.5)[phase - 1]
+        else:
+            self.surv_guardian_timer -= dt
+            if self.surv_guardian_timer <= 0:
+                self.surv_guardian_windup = 2.0
+                sfx("warn")
+
     def update_level(self, dt):
         st = self.stage
         if st.get("survival"):
@@ -9746,8 +9841,13 @@ class Game(GameUI):
                     self.unlock_skin("eternal")
                     self.sv["pollen"] += 100
                 self.save()
-                self.banner_say("MINUT 20! Bastió de l\'Eternitat + 100 pol·len!" if self.surv20_new else "MINUT 20! Totes les abelles +1 nivell!", "roar")
+                self.start_survival_guardian()
                 self.add_shake(0.5)
+            if self.surv_guardian is not None:
+                self.update_survival_guardian(dt)
+                self.banner[1] = max(0.0, self.banner[1] - dt)
+                self.flash = max(0.0, self.flash - dt)
+                return
             self.surv_t -= dt
             if self.surv_t <= 0 and len(self.enemies) < st["cap"]:
                 self.surv_t = max(0.7 if t >= 1200 else 1.1, 5.0 - t / 70.0)
@@ -9833,7 +9933,7 @@ class Game(GameUI):
         return 600 if self.tame_elite(eid) else 180
 
     def tame_candidates(self):
-        return [k for k in bestiary_order() if k in self.sv["seen"] and k != "hornet_guard"]
+        return [k for k in bestiary_order() if k in self.sv["seen"] and k not in ("hornet_guard", "eternal_guardian")]
 
     def start_tame(self, eid):
         if self.sv["progress"] < MAIN_STAGES or self.sv.get("tame_job") or eid in self.sv["tamed"]:
@@ -9967,7 +10067,7 @@ class Game(GameUI):
         kills, tm = self.kills, self.time
         mel, pol, flags = self.mel_earned, 0, [False, False, False]
         i = self.stage_i
-        if win:
+        if win and not self.stage.get("survival"):
             mel += int(STAGE_REWARD[i][0] * (1 + 0.05 * self.hive_lv("reward")))
             flags = [True] + [self.star_check(c_) for c_ in stage_star_conds(i)]
             stars = sum(flags)
@@ -9998,6 +10098,9 @@ class Game(GameUI):
         if survival and kills > self.sv.get("surv_kills", 0):
             self.sv["surv_kills"] = kills
         if survival:
+            if self.surv_guardian_won:
+                mel += 5000
+                pol += 50
             mel += int(tm * 3)
             pol += int(tm // 150) + (10 if tm >= 900 else 0)
             if tm > self.sv.get("surv_best", 0):
@@ -10017,7 +10120,7 @@ class Game(GameUI):
         self.result = dict(win=win, mel=mel, pollen=pol, kills=kills, time=tm, flags=flags, dmg=dmg_list,
                            survival=survival, record=record,
                            hints=[] if win else self.lose_hint(), rescued=list(self.rescued_now),
-                           surv_special=bool(survival and self.surv20_done), surv_new=bool(survival and self.surv20_new))
+                           surv_special=bool(survival and self.surv20_done), surv_new=bool(survival and self.surv20_new), surv_guardian_won=bool(survival and self.surv_guardian_won))
         if win and self.stage.get("boss") and "royal_spawn" not in self.sv["seen"]:
             self.sv["seen"].append("royal_spawn")
         if not survival and not self.headless and (self.stage.get("boss") or (self.stage.get("finale") and win)):
@@ -10180,6 +10283,10 @@ class Game(GameUI):
                 sfx("die", 0.5)
         self.cats = [c for c in self.cats if c.hp > 0]
         self.enemies = [e for e in self.enemies if e.hp > 0]
+        if self.stage.get("survival") and self.surv_guardian is not None and self.surv_guardian.hp <= 0:
+            self.surv_guardian_won = True
+            self.finish(True)
+            return
         for u in self.cats:
             u.x = max(CAT_BASE_X, min(ENEMY_BASE_X - 50, u.x))
         for u in self.enemies:
@@ -10816,7 +10923,7 @@ async def _main_inner():
             elif g.state == "play" and not g.paused and not g.trans and not g.modal:
                 acc += dt * g.speed
                 n = 0
-                while acc >= STEP and n < (9 if g.speed == 3 else 6) and g.state == "play":
+                while acc >= STEP and n < (9 if g.speed == 3 else 6) and g.state == "play" and not g.modal and not g.trans:
                     g.update(STEP)
                     acc -= STEP
                     n += 1
