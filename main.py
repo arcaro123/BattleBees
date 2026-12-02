@@ -18,7 +18,7 @@ A la batalla:
   W (o clic)              -> millorar el rusc (més diners)
   ESPAI (o clic)          -> trompa de pol·len (quan estigui carregat)
   Q / E                   -> habilitats: Eixam (abelles gratis) / Cura
-  TAB                     -> velocitat x1 / x2 (x3 en supervivència)
+  TAB                     -> velocitat x1 / x2 (x4 en supervivència)
   ESC o P                 -> pausa (Continua / Abandona)
   F11                     -> pantalla completa
 """
@@ -4667,7 +4667,7 @@ TIPS = [
     ("Equipa fins a 5", "abelles abans de", "començar la batalla."),
     ("Si repeteixes una abella", "puja un nivell", "(màxim %d)." % MAX_LV),
     ("Guanya amb poc temps", "o sense trompa per", "aconseguir estrelles!"),
-    ("Prem TAB a la batalla", "per canviar la velocitat.", "x3 en supervivència!"),
+    ("Prem TAB a la batalla", "per canviar la velocitat.", "x4 en supervivència!"),
     ("Compra millores del", "rusc: més vida,", "diners i trompa!"),
     ("Cada dia: regal gratis", "i tres missions", "diàries noves."),
 ]
@@ -8711,7 +8711,7 @@ class Game(GameUI):
         self.btn_wallet = pygame.Rect(W - 276, UI_Y + 10, 112, 84)
         self.btn_cannon = pygame.Rect(W - 150, UI_Y + 10, 140, 84)
         self.btn_speed = pygame.Rect(W // 2 - 62, 6, 56, 26)
-        self.btn_surv_speeds = [pygame.Rect(W // 2 - 130 + i * 44, 6, 40, 26) for i in range(3)]
+        self.btn_surv_speeds = [pygame.Rect(W // 2 - 174 + i * 44, 6, 40, 26) for i in range(4)]
         self.btn_pause = pygame.Rect(W // 2 + 6, 6, 56, 26)
         self.stage_i = 0
         self.stage = STAGES[0]
@@ -9273,12 +9273,12 @@ class Game(GameUI):
             self.paused = not self.paused
 
     def toggle_speed(self):
-        max_speed = 3 if self.stage.get("survival") else 2
+        max_speed = 4 if self.stage.get("survival") else 2
         self.set_battle_speed(self.speed % max_speed + 1)
 
     def set_battle_speed(self, speed):
         if self.stage.get("survival"):
-            self.speed = self.survival_speed = max(1, min(3, speed))
+            self.speed = self.survival_speed = max(1, min(4, speed))
         else:
             self.speed = max(1, min(2, speed))
 
@@ -10923,7 +10923,7 @@ async def _main_inner():
             elif g.state == "play" and not g.paused and not g.trans and not g.modal:
                 acc += dt * g.speed
                 n = 0
-                while acc >= STEP and n < (9 if g.speed == 3 else 6) and g.state == "play" and not g.modal and not g.trans:
+                while acc >= STEP and n < max(6, 3 * g.speed) and g.state == "play" and not g.modal and not g.trans:
                     g.update(STEP)
                     acc -= STEP
                     n += 1
