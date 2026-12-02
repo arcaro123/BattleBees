@@ -18,7 +18,7 @@ A la batalla:
   W (o clic)              -> millorar el rusc (més diners)
   ESPAI (o clic)          -> trompa de pol·len (quan estigui carregat)
   Q / E                   -> habilitats: Eixam (abelles gratis) / Cura
-  TAB                     -> velocitat x1 / x2
+  TAB                     -> velocitat x1 / x2 (x3 en supervivència)
   ESC o P                 -> pausa (Continua / Abandona)
   F11                     -> pantalla completa
 """
@@ -4664,7 +4664,7 @@ TIPS = [
     ("Equipa fins a 5", "abelles abans de", "començar la batalla."),
     ("Si repeteixes una abella", "puja un nivell", "(màxim %d)." % MAX_LV),
     ("Guanya amb poc temps", "o sense trompa per", "aconseguir estrelles!"),
-    ("Prem TAB a la batalla", "per anar al doble", "de velocitat."),
+    ("Prem TAB a la batalla", "per canviar la velocitat.", "x3 en supervivència!"),
     ("Compra millores del", "rusc: més vida,", "diners i trompa!"),
     ("Cada dia: regal gratis", "i tres missions", "diàries noves."),
 ]
@@ -6015,7 +6015,7 @@ class GameUI:
         full_ = len(self.cats) >= self.bee_cap()
         txt("Abelles: %d/%d" % (len(self.cats), self.bee_cap()), 262, 45, FONT_S, (250, 120, 100) if full_ else (176, 214, 150))
         # velocitat i pausa
-        for r, label in ((self.btn_speed, "x2" if self.speed == 2 else "x1"), (self.btn_pause, "II")):
+        for r, label in ((self.btn_speed, f"x{self.speed}"), (self.btn_pause, "II")):
             button(r, C_BTN)
             txt(label, r.centerx, r.centery, FONT, C_DARK, center=True, shadow=False)
         for i, (r, lab, tot) in enumerate(((self.btn_abil[0], "[Q] Eixam", self.swarm_cd()), (self.btn_abil[1], "[E] Cura", self.heal_cd()))):
@@ -9195,7 +9195,8 @@ class Game(GameUI):
             self.paused = not self.paused
 
     def toggle_speed(self):
-        self.speed = 2 if self.speed == 1 else 1
+        max_speed = 3 if self.stage.get("survival") else 2
+        self.speed = self.speed % max_speed + 1
 
     def abandon(self):
         if self.stage.get("survival") or (self.stage.get("boss") and not self.headless):
@@ -9222,6 +9223,8 @@ class Game(GameUI):
             return
         self.stage_i = i
         self.stage = stage or STAGES[i]
+        if not self.stage.get("survival") and self.speed > 2:
+            self.speed = 2
         self.deck = [BEE_BY_KEY[k] for k in self.sv["deck"]]
         self.daytag = "day"
         self.surv_t, self.surv_boss = 2.0, 70.0
@@ -10753,7 +10756,7 @@ async def _main_inner():
             elif g.state == "play" and not g.paused and not g.trans and not g.modal:
                 acc += dt * g.speed
                 n = 0
-                while acc >= STEP and n < 6 and g.state == "play":
+                while acc >= STEP and n < (9 if g.speed == 3 else 6) and g.state == "play":
                     g.update(STEP)
                     acc -= STEP
                     n += 1
