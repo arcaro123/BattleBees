@@ -4536,7 +4536,8 @@ SKINS = [("classic", "Rusc clàssic", "Per defecte", "Sense avantatge"),
          ("tree", "Arbre vell", "Esdeveniment: Cap de setmana d'ambre", "El rusc es cura sol (+0,04%/s)"),
          ("mill", "Molí de mel", "Esdeveniment: Abelles potenciades", "+8% d'ingressos"),
          ("palace", "Palau reial", "Esdeveniment: setmanal", "-6% de recàrrega de les abelles"),
-         ("crypt", "Cripta fosca", "Missió: derrota el Tron de la Cria Reial", "+6% d'atac de les abelles")]
+         ("crypt", "Cripta fosca", "Missió: derrota el Tron de la Cria Reial", "+6% d'atac de les abelles"),
+         ("eternal", "Bastió de l'Eternitat", "Aguanta 20 min a Supervivència", "+20% vida del rusc i +10% atac")]
 SKIN_NAME = {k: n for k, n, _h, _a in SKINS}
 OLD_SKINS = {"ruby": "stone", "ice": "crystal", "gold": "castle", "forest": "tree", "night": "mill", "royal": "palace", "shadow": "crypt"}
 EVENT_GOALS = {"spot": ("Guanya 3 nivells amb una abella potenciada a l'equip", 3, "mill"),
@@ -4900,6 +4901,9 @@ def load_save():
         if "17" in d["stars"]:
             d["stars"]["23"] = d["stars"].pop("17")
     d["skins"] = list(dict.fromkeys(OLD_SKINS.get(x, x) for x in d.get("skins", ["classic"])))
+    if d.get("surv_best", 0) >= 1200 and "eternal" not in d["skins"]:
+        d["skins"].append("eternal")
+        d["pollen"] += 100
     _sk = OLD_SKINS.get(d.get("skin"), d.get("skin"))
     d["skin"] = _sk if _sk in d["skins"] else "classic"
     d["ver"] = SAVE_VERSION
@@ -5016,6 +5020,29 @@ def load_images_iter(progress=None, out=None):
                 img[n] = pygame.transform.scale(img[n], (W, img[n].get_height()))
         if n_ % 15 == 0:
             yield 0.8 + 0.2 * n_ / max(1, len(rest))
+    # Sprite propi de la torre de supervivència: compatible amb web sense Pillow.
+    tower = pygame.Surface((70, 90), pygame.SRCALPHA)
+    gold, light, dark = (218, 164, 56), (255, 227, 137), (34, 23, 40)
+    pygame.draw.rect(tower, dark, (10, 79, 50, 11))
+    pygame.draw.rect(tower, gold, (12, 81, 46, 3))
+    for x in (8, 48):
+        pygame.draw.rect(tower, dark, (x, 42, 14, 38))
+        pygame.draw.rect(tower, (63, 48, 80), (x + 2, 45, 10, 33))
+        pygame.draw.polygon(tower, gold, [(x - 1, 43), (x + 7, 27), (x + 15, 43)])
+        pygame.draw.line(tower, light, (x + 7, 30), (x + 1, 42))
+    pygame.draw.polygon(tower, dark, [(20, 80), (20, 31), (26, 22), (26, 13), (35, 3), (44, 13), (44, 22), (50, 31), (50, 80)])
+    pygame.draw.rect(tower, (80, 57, 98), (23, 31, 24, 48))
+    pygame.draw.rect(tower, (47, 34, 64), (40, 31, 7, 48))
+    pygame.draw.polygon(tower, gold, [(20, 33), (26, 24), (25, 14), (31, 19), (35, 5), (39, 19), (45, 14), (44, 24), (50, 33)])
+    pygame.draw.line(tower, light, (26, 24), (35, 7), 2)
+    pygame.draw.polygon(tower, (36, 206, 201), [(35, 32), (43, 42), (35, 54), (27, 42)])
+    pygame.draw.polygon(tower, (157, 255, 237), [(35, 32), (35, 48), (27, 42)])
+    for y in (58, 65):
+        pygame.draw.line(tower, gold, (23, y), (46, y))
+    pygame.draw.rect(tower, dark, (30, 70, 10, 10))
+    pygame.draw.arc(tower, gold, (28, 64, 14, 16), 0, math.pi, 2)
+    pygame.draw.rect(tower, light, (34, 70, 2, 10))
+    img["base_hive_eternal"] = pygame.transform.scale(tower, (140, 180))
     if out is None:
         out = {}
     out.update(img)
@@ -6305,7 +6332,7 @@ class GameUI:
         screen.blit(veil, (0, 0))
         txt("HAS ARRIBAT ALS 15 MINUTS!", W // 2, 100, FONT_B, C_GOLD, center=True)
         for i, ln in enumerate(("Pots sortir ara i reclamar la recompensa,", "o continuar: la dificultat pujarà de cop.",
-                                "Al minut 20 serà MOLT DIFÍCIL, amb una recompensa especial:", "totes les abelles pugen 1 nivell.")):
+                                "Minut 20: totes les abelles +1 nivell.", "Primer cop: Bastió de l\'Eternitat i 100 pol·len!")):
             txt(ln, W // 2, 160 + i * 28, FONT, C_TXT, center=True)
         self.ui_button(pygame.Rect(W // 2 - 220, 290, 440, 58), "Sortir i reclamar la recompensa", self.surv_exit, True, FONT_M)
         self.ui_button(pygame.Rect(W // 2 - 220, 362, 440, 58), "Continuar (més difícil)", self.surv_continue, True, FONT_M)
@@ -6565,12 +6592,6 @@ class GameUI:
         self.ui_button(sr, "Supervivència" if okS else "Bloquejat", self.begin_survival, okS, FONT_S)
         best = int(self.sv.get("surv_best", 0))
         txt("Rècord %d:%02d" % (best // 60, best % 60) if okS else "Supera 3 nivells", sr.centerx, sr.bottom + 12, FONT_S, C_TXT, center=True)
-        if okS:
-            txt("Velocitat:", 818, H - 24, FONT_S, C_TXT, center=True)
-            for speed in (1, 2, 3):
-                rr = pygame.Rect(862 + (speed - 1) * 65, H - 42, 60, 36)
-                self.ui_button(rr, f"x{speed}", lambda speed=speed: setattr(self, "survival_speed", speed), True, FONT_S,
-                               "primary" if self.survival_speed == speed else "normal")
         txt("Consumibles:", 540, 404, FONT, C_TXT)
         for i, it in enumerate(SHOP_ITEMS):
             rr = pygame.Rect(540 + i * 112, 426, 106, 56)
@@ -8180,7 +8201,8 @@ class GameUI:
 
     def draw_skins(self):
         self.chrome("Torres del rusc", theme="base", back_to="base")
-        for i, (k, name, how, adv) in enumerate(SKINS):
+        page = self.page_ctl("skin_page", (len(SKINS) + 7) // 8)
+        for i, (k, name, how, adv) in enumerate(SKINS[page * 8:(page + 1) * 8]):
             col, row = i % 4, i // 4
             r = pygame.Rect(12 + col * 247, 58 + row * 214, 237, 204)
             owned = k in self.sv["skins"]
@@ -8294,7 +8316,9 @@ class GameUI:
             txt(("NOU RÈCORD!  " if res.get("record") else "Rècord: ") + "%d:%02d" % (bt // 60, bt % 60), W // 2, 146, FONT,
                 (250, 236, 180), center=True)
             if res.get("surv_special"):
-                txt("Recompensa especial: totes les abelles +1 nivell!", W // 2, 176, FONT, (150, 230, 150), center=True)
+                txt("Totes les abelles que poden pujar: +1 nivell!", W // 2, 172, FONT_S, (150, 230, 150), center=True)
+                if res.get("surv_new"):
+                    txt("BASTIÓ DE L\'ETERNITAT + 100 POL·LEN DESBLOQUEJATS!", W // 2, 192, FONT_S, C_GOLD, center=True)
         elif win:
             if self.stage["boss"]:
                 txt("HAS DERROTAT LA VESPA REINA!", W // 2, 52, FONT_M, C_GOLD, center=True)
@@ -8615,6 +8639,7 @@ class Game(GameUI):
         self.wild_used = False
         self.ess_gain = {}
         self.tpage = 0
+        self.skin_page = 0
         self.spot = set()
         self.mut_sel = None
         self.dlg = None
@@ -8623,6 +8648,7 @@ class Game(GameUI):
         self.surv_prompt = False
         self.surv_hard = False
         self.surv15_done = self.surv20_done = False
+        self.surv20_new = False
         self.ui_floats = []
         self.hitstop = 0.0
         self.world = None
@@ -9253,7 +9279,7 @@ class Game(GameUI):
         self.daytag = "day"
         self.surv_t, self.surv_boss = 2.0, 70.0
         self.cats, self.enemies = [], []
-        hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1.15 if self.skin_on("stone") else 1.0)
+        hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1.20 if self.skin_on("eternal") else 1.15 if self.skin_on("stone") else 1.0)
         self.cat_base = Base(CAT_BASE_X, self.stage.get("cat_hp", CAT_BASE_HP) * hp_mult, 40)
         armed = self.sv["armed"]
         self.used_items = []
@@ -9304,6 +9330,7 @@ class Game(GameUI):
         self.surv_prompt = False
         self.surv_hard = False
         self.surv15_done = self.surv20_done = False
+        self.surv20_new = False
         self.t_full = 0.0
         self.air_spawned = 0
         self.shake = self.hitstop = 0.0
@@ -9473,7 +9500,7 @@ class Game(GameUI):
                 m *= 1.25
             mu = MUTATIONS.get(self.sv["mut"].get(d["key"]), {})
             d["hp"] = d0["hp"] * m * mu.get("hp", 1.0) * (1.08 if self.synergy() else 1.0)
-            d["atk"] = d0["atk"] * m * mu.get("atk", 1.0) * (1.06 if self.skin_on("crypt") else 1.0)
+            d["atk"] = d0["atk"] * m * mu.get("atk", 1.0) * (1.10 if self.skin_on("eternal") else 1.06 if self.skin_on("crypt") else 1.0)
             d["speed"] = d0["speed"] * mu.get("speed", 1.0)
             self.cats.append(Unit(d, 0))
             if len(self.cats) >= self.bee_cap():
@@ -9714,8 +9741,12 @@ class Game(GameUI):
                 for k in self.sv["owned"]:
                     if self.sv["owned"][k] < MAX_LV:
                         self.sv["owned"][k] += 1
+                self.surv20_new = "eternal" not in self.sv["skins"]
+                if self.surv20_new:
+                    self.unlock_skin("eternal")
+                    self.sv["pollen"] += 100
                 self.save()
-                self.banner_say("MINUT 20! Totes les abelles +1 nivell. Ara és MOLT DIFÍCIL!", "roar")
+                self.banner_say("MINUT 20! Bastió de l\'Eternitat + 100 pol·len!" if self.surv20_new else "MINUT 20! Totes les abelles +1 nivell!", "roar")
                 self.add_shake(0.5)
             self.surv_t -= dt
             if self.surv_t <= 0 and len(self.enemies) < st["cap"]:
@@ -9986,7 +10017,7 @@ class Game(GameUI):
         self.result = dict(win=win, mel=mel, pollen=pol, kills=kills, time=tm, flags=flags, dmg=dmg_list,
                            survival=survival, record=record,
                            hints=[] if win else self.lose_hint(), rescued=list(self.rescued_now),
-                           surv_special=bool(survival and self.surv20_done))
+                           surv_special=bool(survival and self.surv20_done), surv_new=bool(survival and self.surv20_new))
         if win and self.stage.get("boss") and "royal_spawn" not in self.sv["seen"]:
             self.sv["seen"].append("royal_spawn")
         if not survival and not self.headless and (self.stage.get("boss") or (self.stage.get("finale") and win)):
