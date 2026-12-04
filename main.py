@@ -6072,6 +6072,8 @@ class GameUI:
             for speed, r in enumerate(self.btn_surv_speeds, 1):
                 active = speed == self.speed
                 button(r, C_PRI if active else C_BTN)
+                if active:
+                    pygame.draw.rect(screen, (255, 222, 125), r, 2)
                 txt(f"x{speed}", r.centerx, r.centery, FONT_S, (252, 250, 236) if active else C_DARK, center=True, shadow=False)
             controls = ((self.btn_pause, "II"),)
         else:
@@ -8711,7 +8713,7 @@ class Game(GameUI):
         self.btn_wallet = pygame.Rect(W - 276, UI_Y + 10, 112, 84)
         self.btn_cannon = pygame.Rect(W - 150, UI_Y + 10, 140, 84)
         self.btn_speed = pygame.Rect(W // 2 - 62, 6, 56, 26)
-        self.btn_surv_speeds = [pygame.Rect(W // 2 - 174 + i * 44, 6, 40, 26) for i in range(4)]
+        self.btn_surv_speeds = [pygame.Rect(W // 2 - 190 + i * 48, 5, 44, 30) for i in range(4)]
         self.btn_pause = pygame.Rect(W // 2 + 6, 6, 56, 26)
         self.stage_i = 0
         self.stage = STAGES[0]
@@ -9317,9 +9319,20 @@ class Game(GameUI):
 
     def set_battle_speed(self, speed):
         if self.stage.get("survival"):
-            self.speed = self.survival_speed = max(1, min(4, speed))
+            self.speed = self.survival_speed = max(1, min(4, int(speed)))
         else:
-            self.speed = max(1, min(2, speed))
+            self.speed = max(1, min(2, int(speed)))
+
+    def click_battle_speed(self, pos):
+        if self.stage.get("survival"):
+            for speed, rect in enumerate(self.btn_surv_speeds, 1):
+                if rect.collidepoint(pos):
+                    self.set_battle_speed(speed)
+                    return True
+        elif self.btn_speed.collidepoint(pos):
+            self.toggle_speed()
+            return True
+        return False
 
     def abandon(self):
         if self.stage.get("survival") or (self.stage.get("boss") and not self.headless):
@@ -10837,6 +10850,35 @@ def main():
     asyncio.run(main_async())
 
 
+def advance_battle(g, elapsed, acc):
+    """Fixed 60Hz physics, multiplied simulation time, bounded catch-up."""
+    if g.state != "play" or g.paused or g.trans or g.modal:
+        return 0., 0.
+    survival = g.stage.get("survival", False)
+    if g.hitstop > 0 and not survival:
+        g.hitstop = max(0., g.hitstop - elapsed)
+        return acc, 0.
+    # Survival uses visual impact effects without freezing the battle clock.
+    if survival:
+        g.hitstop = 0.
+    speed = max(1, min(4 if survival else 2, int(g.speed)))
+    acc = min(1., acc + max(0., min(.25, elapsed)) * speed)
+    advanced = 0.
+    # 24 steps covers x4 at 10 fps; keep surplus for the following frame
+    # rather than throwing it away. Extreme tab stalls remain capped.
+    for _ in range(24):
+        if acc + 1e-10 < STEP or g.state != "play" or g.paused or g.modal or g.trans:
+            break
+        g.update(STEP)
+        acc = max(0., acc - STEP)
+        advanced += STEP
+    if g.state != "play" or g.paused or g.modal or g.trans:
+        acc = 0.
+    if survival:
+        g.hitstop = 0.
+    return acc, advanced
+
+
 async def _main_inner():
     global IMG
     print("[BattleBees] inici")
@@ -10879,10 +10921,16 @@ async def _main_inner():
             _ls_window().beeLoading.ready()
         except Exception:
             pass
+    previous_frame = _time.perf_counter()
     try:
         while True:
-            dt = min(clock.tick(60) / 1000, 0.1)
-            g.anim += dt
+            # Browser requestAnimationFrame already schedules the loop. Never
+            # add a second blocking 60Hz delay on top of it.
+            clock.tick(0 if WEB else 60)
+            now = _time.perf_counter()
+            elapsed = max(0., min(.25, now - previous_frame))
+            previous_frame = now
+            dt = min(elapsed, .1)
             g.tick_ui(dt)
             for ev in pygame.event.get():
                 if ev.type == pygame.QUIT:
@@ -10936,13 +10984,8 @@ async def _main_inner():
                     elif g.state == "play" and not g.paused and not g.modal:
                         if g.btn_pause.collidepoint(ev.pos):
                             g.toggle_pause()
-                        elif g.stage.get("survival"):
-                            for speed, r in enumerate(g.btn_surv_speeds, 1):
-                                if r.collidepoint(ev.pos):
-                                    g.set_battle_speed(speed)
-                                    break
-                        elif g.btn_speed.collidepoint(ev.pos):
-                            g.toggle_speed()
+                        elif g.click_battle_speed(ev.pos):
+                            continue
                         for i, r in enumerate(g.btn_units):
                             if r.collidepoint(ev.pos):
                                 g.spawn_bee(i)
@@ -10970,18 +11013,11 @@ async def _main_inner():
                                 g.tut_bg_click()
                     else:
                         g.click(ev.pos)
-            if g.state == "play" and not g.paused and not g.trans and not g.modal and g.hitstop > 0:
-                g.hitstop -= dt
-            elif g.state == "play" and not g.paused and not g.trans and not g.modal:
-                acc += dt * g.speed
-                n = 0
-                while acc >= STEP and n < max(6, 3 * g.speed) and g.state == "play" and not g.modal and not g.trans:
-                    g.update(STEP)
-                    acc -= STEP
-                    n += 1
-                acc = min(acc, STEP * 2)
+            acc, advanced = advance_battle(g, elapsed, acc)
+            if g.state == "play" and not g.paused and not g.modal and not g.trans:
+                g.anim += advanced
             else:
-                acc = 0.0
+                g.anim += dt
             if g.quit_req:
                 return
             if g.state == "intro":

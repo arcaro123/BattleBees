@@ -19,6 +19,7 @@ jobs:
       - name: Simular supervivència amb equips inicials i millorats
         run: |
           pip install pygame-ce Pillow
+          python .github/test_battle_speed.py
           python .github/test_survival.py
       - name: Compilar a WebAssembly
         run: |
