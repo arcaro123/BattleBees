@@ -6362,11 +6362,11 @@ class GameUI:
         veil.fill((10, 10, 30, 200))
         screen.blit(veil, (0, 0))
         txt("HAS ARRIBAT ALS 15 MINUTS!", W // 2, 100, FONT_B, C_GOLD, center=True)
-        for i, ln in enumerate(("Pots sortir ara i reclamar la recompensa,", "o continuar: la dificultat pujarà de cop.",
+        for i, ln in enumerate(("Pots sortir ara i reclamar la recompensa,", "o continuar amb una dificultat gradual.",
                                 "Minut 20: arriba el Guardià de l\'Eternitat!", "Recompensa del minut 20 i un premi extra si el derrotes.")):
             txt(ln, W // 2, 160 + i * 28, FONT, C_TXT, center=True)
         self.ui_button(pygame.Rect(W // 2 - 220, 290, 440, 58), "Sortir i reclamar la recompensa", self.surv_exit, True, FONT_M)
-        self.ui_button(pygame.Rect(W // 2 - 220, 362, 440, 58), "Continuar (més difícil)", self.surv_continue, True, FONT_M)
+        self.ui_button(pygame.Rect(W // 2 - 220, 362, 440, 58), "Continuar cap al minut 20", self.surv_continue, True, FONT_M)
 
     def draw_continue(self):
         veil = pygame.Surface((W, H), pygame.SRCALPHA)
@@ -8761,19 +8761,58 @@ class Game(GameUI):
             self.refresh_daily()
 
     def survival_stage(self):
+        # Campaign progression changes scenery only. A fixed survival ladder
+        # means every permanent bee/hive upgrade improves the same challenge.
         n = min(max(self.sv["progress"], 3), len(STAGES))
-        base = [x for x in STAGES[:n] if not x["boss"]][-1]       # el niu de la Reina no es pot usar de base
-        pool = []
-        for s_ in STAGES[:n]:
-            for k in stage_enemy_ids(s_):
-                if k not in pool:
-                    pool.append(k)
-        return dict(name="Supervivència", diff=99, rec=n, par=9999, base_hp=10 ** 9, mult=1.0, amult=1.0, cap=10,
-                    boss=False, survival=True, cat_hp=3500 + 300 * n, bg=base["bg"], base=base["base"],
-                    base_off=base["base_off"], amb=base["amb"], clouds=base["clouds"], spawns=[], events=[],
-                    pool=[k for k in pool if ENEMIES[k]["reward"] < 200],
-                    minis=[k for k in pool if ENEMIES[k]["reward"] >= 200] + (["royal_spawn"] if self.sv["progress"] >= MAIN_STAGES else []),
-                    mult0=max(1.0, base["mult"] * 0.55), amult0=max(1.0, base["amult"] * 0.7))
+        base = [x for x in STAGES[:n] if not x["boss"]][-1]
+        return dict(name="Supervivència", diff=99, rec=1, par=9999, base_hp=10 ** 9, mult=0.65, amult=0.58, cap=5,
+                    boss=False, survival=True, cat_hp=4600, bg=base["bg"], base=base["base"],
+                    base_off=base["base_off"], amb=base["amb"], clouds=base["clouds"], spawns=[], events=[])
+
+    @staticmethod
+    def survival_curve(t):
+        # Seconds, enemy HP, enemy attack, spawn interval, simultaneous cap.
+        # Gentle first minutes; intermediate waves grow into the minute-20 boss.
+        points = ((0, .65, .58, 7.0, 5),
+                  (120, .82, .70, 5.8, 6),
+                  (300, 1.12, .90, 4.5, 8),
+                  (480, 1.50, 1.08, 3.7, 9),
+                  (720, 1.95, 1.30, 3.0, 11),
+                  (900, 2.35, 1.48, 2.6, 12),
+                  (1200, 3.00, 1.75, 2.1, 14))
+        t = max(0., t)
+        for a,b in zip(points,points[1:]):
+            if t <= b[0]:
+                u=(t-a[0])/(b[0]-a[0])
+                return tuple(a[i]+(b[i]-a[i])*u for i in range(1,5))
+        extra=(t-1200)/60.
+        return (3.+.16*extra,1.75+.065*extra,max(1.0,2.1-.045*extra),min(20.,14.+extra*.35))
+
+    @staticmethod
+    def survival_pool(t):
+        # The opening is intentionally restricted to inexpensive ground units.
+        # Later bands add more demanding opponents regardless of campaign progress.
+        if t < 120:
+            return ("ant","ant","spider","termite")
+        if t < 300:
+            return ("ant","spider","termite","fireant","locust","beetle")
+        if t < 480:
+            return ("beetle","wasp","frog","fireant","dragonfly","mantis")
+        if t < 720:
+            return ("beetle","wasp","mantis","frog","scorpion","snail","widow")
+        if t < 900:
+            return ("mantis","hornet","centipede","scorpion","stag","moth","widow")
+        return ("hornet","centipede","mantis","stag","frostbeetle","ghost_wasp","scorpion","alien")
+
+    @staticmethod
+    def survival_minis(t):
+        if t < 480:
+            return ("beetle","mantis")
+        if t < 720:
+            return ("hornet","centipede")
+        if t < 900:
+            return ("hornet_guard","stag","scorpion")
+        return ("scorpion_king","crab_king","tarantula")
 
     def begin_survival(self):
         if not self.sv["deck"]:
@@ -8868,7 +8907,7 @@ class Game(GameUI):
     def surv_continue(self):
         self.surv_prompt = False
         self.surv_hard = True
-        self.banner_say("La dificultat puja de cop!", "roar")
+        self.banner_say("Últim tram: prepara’t per al Guardià!", "roar")
         self.add_shake(0.4)
 
     def decline_continue(self):
@@ -9313,7 +9352,7 @@ class Game(GameUI):
             self.speed = 2
         self.deck = [BEE_BY_KEY[k] for k in self.sv["deck"]]
         self.daytag = "day"
-        self.surv_t, self.surv_boss = 2.0, 70.0
+        self.surv_t, self.surv_boss = 9.0, 300.0
         self.cats, self.enemies = [], []
         hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1.20 if self.skin_on("eternal") else 1.15 if self.skin_on("stone") else 1.0)
         self.cat_base = Base(CAT_BASE_X, self.stage.get("cat_hp", CAT_BASE_HP) * hp_mult, 40)
@@ -9327,7 +9366,7 @@ class Game(GameUI):
             self.cat_base.hp = self.cat_base.max = self.cat_base.max * 1.3
         boss = self.stage["boss"]
         self.enemy_base = Base(ENEMY_BASE_X - (110 if boss else 0), self.stage["base_hp"], 95 if boss else 42)
-        self.money = 300.0 if "money" in self.used_items else 0.0
+        self.money = (300.0 if "money" in self.used_items else 0.0) + (160.0 if self.stage.get("survival") else 0.0)
         self.wallet = 1
         self.cds = [0.0] * len(self.deck)
         self.cannon = self.cannon_time if "cannon" in self.used_items else 0.0
@@ -9385,7 +9424,7 @@ class Game(GameUI):
 
     @property
     def income(self):
-        return (16 + 6 * (self.wallet - 1)) * (1 + 0.06 * self.hive_lv("income")) * (1.08 if self.skin_on("mill") else 1.0)
+        return (16 + 6 * (self.wallet - 1)) * (1 + 0.06 * self.hive_lv("income")) * (1.08 if self.skin_on("mill") else 1.0) * (1.18 if self.stage.get("survival") else 1.0)
 
     @property
     def wallet_cost(self):
@@ -9823,10 +9862,8 @@ class Game(GameUI):
         st = self.stage
         if st.get("survival"):
             t = self.time
-            hard = (1.6 if self.surv_hard else 1.0) * (1.7 if t >= 1200 else 1.0)
-            st["mult"] = st["mult0"] * (1 + t / 100.0) * hard
-            st["amult"] = st["amult0"] * (1 + t / 220.0) * (1 + (hard - 1) * 0.5)
-            st["cap"] = min(18, 9 + int(t // 60)) + (6 if t >= 1200 else 0)
+            hp, atk, interval, cap = self.survival_curve(t)
+            st["mult"], st["amult"], st["cap"] = hp, atk, int(cap)
             if t >= 900 and not self.surv15_done:
                 self.surv15_done = True
                 self.surv_prompt = True
@@ -9850,18 +9887,14 @@ class Game(GameUI):
                 return
             self.surv_t -= dt
             if self.surv_t <= 0 and len(self.enemies) < st["cap"]:
-                self.surv_t = max(0.7 if t >= 1200 else 1.1, 5.0 - t / 70.0)
-                self.spawn_enemy(random.choice(st["pool"]))
+                self.surv_t = interval
+                self.spawn_enemy(random.choice(self.survival_pool(t)))
             self.surv_boss -= dt
-            if self.surv_boss <= 0:
-                self.surv_boss = 80.0
-                if st["minis"]:
-                    eid = random.choice(st["minis"])
-                    self.banner_say("ALERTA: " + ENEMIES[eid]["name"] + "!")
-                    self.spawn_enemy(eid)
-                else:
-                    self.banner_say("Horda!")
-                    self.spawn_group([(random.choice(st["pool"]), 6)])
+            if self.surv_boss <= 0 and len(self.enemies) < st["cap"]:
+                self.surv_boss = 125.0
+                eid = random.choice(self.survival_minis(t))
+                self.banner_say("ALERTA: " + ENEMIES[eid]["name"] + "!")
+                self.spawn_enemy(eid)
         for i, ev in enumerate(st.get("events", [])):
             if i not in self.ev_done and self.time >= ev["t"]:
                 self.ev_done.add(i)
@@ -10344,7 +10377,7 @@ class Game(GameUI):
 
     # ------------------------------------------------- RUSC, BOTIGA, DIÀRIES
     def weather_ok(self):
-        return (not self.headless) and self.night_allowed()
+        return (not self.headless) and not self.stage.get("survival") and self.night_allowed()
 
     def weather_speed(self, side):
         w = self.weather

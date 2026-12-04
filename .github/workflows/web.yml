@@ -16,6 +16,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Simular supervivència amb equips inicials i millorats
+        run: |
+          pip install pygame-ce Pillow
+          python .github/test_survival.py
       - name: Compilar a WebAssembly
         run: |
           pip install pygbag==0.9.3 Pillow
