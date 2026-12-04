@@ -10740,6 +10740,11 @@ def loading_screen(frac, label):
     pygame.draw.circle(screen, (40, 28, 10), (bx + 18, by - 2), 7)
     pygame.display.flip()
     pygame.event.pump()
+    if WEB:
+        try:
+            _ls_window().beeLoading.stage(max(0, min(99, int(frac * 100))), label)
+        except Exception:
+            pass
 
 
 async def show_error(text):
@@ -10761,6 +10766,11 @@ async def show_error(text):
         for i, ln in enumerate(lines):
             scr.blit(f.render(ln, True, (255, 255, 255)), (14, 44 + i * 18))
         pygame.display.flip()
+        if WEB:
+            try:
+                _ls_window().beeLoading.ready()
+            except Exception:
+                pass
     except Exception:
         pass
     while True:
@@ -10827,6 +10837,15 @@ async def _main_inner():
             pass
     apply_audio()
     acc = 0.0
+    # The browser splash stays visible until an actual menu frame has rendered.
+    g.draw()
+    pygame.display.flip()
+    await asyncio.sleep(0)
+    if WEB:
+        try:
+            _ls_window().beeLoading.ready()
+        except Exception:
+            pass
     try:
         while True:
             dt = min(clock.tick(60) / 1000, 0.1)

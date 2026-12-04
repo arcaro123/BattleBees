@@ -18,7 +18,7 @@ jobs:
           python-version: "3.12"
       - name: Compilar a WebAssembly
         run: |
-          pip install pygbag==0.9.3
+          pip install pygbag==0.9.3 Pillow
           python -m pygbag --build --app_name BattleBees --title "The BattleBees" .
       - name: Adaptar el llenç a mòbils i ordinadors
         run: |
@@ -63,6 +63,8 @@ jobs:
           assert count == 1, "archive"
           p.write_text(s, encoding="utf-8")
           PY
+      - name: Instal·lar la pantalla de càrrega del rusc
+        run: python .github/install_loading.py .
       - name: Publicar a GitHub Pages (branca gh-pages)
         uses: JamesIves/github-pages-deploy-action@v4
         with:
