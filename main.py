@@ -4983,7 +4983,6 @@ def load_images_iter(progress=None, out=None):
     img["enemy_eternal_guardian"] = guardian
     if out is None:
         out = {}
-    evolution_art.install(img)
     out.update(img)
     yield 1.0
 
@@ -5410,6 +5409,8 @@ class Unit:
             self.x += self.dir * self.d["speed"] * dt * (0.55 if self.slow_t > 0 else 1.0) * g.weather_speed(self.side)
 
     def draw(self, g):
+        if self.side == 0 and self.d.get("branch"):
+            evolution_art.ensure(IMG,self.d["key"],self.d["branch"])
         frames = IMG[self.key]
         n = len(frames)
         rich = n >= NF + 2
@@ -5462,6 +5463,8 @@ class Unit:
             self.last_fr = fr
         rect = img.get_rect(midbottom=(x, yb))
         screen.blit(img, rect)
+        if self.side==0 and self.branch_shield>0:
+            pygame.draw.arc(screen,(242,205,127),rect.inflate(8,6),.2,2.95,2)
         self.last_img, self.last_c = img, rect.center
         if self.hit_t > 0 and not self.d.get("scale"):
             screen.blit(variant(self.key, fr, "hit"), rect)
@@ -6030,7 +6033,7 @@ class GameUI:
         for i, d in enumerate(self.deck):
             r = self.btn_units[i]
             hov = r.collidepoint(mp)
-            self.unit_slot(r, fit(IMG["beeicon_" + d["key"]], 72, 40), str(i + 1), d["cost"], self.cds[i],
+            self.unit_slot(r, fit(evolution_art.icon(IMG,self.sv,d["key"]), 72, 40), str(i + 1), d["cost"], self.cds[i],
                            self.cds[i] / max(0.01, d["cd"]), hov)
             if hov:
                 tip = (d, r)
@@ -6549,7 +6552,7 @@ class GameUI:
         for i, k in enumerate(self.sv["deck"]):
             rr = pygame.Rect(20 + i * 86, 426, 80, 56)
             self.card(rr, BEE_BY_KEY[k]["rarity"])
-            ic = fit(IMG["beeicon_" + k], 70, 40)
+            ic = fit(evolution_art.icon(IMG,self.sv,k), 70, 40)
             screen.blit(ic, ic.get_rect(center=rr.center))
         sr = pygame.Rect(884, 410, 106, 50)
         okS = self.sv["progress"] >= 3
@@ -6584,7 +6587,7 @@ class GameUI:
             self.card(r, b["rarity"])
             lv = self.sv["owned"][k]
             branch = evolution.active(self.sv,k)
-            frames = IMG[evolution_art.sprite_key(k,branch)] if branch else IMG["ally_"+k]
+            frames = evolution_art.frames(IMG,k,branch)
             ic = fit(frames[0], 96, 58)
             screen.blit(ic, ic.get_rect(center=(r.x + 54, r.y + 42)))
             if k in evolution.BRANCHES:
@@ -6662,7 +6665,7 @@ class GameUI:
                 k = deck[i]
                 pygame.draw.polygon(screen, C_CARD, pts)
                 pygame.draw.polygon(screen, RAR_COL[BEE_BY_KEY[k]["rarity"]], pts, 3)
-                ic = fit(IMG["beeicon_" + k], 84, 52)
+                ic = fit(evolution_art.icon(IMG,self.sv,k), 84, 52)
                 screen.blit(ic, ic.get_rect(center=(cx, cy - 4)))
                 rar_icon(int(cx), int(cy - 44), BEE_BY_KEY[k]["rarity"], 6)
                 draw_role(int(cx - 40), int(cy - 28), BEE_BY_KEY[k]["role"], 7)
@@ -6698,7 +6701,7 @@ class GameUI:
             if owned:
                 if k in deck:
                     pygame.draw.rect(screen, (252, 236, 180), r.inflate(2, 2), 3)
-                ic = fit(IMG["beeicon_" + k], 130, 56)
+                ic = fit(evolution_art.icon(IMG,self.sv,k), 130, 56)
                 screen.blit(ic, ic.get_rect(center=(r.centerx, r.y + 40)))
                 draw_role(r.x + 14, r.y + 14, b["role"], 7)
                 txt_fit(b["name"], r.centerx, r.y + 80, r.w - 10, (FONT_S,), C_TXT, center=True)
@@ -6718,7 +6721,7 @@ class GameUI:
             p_ = [k for k in self.sv["presets"][preset_hov] if k in BEE_BY_KEY]
             txt(f"Equip {preset_hov + 1}:" + ("" if p_ else "  buit (Desa per guardar-hi l'equip actual)"), 20, 470, FONT_S, C_GOLD)
             for j_, k in enumerate(p_):
-                ic = fit(IMG["beeicon_" + k], 34, 20)
+                ic = fit(evolution_art.icon(IMG,self.sv,k), 34, 20)
                 screen.blit(ic, ic.get_rect(center=(100 + j_ * 40, 476)))
         elif info:
             b = BEE_BY_KEY[info]
@@ -6975,7 +6978,7 @@ class GameUI:
             b = BEE_BY_KEY[key]
             r = pygame.Rect(40 + (i % 5) * 188, 62 + (i // 5) * 172, 176, 160)
             self.card(r, b["rarity"], hl=(res == "new"))
-            ic = fit(IMG["beeicon_" + key], 140, 70)
+            ic = fit(evolution_art.icon(IMG,self.sv,key), 140, 70)
             screen.blit(ic, ic.get_rect(center=(r.centerx, r.y + 56)))
             txt(b["name"][:20], r.centerx, r.y + 112, FONT_S, C_TXT, center=True)
             lab = {"new": "NOVA!", "up": "+1 nivell", "max": "+150 mel"}[res]
@@ -7011,7 +7014,7 @@ class GameUI:
                 if owned:
                     lv = self.sv["owned"][key]
                     hp, atk = self.bee_stats(key, lv)
-                    ic = fit(IMG["beeicon_" + key], 96, 52)
+                    ic = fit(evolution_art.icon(IMG,self.sv,key), 96, 52)
                     screen.blit(ic, ic.get_rect(center=(r.x + 54, r.y + 40)))
                     txt(b["name"][:26], r.x + 8, r.y + 5, FONT_S, C_TXT)
                     txt(f"Nv {lv}", r.x + 110, r.y + 24, FONT_S, C_GOLD)
@@ -7079,7 +7082,7 @@ class GameUI:
             if k not in BEE_BY_KEY:
                 continue
             y = 110 + i * 62
-            ic = fit(IMG["beeicon_" + k], 80, 44)
+            ic = fit(evolution_art.icon(IMG,self.sv,k), 80, 44)
             screen.blit(ic, ic.get_rect(center=(660, y + 22)))
             txt_fit(BEE_BY_KEY[k]["name"], 720, y + 6, W - 730, (FONT_S,), C_TXT)
             txt(f"{n} generades", 720, y + 26, FONT_S, C_GOLD)
@@ -7960,7 +7963,7 @@ class GameUI:
             for k, key in enumerate(("honey", "bumble", "carpenter")):
                 b = pygame.Rect(r.x + 30 + k * 130, r.y + 20, 110, 84)
                 button(b, C_BTN)
-                ic = fit(IMG["beeicon_" + key], 72, 44)
+                ic = fit(evolution_art.icon(IMG,self.sv,key), 72, 44)
                 screen.blit(ic, ic.get_rect(center=(b.centerx, b.y + 36)))
                 txt("[%d]" % (k + 1), b.x + 6, b.y + 4, FONT_S, C_DARK, shadow=False)
                 txt(str(BEE_BY_KEY[key]["cost"]), b.centerx, b.y + 68, FONT, C_DARK, center=True, shadow=False)
@@ -8027,7 +8030,7 @@ class GameUI:
                 y = r.y + 44 + k * 56
                 b = pygame.Rect(r.x + 20, y, 400, 48)
                 button(b, C_BTN_HOVER if st.get("msg", "").startswith("Correcte") and role == "Tanc" else C_BTN)
-                ic = fit(IMG["beeicon_" + key], 64, 38)
+                ic = fit(evolution_art.icon(IMG,self.sv,key), 64, 38)
                 screen.blit(ic, ic.get_rect(center=(b.x + 40, b.centery)))
                 txt(role, b.x + 84, b.y + 6, FONT, C_DARK, shadow=False)
                 txt(ROLE_INFO[role][:34], b.x + 84, b.y + 28, FONT_S, C_DARK, shadow=False)
@@ -8155,7 +8158,7 @@ class GameUI:
             txt(tag, r.x + 16, r.y + 72, FONT_S, (150, 230, 150) if e["active"] else (200, 170, 130))
             if e.get("bees"):
                 for k, key in enumerate(e["bees"]):
-                    ic = fit(IMG["beeicon_" + key], 74, 46)
+                    ic = fit(evolution_art.icon(IMG,self.sv,key), 74, 46)
                     screen.blit(ic, ic.get_rect(center=(r.right - 250 + k * 80, r.y + 30)))
             elif e["id"] == "happy":
                 screen.blit(IMG["icon_honey"], (r.right - 110, r.y + 8))
@@ -8307,7 +8310,7 @@ class GameUI:
             for i, d in enumerate(self.deck[:6]):     # l'equip fa salts de contentes
                 bx = 104 + i * 62 if i < 3 else W - 104 - (i - 3) * 62
                 by = 112 - abs(math.sin(self.anim * 5 + i)) * 18
-                ic = fit(IMG["beeicon_" + d["key"]], 56, 38)
+                ic = fit(evolution_art.icon(IMG,self.sv,d["key"]), 56, 38)
                 screen.blit(ic, ic.get_rect(center=(bx, by)))
         else:
             txt("DERROTA...", W // 2, 66, FONT_B, (220, 100, 86), center=True)
@@ -8338,7 +8341,7 @@ class GameUI:
         top = max([v for _k, v in dm] + [1])
         for i, (k, v) in enumerate(dm[:5]):
             y = 250 + i * 38
-            ic = fit(IMG["beeicon_" + k], 52, 30)
+            ic = fit(evolution_art.icon(IMG,self.sv,k), 52, 30)
             screen.blit(ic, ic.get_rect(center=(566, y + 12)))
             pygame.draw.rect(screen, (28, 22, 16), (600, y + 2, 300, 20), border_radius=4)
             pygame.draw.rect(screen, C_GOLD, (600, y + 2, max(4, int(300 * v / top)), 20), border_radius=4)
@@ -9593,6 +9596,7 @@ class Game(GameUI):
             return
         if u.side == 0 and not isinstance(t, Base) and t.d["hover"] >= 30 and not u.d.get("air"):
             amt *= 0.7                       # els voladors esquiven part dels atacs cos a cos
+        amt = evolution.modify_damage(u,t,amt)
         amt = evolution.protect(self,u,t,amt)
         t.damage(amt)
         if not self.headless and len(self.floats) < 36 and not isinstance(t, Base) and amt >= 1:
@@ -9657,6 +9661,7 @@ class Game(GameUI):
                 self.deal(u, t, 1.0, "fx_hit_g")
                 if unit:
                     t.slow_t = 1.4
+            evolution.after_projectile(self,u,t,unit)
         self.shots.append(dict(x0=x0, y0=y0, x1=x1, y1=y1, t=0.0, dur=0.16 + abs(x1 - x0) / 900,
                                img=IMG[u.d["proj"]], cb=land))
 
@@ -9664,7 +9669,7 @@ class Game(GameUI):
         unit = not isinstance(t, Base)
         tx, ty = self.tpos(t)
         ATTACK_TABLE.get(u.d["style"], _a_sting)(self, u, t, unit, tx, ty)
-        evolution.after_attack(u,t,unit)
+        evolution.after_attack(self,u,t,unit)
         sfx(STYLE_SFX.get(u.d["style"], "sting" if u.side == 0 else "hit"), 0.7)
 
     # ----------------------------------------------- NIVELLS: hordes, perills i jefe

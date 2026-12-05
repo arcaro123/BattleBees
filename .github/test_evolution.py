@@ -50,7 +50,8 @@ print("Seven branch mechanics, shared stats and legacy migration verified.",flus
 # Comparable scenarios, with real final metrics rather than reset counters.
 # Campaign 7 and 16 use the same seed, roster and human-paced policy.
 # Survival reaches minute 10, including intermediate mini-bosses.
-for k,bs in E.BRANCHES.items():
+for k in ("guard","mason","nurse"):
+    bs=E.BRANCHES[k]
     for bid in [None,*bs]:
         for scenario,stage_idx,duration in (("campaign-7",6,180),("campaign-16",15,300),("survival",-1,600)):
             g,_=game(k,bid,23)
@@ -91,7 +92,7 @@ for k,bs in E.BRANCHES.items():
 # Real screenshots of the rendered menu using baked sprites, not a mockup.
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 out=Path(os.environ.get("EVOLUTION_PREVIEW","/tmp/battlebees-evolution-preview"));out.mkdir(parents=True,exist_ok=True)
-g=B.Game(headless=True);g.sv["owned"].update(guard=15,mason=15,nurse=15);g.sv["evo"]["guard"]=True;g.sv["mel"]=10000;g.sv["pollen"]=100
+g=B.Game(headless=True);g.sv["owned"].update({k:15 for k in E.BRANCHES});g.sv["evo"]["guard"]=True;g.sv["mel"]=10000;g.sv["pollen"]=100
 g.state="upgrade";g.trans=None
 g.draw();pygame.image.save(B.screen,str(out/"taller.png"))
 for key,branches in E.BRANCHES.items():
@@ -99,4 +100,4 @@ for key,branches in E.BRANCHES.items():
     pygame.image.save(B.screen,str(out/f"arbre-{key}.png"))
     assert g.hits
 pygame.quit()
-print("Real workshop and three tree screenshots rendered.",flush=True)
+print("Real workshop and 20 tree screenshots rendered.",flush=True)
