@@ -21,6 +21,13 @@ jobs:
           pip install pygame-ce Pillow
           python .github/test_battle_speed.py
           python .github/test_survival.py
+          python .github/test_evolution.py | tee /tmp/battlebees-evolution-preview.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evolution-pilot-preview
+          path: |
+            /tmp/battlebees-evolution-preview
+            /tmp/battlebees-evolution-preview.log
       - name: Compilar a WebAssembly
         run: |
           pip install pygbag==0.9.3 Pillow

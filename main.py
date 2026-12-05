@@ -4043,7 +4043,7 @@ import json
 import shutil
 
 W, H = 1080, 540  # format panoràmic 2:1
-STEP = 1.0 / 60.0                      # pas de lògica fix (60 Hz): partida determinista
+from battle_clock import STEP, advance_battle
 screen = None
 clock = None
 FONT = FONT_S = FONT_M = FONT_B = None
@@ -4085,91 +4085,14 @@ MAX_BEES, MAX_BEES_SURV = 20, 30
 WALLET_MAX = 8
 MAX_CANNON = 8
 CAT_BASE_HP = 3000
-SAVE_VERSION = 11
+SAVE_VERSION = 12
 
 
 # ------------------------------------------------------------ DADES
-def B(key, name, rarity, cost, cd, hp, atk, rng, speed, atkcd, kb, r, hover, desc, style="sting", proj=None):
-    cost = int(round(cost * 1.35 / 5.0) * 5)          # més cares...
-    cd = round(cd * 1.35, 1)                          # ...i es carreguen més lentes...
-    hp, atk = int(hp * 1.15), max(1, int(round(atk * 1.15)))   # ...però una mica més fortes
-    return dict(key=key, name=name, rarity=rarity, cost=cost, cd=cd, hp=hp, atk=atk, range=rng, speed=speed,
-                atkcd=atkcd, kb=kb, r=r, hover=hover, desc=desc, style=style, proj=proj,
-                ranged=style in RANGED_STYLES)
-
-
-RANGED_STYLES = ("mud", "pollen", "web", "orb", "tongue", "dust", "webvenom")
-STYLE_NAME = {
-    "sting": "Picada", "slice": "Tall ràpid", "slam": "Cop de cos (àrea)", "crit": "Mossegada crítica (25%)",
-    "dash": "Embestida", "mud": "Bola de fang (alenteix)", "sparkle": "Espurnes (pot atordir)",
-    "poison": "Verí (dany continu)", "pollen": "Pol·len (àrea)", "flurry": "Ràfega de 3 picades",
-    "royal": "Pols reial (àrea + cura)", "bite": "Mossegada", "web": "Teranyina (alenteix)",
-    "ram": "Embestida (empeny)", "venom": "Verí (dany continu)", "claw": "Doble garrotada",
-    "stomp": "Trepitjada (àrea)", "orb": "Esfera d'energia (alenteix)",
-    "tongue": "Llengua (t'estira)", "crunch": "Mossegada múltiple", "burn": "Foc (dany continu)",
-    "dive": "Picat en vertical", "slime": "Bava (alenteix)", "drain": "Xucla vida",
-    "joust": "Embestida (llança enrere)", "frost": "Gel (alenteix en àrea)", "burrow": "Excavació (àrea + atordeix)",
-    "crush": "Aixafament (llança enrere)", "bash": "Escomesa (empeny)", "dust": "Pols d'escates (alenteix)",
-    "webvenom": "Teranyina verinosa",
-}
-
-BEE_UNITS = [
-    B("honey", "Abella de Mel", "common", 50, 2.0, 100, 8, 18, 60, 0.9, 3, 20, 26, "La clàssica. Barata i fiable.", "sting"),
-    B("leafcutter", "Talladora de Fulles", "common", 30, 1.2, 50, 5, 16, 95, 0.7, 2, 15, 24,
-      "Molt barata: ideal per fer eixam.", "slice"),
-    B("bumble", "Borinot", "common", 100, 4.0, 550, 5, 20, 45, 1.1, 4, 24, 24,
-      "Gran i resistent. Colpeja amb tot el cos.", "slam"),
-    B("stingless", "Abella sense agulló", "common", 40, 1.5, 80, 6, 16, 80, 0.8, 2, 14, 24,
-      "Petita i ràpida de recuperar.", "sting"),
-    B("guard", "Abella guardiana", "common", 120, 5.0, 720, 6, 20, 42, 1.1, 5, 24, 24,
-      "Escut viu: empeny els enemics.", "bash"),
-    B("carpenter", "Abella Fustera", "rare", 150, 5.0, 170, 38, 22, 70, 1.2, 3, 24, 26,
-      "Mossegada forta, de vegades crítica.", "crit"),
-    B("sweat", "Abella de la Suor", "rare", 250, 8.0, 200, 40, 22, 150, 1.0, 2, 16, 28,
-      "Velocíssima: s'abalança sobre l'enemic.", "dash"),
-    B("mason", "Abella Paletera", "rare", 400, 10.0, 260, 55, 210, 55, 2.0, 2, 20, 26,
-      "Llança fang des de lluny i alenteix.", "mud", "proj_mud"),
-    B("orchid", "Abella de les orquídies", "rare", 200, 6.0, 180, 34, 20, 130, 0.9, 3, 18, 28,
-      "Irisada: les seves espurnes atordeixen.", "sparkle"),
-    B("cuckoo", "Abella cuc", "rare", 180, 6.0, 420, 18, 20, 60, 0.9, 4, 22, 26,
-      "Dura de pelar, la seva picada enverina.", "poison"),
-    B("bluebanded", "Abella zumbadora", "rare", 220, 7.0, 190, 26, 150, 60, 1.2, 2, 18, 26,
-      "Zumbat de pol·len que fa mal en àrea.", "pollen", "proj_pollen"),
-    B("miner", "Abella minera", "rare", 190, 6.0, 240, 30, 20, 65, 1.1, 3, 19, 22,
-      "Excava: dany en àrea i atordeix.", "burrow"),
-    B("woolcarder", "Abella cardadora", "rare", 210, 6.0, 220, 36, 22, 115, 1.0, 3, 20, 26,
-      "Embestida territorial: llança enrere.", "joust"),
-    B("arctic", "Borinot àrtic", "rare", 260, 8.0, 330, 22, 24, 55, 1.1, 4, 24, 24,
-      "Gel que alenteix tots els propers.", "frost"),
-    B("nurse", "Abella nodrissa", "rare", 220, 8.0, 260, 4, 18, 55, 1.2, 2, 18, 26,
-      "Cura les abelles que té a prop.", "sting"),
-    B("killer", "Abella africanitzada", "legend", 300, 9.0, 140, 70, 20, 100, 0.7, 2, 20, 26,
-      "Fràgil, però llança picades a ràfega.", "flurry"),
-    B("giant", "Abella gegant de Wallace", "legend", 700, 26.0, 2400, 95, 30, 48, 1.4, 5, 36, 28,
-      "Aixafa tot el que troba.", "crush"),
-    B("himalayan", "Abella de l'Himàlaia", "rare", 300, 9.0, 780, 28, 24, 52, 1.2, 4, 28, 26,
-      "La més grossa de les abelles de la mel: aguanta i trepitja.", "stomp"),
-    B("light", "Abella de la Llum", "rare", 420, 9.0, 230, 46, 190, 58, 1.7, 2, 20, 30,
-      "Llança esferes de llum que alenteixen.", "orb", "proj_orb"),
-    B("queen", "Abella Reina", "legend", 600, 22.0, 1600, 80, 28, 50, 1.1, 5, 30, 28,
-      "El seu pols reial fereix i cura el rusc.", "royal"),
-]
-BEE_BY_KEY = {b["key"]: b for b in BEE_UNITS}
-ROLE_OF = {"honey": "Atacant", "leafcutter": "Atacant", "bumble": "Tanc", "stingless": "Atacant", "guard": "Tanc",
-           "carpenter": "Atacant", "sweat": "Atacant", "mason": "Tirador", "orchid": "Control", "cuckoo": "Atacant",
-           "bluebanded": "Tirador", "miner": "Control", "woolcarder": "Atacant", "arctic": "Control", "nurse": "Suport",
-           "killer": "Atacant", "giant": "Tanc", "queen": "Suport",
-           "himalayan": "Tanc", "light": "Tirador"}
-ROLE_INFO = {"Tanc": "Els enemics l'ataquen primer", "Atacant": "Molt dany a prop",
-             "Tirador": "Ataca de lluny i toca els voladors", "Control": "Alenteix o atordeix",
-             "Suport": "Cura les aliades"}
-AIR_KEYS = {"sweat", "orchid", "killer"}          # a més dels tiradors: fan dany ple als voladors
-for _b in BEE_UNITS:
-    _b["role"] = ROLE_OF[_b["key"]]
-    _b["tank"] = _b["role"] == "Tanc"
-    _b["air"] = _b["ranged"] or _b["key"] in AIR_KEYS
-
-UPG_BASE = {"common": 80, "rare": 160, "legend": 320}
+from bee_catalog import B, RANGED_STYLES, STYLE_NAME, BEE_UNITS, BEE_BY_KEY, ROLE_OF, ROLE_INFO, AIR_KEYS, UPG_BASE
+import evolution
+import evolution_art
+import evolution_ui
 
 ENEMIES = {
     "eternal_guardian": dict(name="Guardià de l'Eternitat", sprite="royal_spawn", scale=1.65, hp=12000, atk=90, range=35, speed=36, atkcd=1.8,
@@ -4822,7 +4745,7 @@ def default_save():
                            dmg=0, by_bee={}),
                 stars={}, seen=[], pity={"0": 0, "1": 0}, daily="", streak=0, tutorial_done=False,
                 hive={}, items={"money": 0, "hp": 0, "cannon": 0}, armed={"money": False, "hp": False, "cannon": False},
-                slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, evo={}, frag=0, presets=[[], [], []],
+                slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, evo={}, branches={}, frag=0, presets=[[], [], []],
                 wk={"week": "", "ids": [], "claimed": [], "prog": {}},
                 shop={"slot": "", "day": "", "bee_bought": False, "lvl_bought": False, "mel": {}},
                 dm={"date": "", "ids": [], "claimed": [], "prog": {}}, opts=default_opts())
@@ -4915,6 +4838,7 @@ def load_save():
     d["captured"] = {k: v for k, v in d["captured"].items() if k in BEE_BY_KEY and k not in d["owned"]}
     d["evo"] = {k: v for k, v in d["evo"].items() if k in BEE_BY_KEY}
     d["mut"] = {k: v for k, v in d["mut"].items() if k in BEE_BY_KEY and v in MUTATIONS}
+    evolution.migrate(d, MAX_LV)
     d["tamed"] = {k: v for k, v in d["tamed"].items() if k in ENEMIES}
     d["ess"] = {k: v for k, v in d["ess"].items() if k in ENEMIES}
     d["presets"] = [[k for k in p if k in BEE_BY_KEY] if isinstance(p, list) else [] for p in d["presets"]]
@@ -5059,6 +4983,7 @@ def load_images_iter(progress=None, out=None):
     img["enemy_eternal_guardian"] = guardian
     if out is None:
         out = {}
+    evolution_art.install(img)
     out.update(img)
     yield 1.0
 
@@ -5401,11 +5326,15 @@ class Unit:
         self.slow_t = self.stun_t = self.dash_t = 0.0
         self.pfx_name = "fx_poison"
         self.heal_t = 1.0
+        self.branch_t = 0.0
+        self.branch_shield = 0.0
         self.moving = False
         self.last_img = None
         self.last_c = (0, 0)
         self.last_fr = -1
         self.key = ("ally_" + d["key"]) if side == 0 else ("enemy_" + d.get("sprite", d["id"]))
+        if side == 0 and d.get("branch"):
+            self.key = evolution_art.sprite_key(d["key"],d["branch"])
         if side == 1 and d["id"] == "eternal_guardian":
             self.key = "enemy_eternal_guardian"
         if side == 0 and str(d["key"]).startswith("wild_"):
@@ -5425,6 +5354,8 @@ class Unit:
                 self.knock()
 
     def update(self, g, dt):
+        self.branch_t = max(0., self.branch_t - dt)
+        self.branch_shield = max(0., self.branch_shield - dt)
         self.hit_t = max(0, self.hit_t - dt)
         self.dash_t = max(0, self.dash_t - dt)
         if self.lunge > 0:
@@ -6636,10 +6567,8 @@ class GameUI:
             self.btn(rr, (lambda k=it["id"]: self.toggle_armed(k)), have > 0)
 
     def bee_stats(self, key, lv):
-        b = BEE_BY_KEY[key]
-        m = lvl_mult(lv) * (EVO_MULT if self.sv["evo"].get(key) else 1.0)
-        mu = MUTATIONS.get(self.sv["mut"].get(key), {})
-        return int(b["hp"] * m * mu.get("hp", 1.0)), int(b["atk"] * m * mu.get("atk", 1.0))
+        d = evolution.permanent(BEE_BY_KEY[key],lv,self.sv,MUTATIONS,EVO_MULT)
+        return int(d["hp"]), int(d["atk"])
 
     def owned_bees(self):
         return [b for b in BEE_UNITS if b["key"] in self.sv["owned"]]
@@ -6654,9 +6583,15 @@ class GameUI:
             r = pygame.Rect(12 + col * 247, 58 + row * 143, 237, 136)
             self.card(r, b["rarity"])
             lv = self.sv["owned"][k]
-            ic = fit(IMG["beeicon_" + k], 96, 58)
+            branch = evolution.active(self.sv,k)
+            frames = IMG[evolution_art.sprite_key(k,branch)] if branch else IMG["ally_"+k]
+            ic = fit(frames[0], 96, 58)
             screen.blit(ic, ic.get_rect(center=(r.x + 54, r.y + 42)))
-            txt(b["name"], r.x + 8, r.y + 6, FONT_S, C_TXT)
+            if k in evolution.BRANCHES:
+                txt_fit(b["name"],r.x+8,r.y+6,r.w-73,(FONT_S,),C_TXT)
+                self.ui_button(pygame.Rect(r.right-61,r.y+3,56,22),"Arbre",lambda k=k:evolution_ui.open_tree(self,k),True,FONT_S)
+            else:
+                txt(b["name"], r.x + 8, r.y + 6, FONT_S, C_TXT)
             txt(f"Nv {lv}/{MAX_LV}", r.x + 110, r.y + 26, FONT, C_GOLD)
             txt(b["role"] + (" - antiaèria" if b["air"] else ""), r.x + 8, r.y + 70, FONT_S, C_GOLD)
             txt_fit(STYLE_NAME[b["style"]], r.x + 8, r.y + 84, r.w - 16, (FONT_S,), (176, 166, 140))
@@ -6675,7 +6610,9 @@ class GameUI:
                 mname = MUTATIONS[self.sv["mut"][k]]["name"] if self.sv["mut"].get(k) in MUTATIONS else "tria"
                 self.ui_button(pygame.Rect(r.x + 8, r.y + 100, r.w - 16, 28), "Mutació: " + mname,
                                (lambda k=k: setattr(self, "mut_sel", k)), True, FONT_S)
-                draw_star(r.right - 14, r.y + 14, 8, True)
+                if k not in evolution.BRANCHES:draw_star(r.right - 14, r.y + 14, 8, True)
+            elif lv >= MAX_LV and k in evolution.BRANCHES:
+                self.ui_button(pygame.Rect(r.x+8,r.y+100,r.w-16,28),"Tria evolució",lambda k=k:evolution_ui.open_tree(self,k),True,FONT_S)
             elif lv >= MAX_LV:
                 self.ui_button(pygame.Rect(r.x + 8, r.y + 100, r.w - 16, 28), f"Evoluciona {EVO_MEL} mel+{EVO_POLLEN} pol",
                                (lambda k=k: self.evolve(k)), self.sv["mel"] >= EVO_MEL and self.sv["pollen"] >= EVO_POLLEN, FONT_S)
@@ -6685,6 +6622,8 @@ class GameUI:
                                (lambda k=k: self.upgrade_bee(k)), self.sv["mel"] >= c, FONT)
         if self.mut_sel:
             self.draw_mut_panel()
+        if getattr(self,"evo_tree",None):
+            evolution_ui.draw(self,globals())
 
     def draw_mut_panel(self):
         k = self.mut_sel
@@ -8755,6 +8694,8 @@ class Game(GameUI):
         self.paused = False
         self.confirm_reset = False
         self.mut_sel = None                   # el panell de mutació no es queda obert en tornar al Taller
+        self.evo_tree = None
+        self.evo_pending = None
         if state == "base":
             self.tip = random.randrange(len(TIPS))
         if state == "stages":
@@ -9498,6 +9439,7 @@ class Game(GameUI):
             m = lvl_mult(self.sv["owned"].get(d["key"], 1)) * (EVO_MULT if self.sv["evo"].get(d["key"]) else 1.0)
             f = 0.8 + 0.03 * lv
             d["hp"], d["atk"], d["evo"] = cheap["hp"] * m * f, cheap["atk"] * m * f, False
+            evolution.apply_branch(d,evolution.active(self.sv,d["key"]))
             u = Unit(d, 0)
             u.x += k * 12
             self.cats.append(u)
@@ -9583,18 +9525,11 @@ class Game(GameUI):
             return
         if self.cds[i] <= 0 and self.money >= d0["cost"]:
             self.money -= d0["cost"]
-            self.cds[i] = d0["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (0.94 if self.skin_on("palace") else 1.0) * MUTATIONS.get(self.sv["mut"].get(d0["key"]), {}).get("cd", 1.0)
-            d = dict(d0)
-            m = lvl_mult(self.sv["owned"].get(d["key"], 1))
-            d["evo"] = bool(self.sv["evo"].get(d["key"]))
-            if d["evo"]:
-                m *= EVO_MULT
-            if d["key"] in self.spot:
-                m *= 1.25
-            mu = MUTATIONS.get(self.sv["mut"].get(d["key"]), {})
-            d["hp"] = d0["hp"] * m * mu.get("hp", 1.0) * (1.08 if self.synergy() else 1.0)
-            d["atk"] = d0["atk"] * m * mu.get("atk", 1.0) * (1.10 if self.skin_on("eternal") else 1.06 if self.skin_on("crypt") else 1.0)
-            d["speed"] = d0["speed"] * mu.get("speed", 1.0)
+            d = evolution.permanent(d0,self.sv["owned"].get(d0["key"],1),self.sv,MUTATIONS,EVO_MULT)
+            self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (0.94 if self.skin_on("palace") else 1.0)
+            spotlight = 1.25 if d["key"] in self.spot else 1.0
+            d["hp"] *= spotlight * (1.08 if self.synergy() else 1.0)
+            d["atk"] *= spotlight * (1.10 if self.skin_on("eternal") else 1.06 if self.skin_on("crypt") else 1.0)
             self.cats.append(Unit(d, 0))
             if len(self.cats) >= self.bee_cap():
                 self.cap_notice(True)
@@ -9658,6 +9593,7 @@ class Game(GameUI):
             return
         if u.side == 0 and not isinstance(t, Base) and t.d["hover"] >= 30 and not u.d.get("air"):
             amt *= 0.7                       # els voladors esquiven part dels atacs cos a cos
+        amt = evolution.protect(self,u,t,amt)
         t.damage(amt)
         if not self.headless and len(self.floats) < 36 and not isinstance(t, Base) and amt >= 1:
             tx_, ty_ = self.tpos(t)
@@ -9691,7 +9627,7 @@ class Game(GameUI):
             if s == "mud":
                 self.deal(u, t, 1.0, "fx_mud")
                 if unit:
-                    t.slow_t = 2.5
+                    evolution.mud_impact(self,u,t)
             elif s == "pollen":
                 self.deal(u, t, 1.0, "fx_pollen")
                 self.splash(u, t.x, 48, 0.5, exclude=t)
@@ -9728,6 +9664,7 @@ class Game(GameUI):
         unit = not isinstance(t, Base)
         tx, ty = self.tpos(t)
         ATTACK_TABLE.get(u.d["style"], _a_sting)(self, u, t, unit, tx, ty)
+        evolution.after_attack(u,t,unit)
         sfx(STYLE_SFX.get(u.d["style"], "sting" if u.side == 0 else "hit"), 0.7)
 
     # ----------------------------------------------- NIVELLS: hordes, perills i jefe
@@ -10290,17 +10227,8 @@ class Game(GameUI):
             u.update(self, dt)
         for u in self.cats:
             if u.d["key"] == "nurse" and u.hp > 0:
-                u.heal_t -= dt
-                if u.heal_t <= 0:
-                    u.heal_t = 2.0
-                    healed = False
-                    for a in self.cats:
-                        if a is not u and a.hp > 0 and a.hp < a.max and abs(a.x - u.x) <= 150:
-                            a.hp = min(a.max, a.hp + a.max * 0.10)
-                            self.spawn_fx("fx_heal", a.x, a.y - a.d["hover"] - 40)
-                            healed = True
-                    if healed:
-                        sfx("heal")
+                if evolution.nurse_tick(self,u,dt):
+                    sfx("heal")
 
         for u in self.cats:
             if u.hp <= 0:
@@ -10848,35 +10776,6 @@ def main():
         bake_assets()
         return
     asyncio.run(main_async())
-
-
-def advance_battle(g, elapsed, acc):
-    """Fixed 60Hz physics, multiplied simulation time, bounded catch-up."""
-    if g.state != "play" or g.paused or g.trans or g.modal:
-        return 0., 0.
-    survival = g.stage.get("survival", False)
-    if g.hitstop > 0 and not survival:
-        g.hitstop = max(0., g.hitstop - elapsed)
-        return acc, 0.
-    # Survival uses visual impact effects without freezing the battle clock.
-    if survival:
-        g.hitstop = 0.
-    speed = max(1, min(4 if survival else 2, int(g.speed)))
-    acc = min(1., acc + max(0., min(.25, elapsed)) * speed)
-    advanced = 0.
-    # 24 steps covers x4 at 10 fps; keep surplus for the following frame
-    # rather than throwing it away. Extreme tab stalls remain capped.
-    for _ in range(24):
-        if acc + 1e-10 < STEP or g.state != "play" or g.paused or g.modal or g.trans:
-            break
-        g.update(STEP)
-        acc = max(0., acc - STEP)
-        advanced += STEP
-    if g.state != "play" or g.paused or g.modal or g.trans:
-        acc = 0.
-    if survival:
-        g.hitstop = 0.
-    return acc, advanced
 
 
 async def _main_inner():
