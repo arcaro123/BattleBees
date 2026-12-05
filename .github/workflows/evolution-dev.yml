@@ -15,6 +15,7 @@ jobs:
       - name: Proves de motor i evolucions
         run: |
           pip install pygame-ce Pillow pygbag==0.9.3
+          python .github/bake_evolutions.py
           python .github/test_battle_speed.py
           python .github/test_survival.py
           python .github/test_evolution.py
@@ -36,4 +37,5 @@ jobs:
           with zipfile.ZipFile(p) as z:
               for f in ('main.py','evolution.py','evolution_art.py','evolution_catalog.py','evolution_ui.py','bee_catalog.py','battle_clock.py'):
                   assert any(n.endswith('/'+f) or n==f for n in z.namelist()),f
+              assert sum('/evolutions/' in n and n.endswith('.png') for n in z.namelist())==41
           PY

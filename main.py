@@ -467,7 +467,10 @@ def bee(sp, frame):
         tufts(c, [p for p in ABD[::2]], ar, 26, 3)
     if sp.get("tail"):
         sp["tail"](c)
-    ep(c, tx, ty, trx, try_, tr_, fur=sp.get("fur_thx", 0.55), seed=4, ol=True)
+    if sp.get("evolved_shell"):
+        sp["evolved_shell"](c, tx, ty, trx, try_, frame)
+    else:
+        ep(c, tx, ty, trx, try_, tr_, fur=sp.get("fur_thx", 0.55), seed=4, ol=True)
     if sp.get("fuzz_thx"):
         tufts(c, ell_pts(tx, ty, trx, try_, 0, 22), tr_, 22, 5)
     ep(c, hx, hy, hrx, hry, hr, fur=0.2, seed=6)
@@ -4093,6 +4096,7 @@ from bee_catalog import B, RANGED_STYLES, STYLE_NAME, BEE_UNITS, BEE_BY_KEY, ROL
 import evolution
 import evolution_art
 import evolution_ui
+evolution_art.configure(globals())
 
 ENEMIES = {
     "eternal_guardian": dict(name="Guardià de l'Eternitat", sprite="royal_spawn", scale=1.65, hp=12000, atk=90, range=35, speed=36, atkcd=1.8,

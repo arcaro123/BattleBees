@@ -19,6 +19,7 @@ jobs:
       - name: Simular supervivència amb equips inicials i millorats
         run: |
           pip install pygame-ce Pillow
+          python .github/bake_evolutions.py
           python .github/test_battle_speed.py
           python .github/test_survival.py
           set -o pipefail
