@@ -14,7 +14,7 @@ def setup(k,bid):
     g.sv["owned"]={d:15 for d in deck};g.sv["evo"]={d:True for d in deck};g.sv["deck"]=deck
     if bid:g.sv["branches"]={k:bid}
     g.sv["hive"]={u["id"]:5 for u in B.HIVE_UPG};g.sv["cannon"]=4
-    g.start(-1,g.survival_stage());g.money=g.max_money
+    g.start(-1,g.survival_stage());g.wallet=B.WALLET_MAX;g.money=g.max_money
     g.spawn_bee(0);assert g.cats
     u=g.cats[0];assert u.d.get("branch")==bid
     return g,u
@@ -29,6 +29,7 @@ for k,branches in E.BRANCHES.items():
         if kind:
             g.spawn_enemy("beetle");g.spawn_enemy("beetle");e,f=g.enemies
             e.x=f.x=u.x+30
+            e.hp=e.max=f.hp=f.max=100000.0
             ally=B.Unit(dict(B.BEE_BY_KEY["honey"]),0);ally.x=u.x;ally.hp=ally.max*.4;g.cats.append(ally)
             u.hp=u.max*.5;eh,fh,ah,uh=e.hp,f.hp,ally.hp,u.hp
             if kind=="resist":
@@ -55,6 +56,7 @@ for k,branches in E.BRANCHES.items():
         for si in (6,-1):
             g,u=setup(k,bid)
             if si>=0:g.start(si)
+            else:g.start(-1,g.survival_stage())
             for i in range(int(120/B.STEP)):
                 if g.state!="play":break
                 if i%12==0:

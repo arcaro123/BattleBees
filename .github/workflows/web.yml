@@ -79,6 +79,7 @@ jobs:
       - name: Instal·lar la pantalla de càrrega del rusc
         run: python .github/install_loading.py .
       - name: Publicar a GitHub Pages (branca gh-pages)
+        if: github.ref == 'refs/heads/main'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           folder: build/web
