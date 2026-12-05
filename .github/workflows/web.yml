@@ -21,6 +21,7 @@ jobs:
           pip install pygame-ce Pillow
           python .github/test_battle_speed.py
           python .github/test_survival.py
+          set -o pipefail
           python .github/test_evolution.py | tee /tmp/battlebees-evolution-preview.log
       - uses: actions/upload-artifact@v4
         with:

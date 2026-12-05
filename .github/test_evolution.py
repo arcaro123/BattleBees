@@ -47,25 +47,47 @@ for bid in ("sanadora","protectora"):
     assert abs(a.hp/a.max-(.64 if bid=="sanadora" else .56))<1e-6
     if bid=="protectora":assert a.branch_shield>0
 print("Seven branch mechanics, shared stats and legacy migration verified.",flush=True)
-# Comparable scenarios. No claims of global balance: report actual engine outcomes.
+# Comparable scenarios, with real final metrics rather than reset counters.
+# Campaign 7 and 16 use the same seed, roster and human-paced policy.
+# Survival reaches minute 10, including intermediate mini-bosses.
 for k,bs in E.BRANCHES.items():
     for bid in [None,*bs]:
-        for scenario in ("campaign-7","survival"):
+        for scenario,stage_idx,duration in (("campaign-7",6,180),("campaign-16",15,300),("survival",-1,600)):
             g,_=game(k,bid,23)
-            if scenario=="campaign-7":g.start(6)
-            for i in range(int(180/B.STEP)):
-                if g.state!="play":break
-                if i%12==0:
-                    if g.wallet<5 and (g.time<75 or g.money>300):g.upgrade_wallet()
-                    if g.cannon>=g.cannon_time and len(g.enemies)>=2:g.fire_cannon()
-                    if g.abil_cd[0]<=0:g.use_swarm()
-                    if g.abil_cd[1]<=0:g.use_heal()
-                    for j,d in enumerate(g.deck):
-                        if g.cds[j]<=0:
-                            if g.money>=d["cost"]:g.spawn_bee(j)
-                            elif g.money>=.75*d["cost"]:break
-                g.update(B.STEP)
-            print(f"branch={k}/{bid or 'classic'} scenario={scenario} time={g.time:.1f} state={g.state} hp={g.cat_base.hp:.0f} kills={g.kills} damage={g.dmg_by.get(k,0):.0f}",flush=True)
+            if stage_idx>=0:g.start(stage_idx)
+            # Isolated measurements of the pilot's utility in actual battle.
+            metrics={"healed":0.0,"prevented":0.0}
+            nurse_tick,protect=E.nurse_tick,E.protect
+            def measured_nurse(game,u,dt):
+                before=sum(a.hp for a in game.cats if a.hp>0)
+                hit=nurse_tick(game,u,dt)
+                if u.d["key"]==k:
+                    metrics["healed"]+=max(0.,sum(a.hp for a in game.cats if a.hp>0)-before)
+                return hit
+            def measured_protect(game,u,target,amount):
+                after=protect(game,u,target,amount)
+                metrics["prevented"]+=max(0.,amount-after)
+                return after
+            E.nurse_tick=measured_nurse;E.protect=measured_protect
+            try:
+                for i in range(int(duration/B.STEP)):
+                    if g.state!="play":break
+                    if i%12==0:
+                        if g.wallet<5 and (g.time<75 or g.money>300):g.upgrade_wallet()
+                        if g.cannon>=g.cannon_time and len(g.enemies)>=2:g.fire_cannon()
+                        if g.abil_cd[0]<=0:g.use_swarm()
+                        if g.abil_cd[1]<=0:g.use_heal()
+                        for j,d in enumerate(g.deck):
+                            if g.cds[j]<=0:
+                                if g.money>=d["cost"]:g.spawn_bee(j)
+                                elif g.money>=.75*d["cost"]:break
+                    g.update(B.STEP)
+            finally:
+                E.nurse_tick=nurse_tick;E.protect=protect
+            res=g.result if g.state in ("win","lose") and g.result else {}
+            damage=dict(res["dmg"]).get(k,0) if res else g.dmg_by.get(k,0)
+            kills=res.get("kills",g.kills)
+            print(f"branch={k}/{bid or 'classic'} scenario={scenario} time={g.time:.1f} state={g.state} hp={g.cat_base.hp:.0f} kills={kills} damage={damage:.0f} healed={metrics['healed']:.0f} prevented={metrics['prevented']:.0f}",flush=True)
 # Real screenshots of the rendered menu using baked sprites, not a mockup.
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 out=Path(os.environ.get("EVOLUTION_PREVIEW","/tmp/battlebees-evolution-preview"));out.mkdir(parents=True,exist_ok=True)
