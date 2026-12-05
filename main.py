@@ -5949,9 +5949,13 @@ class GameUI:
 
     def draw_tooltip(self, d, r):
         lv = self.sv["owned"].get(d["key"], 1)
-        hp, atk = self.bee_stats(d["key"], lv)
-        lines = [f"{d['name']}  Nv{lv}", f"PV {hp}  ATQ {atk}  Rang {d['range']}  Cost {d['cost']}",
-                 f"{d['role']}" + (" - toca els voladors" if d["air"] else "") + "  |  " + STYLE_NAME[d["style"]], d["desc"]]
+        stats = evolution.permanent(d,lv,self.sv,MUTATIONS,EVO_MULT)
+        spec = evolution.BRANCHES.get(d["key"],{}).get(stats.get("branch"),{})
+        lines = [f"{d['name']}  Nv{lv}" + (" · "+spec["name"] if spec else ""),
+                 f"PV {int(stats['hp'])}  ATQ {int(stats['atk'])}  Rang {int(stats['range'])}  Cost {d['cost']}",
+                 f"{d['role']}" + (" - toca els voladors" if d["air"] else "") + "  |  " + STYLE_NAME[d["style"]]]
+        lines += wrap_text(spec.get("skill",d["desc"]),FONT_S,min(440,W-32))
+        if spec:lines += wrap_text(spec["limit"],FONT_S,min(440,W-32))
         w = 16 + max(FONT_S.size(ln)[0] for ln in lines)
         h = 10 + 18 * len(lines)
         x = max(4, min(W - w - 4, r.x))
@@ -6033,8 +6037,13 @@ class GameUI:
         for i, d in enumerate(self.deck):
             r = self.btn_units[i]
             hov = r.collidepoint(mp)
+            bd = evolution.permanent(d,self.sv["owned"].get(d["key"],1),self.sv,MUTATIONS,EVO_MULT)
+            total_cd = bd["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (0.94 if self.skin_on("palace") else 1.0)
             self.unit_slot(r, fit(evolution_art.icon(IMG,self.sv,d["key"]), 72, 40), str(i + 1), d["cost"], self.cds[i],
-                           self.cds[i] / max(0.01, d["cd"]), hov)
+                           self.cds[i] / max(0.01, total_cd), hov)
+            if bd.get("branch"):
+                col=evolution.BRANCHES[d["key"]][bd["branch"]]["color"]
+                pygame.draw.line(screen,col,(r.x+24,r.y+4),(r.right-8,r.y+4),3)
             if hov:
                 tip = (d, r)
         wd = self.wild
@@ -6597,7 +6606,8 @@ class GameUI:
                 txt(b["name"], r.x + 8, r.y + 6, FONT_S, C_TXT)
             txt(f"Nv {lv}/{MAX_LV}", r.x + 110, r.y + 26, FONT, C_GOLD)
             txt(b["role"] + (" - antiaèria" if b["air"] else ""), r.x + 8, r.y + 70, FONT_S, C_GOLD)
-            txt_fit(STYLE_NAME[b["style"]], r.x + 8, r.y + 84, r.w - 16, (FONT_S,), (176, 166, 140))
+            spec = evolution.BRANCHES.get(k,{}).get(branch,{})
+            txt_fit(spec.get("name",STYLE_NAME[b["style"]]),r.x+8,r.y+84,r.w-16,(FONT_S,),spec.get("color",(176,166,140)))
             hp, atk = self.bee_stats(k, lv)
             nhp, natk = self.bee_stats(k, lv + 1) if lv < MAX_LV else (hp, atk)
             for row_, (lab_, a_, b_) in enumerate((("PV", hp, nhp), ("ATQ", atk, natk))):
@@ -6704,7 +6714,8 @@ class GameUI:
                 ic = fit(evolution_art.icon(IMG,self.sv,k), 130, 56)
                 screen.blit(ic, ic.get_rect(center=(r.centerx, r.y + 40)))
                 draw_role(r.x + 14, r.y + 14, b["role"], 7)
-                txt_fit(b["name"], r.centerx, r.y + 80, r.w - 10, (FONT_S,), C_TXT, center=True)
+                spec=evolution.BRANCHES.get(k,{}).get(evolution.active(self.sv,k),{})
+                txt_fit(spec.get("name",b["name"]),r.centerx,r.y+80,r.w-10,(FONT_S,),spec.get("color",C_TXT),center=True)
                 txt(f"Nv {self.sv['owned'][k]}", r.x + 10, r.y + 92, FONT_S, C_GOLD)
                 if k in deck:
                     pill = pygame.Rect(r.right - 84, r.y + 92, 76, 16)
@@ -7021,7 +7032,9 @@ class GameUI:
                     txt(f"PV  {hp}", r.x + 110, r.y + 40, FONT_S, C_TXT)
                     txt(f"ATQ {atk}", r.x + 110, r.y + 56, FONT_S, C_TXT)
                     txt(b["role"] + (" / antiaèria" if b["air"] else ""), r.x + 8, r.y + 82, FONT_S, C_GOLD)
-                    txt(STYLE_NAME[b["style"]][:28], r.x + 8, r.y + 100, FONT_S, (176, 166, 140))
+                    bid=evolution.active(self.sv,key)
+                    spec=evolution.BRANCHES.get(key,{}).get(bid,{})
+                    txt_fit(spec.get("name",STYLE_NAME[b["style"]]),r.x+8,r.y+100,r.w-16,(FONT_S,),spec.get("color",(176,166,140)))
                 else:
                     sil = fit(IMG["sil_" + key], 96, 52)
                     screen.blit(sil, sil.get_rect(center=(r.x + 54, r.y + 40)))

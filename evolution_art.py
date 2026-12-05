@@ -96,4 +96,5 @@ def ensure(images,key,bid):
 def frames(images,key,bid=None):
     return images[ensure(images,key,bid)] if bid else images["ally_"+key]
 def icon(images,save,key):
-    return frames(images,key,active(save,key))[0]
+    bid=active(save,key)
+    return frames(images,key,bid)[0] if bid else images["beeicon_"+key]

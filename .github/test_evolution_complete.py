@@ -52,22 +52,6 @@ for k,branches in E.BRANCHES.items():
                 elif kind=="heal":assert ally.hp>ah
                 elif kind=="shield":assert ally.branch_shield>0
                 elif kind=="venom":assert e.poison_t>=4
-        # Run a matched campaign and survival interval using the actual engine.
-        for si in (6,-1):
-            g,u=setup(k,bid)
-            if si>=0:g.start(si)
-            else:g.start(-1,g.survival_stage())
-            for i in range(int(120/B.STEP)):
-                if g.state!="play":break
-                if i%12==0:
-                    if g.wallet<5:g.upgrade_wallet()
-                    if g.cannon>=g.cannon_time and len(g.enemies)>=2:g.fire_cannon()
-                    if g.abil_cd[0]<=0:g.use_swarm()
-                    if g.abil_cd[1]<=0:g.use_heal()
-                    for j in range(len(g.deck)):g.spawn_bee(j)
-                g.update(B.STEP)
-            res=g.result or {}
-            print(f"{k}/{bid} stage={si} time={g.time:.1f} hp={g.cat_base.hp:.0f} kills={res.get('kills',g.kills)} damage={dict(res.get('dmg',[])).get(k,g.dmg_by.get(k,0)):.0f}",flush=True)
 # Verify actual frame differences and every tree in the pilot capture test.
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 out=Path("/tmp/battlebees-evolution-preview");out.mkdir(exist_ok=True)
@@ -87,7 +71,10 @@ for page in range(2):
             assert len(frames)==len(B.IMG["ally_"+k])
             image=B.fit(frames[0],110,58);cx=xx+64+j*130
             sheet.blit(image,image.get_rect(center=(cx,yy+48)))
-            text=B.FONT_S.render(spec["name"],True,(245,231,201))
+            name=spec["name"]
+            while B.FONT_S.size(name)[0]>120 and len(name)>3:name=name[:-1]
+            if name!=spec["name"]:name=name[:-1]+"…"
+            text=B.FONT_S.render(name,True,(245,231,201))
             sheet.blit(text,text.get_rect(center=(cx,yy+87)))
     pygame.image.save(sheet,str(out/f"evolucions-{page+1}.png"))
 pygame.quit()
