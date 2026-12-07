@@ -26,7 +26,7 @@ def draw(g,n):
     g.ui_button(pygame.Rect(panel.right-85,64,70,30),"Tanca",lambda:close_tree(g),True,small)
     # Display the original/active animated sprite and the root of the tree.
     root_x=panel.centerx;root_y=116
-    frames=evolution_art.frames(n["IMG"],key,current)
+    frames=evolution_art.frames(n["IMG"],key,current,g.sv.get("mut",{}).get(key))
     im=fit(n["anim_img"](frames,g.anim,10),60,36);screen.blit(im,im.get_rect(center=(root_x-170,root_y)))
     active_name=branches[current]["name"] if current else ("Evolució clàssica" if g.sv["evo"].get(key) else "Forma original")
     txt_fit(f"{active_name} · Nv {lv}/{mx}",root_x,root_y,310,(small,),fg,center=True)
@@ -45,7 +45,7 @@ def draw(g,n):
         pygame.draw.rect(screen,spec["color"],(r.x+4,r.y+4,r.w-8,3))
         txt_fit(spec["name"],r.centerx,r.y+13,r.w-22,(medium,font,small),spec["color"],center=True)
         txt(spec["role"],r.centerx,r.y+39,small,fg,center=True)
-        sprite=n["anim_img"](evolution_art.frames(n["IMG"],key,bid),g.anim,10)
+        sprite=n["anim_img"](evolution_art.frames(n["IMG"],key,bid,g.sv.get("mut",{}).get(key)),g.anim,10)
         im=fit(sprite,120,56);screen.blit(im,im.get_rect(center=(r.centerx,r.y+81)))
         d=evolution.permanent(base,mx,g.sv,n["MUTATIONS"],n["EVO_MULT"],preview=bid)
         txt(f"PV {int(d['hp'])} · ATQ {int(d['atk'])}",r.centerx,r.y+118,font,fg,center=True)
