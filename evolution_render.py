@@ -159,8 +159,111 @@ def shell(n,accent,shape,base):
         c.paint(points,pixel,(22,20,22,255))
     return draw
 
-def profile(n,key,bid):
-    src=n["BEES"][key];spec=BRANCHES[key][bid]
+
+# Each species keeps its natural colour pattern, but gets its own recognizable
+# proportions and a small set of large, readable silhouette cues.
+SPECIES = {
+ "honey":(1.00,1.00,1.06,1.00,"natural",(225,173,63)),
+ "leafcutter":(.91,.97,.94,1.07,"leaf",(104,150,62)),
+ "bumble":(1.13,1.07,.91,1.11,"fur",(231,185,69)),
+ "stingless":(.84,.90,.91,.89,"natural",(118,98,76)),
+ "guard":(1.12,1.13,.91,1.03,"armor",(180,140,68)),
+ "carpenter":(1.09,1.04,1.04,1.00,"fang",(101,111,171)),
+ "sweat":(.79,.90,1.10,.88,"wing",(96,190,144)),
+ "mason":(1.05,1.02,.92,1.00,"cannon",(175,113,67)),
+ "orchid":(.92,.99,1.15,.88,"crystal",(83,190,164)),
+ "cuckoo":(1.06,1.01,1.01,.96,"fang",(187,72,61)),
+ "bluebanded":(.96,.97,1.02,1.16,"resonator",(113,167,210)),
+ "miner":(1.00,1.07,.94,.98,"drill",(179,124,77)),
+ "woolcarder":(1.03,1.11,1.01,1.03,"horn",(220,184,76)),
+ "arctic":(1.12,1.08,.94,1.12,"crystal",(168,216,240)),
+ "nurse":(1.04,1.04,1.02,1.04,"pouch",(161,190,115)),
+ "killer":(.94,1.03,1.12,.93,"blade",(187,117,53)),
+ "giant":(1.10,1.10,1.00,1.04,"fang",(120,103,114)),
+ "himalayan":(1.09,1.05,1.08,1.07,"armor",(208,140,57)),
+ "light":(.88,.96,1.13,1.10,"halo",(244,219,140)),
+ "queen":(1.04,1.07,1.05,1.12,"crown",(223,183,71)),
+}
+
+def attach(n,sp,shape,accent):
+    # Sculpt broad, attached forms in the same anatomical coordinate space.
+    # No detached symbols, text or glow rectangles.
+    previous=sp.get("extra")
+    tx,ty,rx,ry=sp["thx"]; hx,hy,hrx,hry=sp["head"]
+    def poly(c,points,col):
+        n["pp"](c,points,col,seed=23)
+    def extra(c,frame):
+        if previous:previous(c,frame)
+        if shape in ("natural","fur","wing","leaf","halo","cross"):return
+        a=accent; dark=shade(a,.46); bright=mix(a,(246,226,181),.32)
+        if shape in ("armor","shield","ward","crest","hammer"):
+            poly(c,[(tx-rx*.82,ty-ry*.25),(tx-rx*.63,ty-ry*.96),(tx+rx*.39,ty-ry*1.03),(tx+rx*.79,ty-ry*.25),(tx+rx*.28,ty+ry*.80),(tx-rx*.54,ty+ry*.65)],dark)
+            poly(c,[(tx-rx*.68,ty-ry*.24),(tx-rx*.51,ty-ry*.78),(tx+rx*.30,ty-ry*.82),(tx+rx*.60,ty-ry*.24),(tx+rx*.24,ty+ry*.59),(tx-rx*.43,ty+ry*.45)],a)
+            c.line([(tx-rx*.48,ty-ry*.67),(tx+rx*.26,ty-ry*.70),(tx+rx*.50,ty-ry*.22)],bright,max(1,round(c.k*.65)))
+            if shape=="crest":
+                poly(c,[(tx-rx*.80,ty-ry*.60),(tx-rx*.75,ty-ry*1.65),(tx-rx*.12,ty-ry*.90)],a)
+        elif shape in ("horn","blade","fang"):
+            poly(c,[(hx-hrx*.65,hy-hry*.58),(hx-hrx*.22,hy-hry*1.38),(hx+hrx*.54,hy-hry*.88),(hx+hrx*1.45,hy-hry*.23),(hx+hrx*.28,hy-hry*.18)],dark)
+            poly(c,[(hx-hrx*.12,hy-hry*.86),(hx+hrx*.47,hy-hry*.75),(hx+hrx*1.25,hy-hry*.25),(hx+hrx*.15,hy-hry*.38)],a)
+            poly(c,[(hx+hrx*.10,hy+hry*.59),(hx+hrx*1.60,hy+hry*.88),(hx+hrx*.62,hy+hry*.18)],a)
+        elif shape in ("crystal","orb","sun","bolt"):
+            for i,(dx,mul) in enumerate(((-.70,.92),(-.12,1.48),(.47,.80))):
+                x=tx+rx*dx;y=ty-ry*.70;h=ry*mul
+                poly(c,[(x-rx*.25,y),(x-rx*.15,y-h*.72),(x+rx*.12,y-h),(x+rx*.37,y-h*.28),(x+rx*.24,y+ry*.16)],a)
+                poly(c,[(x-rx*.15,y-h*.72),(x+rx*.12,y-h),(x+rx*.09,y-h*.12)],bright)
+        elif shape in ("cannon","resonator","drill"):
+            n["ep"](c,tx-rx*.25,ty+ry*.25,rx*.74,ry*.68,a,gloss=True,seed=14)
+            n["ep"](c,tx-rx*.36,ty+ry*.22,rx*.48,ry*.46,dark,gloss=True,seed=15)
+            if shape=="drill":
+                poly(c,[(tx-rx*.83,ty+ry*.05),(tx-rx*1.55,ty+ry*.45),(tx-rx*.85,ty+ry*.75)],a)
+            else:
+                n["ep"](c,tx-rx*.40,ty+ry*.18,rx*.25,ry*.24,bright,gloss=True,seed=16)
+        elif shape=="pouch":
+            n["ep"](c,tx-rx*.32,ty+ry*.66,rx*.61,ry*.47,a,fur=.5,seed=15)
+            n["ep"](c,tx-rx*.48,ty+ry*.40,rx*.28,ry*.20,bright,fur=.3,seed=19)
+        elif shape=="crown":
+            poly(c,[(hx-hrx*.8,hy-hry*.55),(hx-hrx*.85,hy-hry*1.65),(hx-hrx*.2,hy-hry*1.13),(hx+hrx*.16,hy-hry*1.90),(hx+hrx*.55,hy-hry*1.12),(hx+hrx*.90,hy-hry*1.65),(hx+hrx*.65,hy-hry*.48)],a)
+    sp["extra"]=extra
+
+def species(n,key):
+    sp=dict(n["BEES"][key])
+    aw,tw,wl,ww,shape,accent=SPECIES[key]
+    x0,x1,y,w=sp["abd"];tx,ty,rx,ry=sp["thx"]
+    sp.update(abd=(x0,x1,y,w*aw),thx=(tx,ty,rx*tw,ry*tw),
+        wing_len=sp.get("wing_len",32)*wl,wing_w=sp.get("wing_w",10)*ww,
+        leg_w=max(1,sp.get("leg_w",1)),grooves=8.5,
+        fur_thx=max(.6,sp.get("fur_thx",.55)))
+    if shape=="armor":sp["evolved_shell"]=shell(n,accent,shape,sp["thx_col"])
+    if shape=="fur":sp.update(fuzz_thx=1,tufts_abd=1,fur_abd=.85,fur_thx=.9)
+    # Existing leaf, clay, halo, crown and mandibles remain in base art.
+    if shape not in ("leaf","halo","crown","natural","fur","wing") and key not in ("mason","giant"):
+        attach(n,sp,shape,accent)
+    return sp
+
+def mutated(n,sp,mutation):
+    if not mutation:return sp
+    x0,x1,y,w=sp["abd"];tx,ty,rx,ry=sp["thx"]
+    accent=sp["abd_col"]
+    if mutation=="fer":
+        sp.update(abd=(x0-1,x1,y,w*.95),n_tail=1.35,tilt=-.19)
+        attach(n,sp,"fang",mix(accent,(205,108,58),.48))
+    elif mutation=="cui":
+        sp.update(abd=(x0,x1,y,w*1.12),thx=(tx,ty,rx*1.09,ry*1.10))
+        col=mix(accent,(139,151,171),.60)
+        sp["evolved_shell"]=shell(n,col,"armor",sp["thx_col"])
+        attach(n,sp,"shield",col)
+    elif mutation=="vel":
+        sp.update(abd=(x0-1,x1,y,w*.83),thx=(tx,ty,rx*.91,ry*.92),
+                  wing_len=sp.get("wing_len",32)*1.24,wing_w=sp.get("wing_w",10)*.83,
+                  n_tail=1.35,tilt=-.22)
+    return sp
+
+
+def profile(n,key,bid,mutation=None):
+    src=species(n,key)
+    if not bid:
+        return mutated(n,dict(src),mutation)
+    spec=BRANCHES[key][bid]
     sp=dict(src)
     shape=spec["shape"];accent=tuple(spec["color"])
     x0,x1,cy,hw=src["abd"]
@@ -211,7 +314,7 @@ def profile(n,key,bid):
     sp["evolved_shell"]=shell(n,accent,shape,src["thx_col"])
     # Remove the old external accessories from evolved forms. The redesign
     # expresses the ability through material, body and wings instead.
-    for field in ("extra","tail","pollen","ol"):
+    for field in ("tail","ol"):
         sp.pop(field,None)
     wing=src.get("wing_fill",(212,226,238,96))
     fill=mix(wing,accent,.32)
@@ -222,15 +325,17 @@ def profile(n,key,bid):
     if shape=="crown":
         sp["head_col"]=mix(src["head_col"],accent,.22)
         sp["thx"]=(tx,ty,rx*1.04,ry*1.06)
-    return sp
+    # Retain recognizable species anatomy and add a real branch silhouette.
+    attach(n,sp,shape,accent)
+    return mutated(n,sp,mutation)
 
-def render(n,key,bid,native_size):
+def render(n,key,bid,native_size,mutation=None):
     """Return original-size animated frames plus the master high-res first frame."""
     Image=n["Image"];keys=("F","PIX","DITH","RAMP_N","Canvas","eye","wings");old={k:n[k] for k in keys}
     try:
         n.update(F=3.0,PIX=1,DITH=.13,RAMP_N=11)
-        sp=profile(n,key,bid)
-        n.update(Canvas=detailed_canvas(n),eye=detailed_eye(n),wings=detailed_wings(n,BRANCHES[key][bid]["shape"]))
+        sp=profile(n,key,bid,mutation)
+        n.update(Canvas=detailed_canvas(n),eye=detailed_eye(n),wings=detailed_wings(n,BRANCHES[key][bid]["shape"] if bid else "natural"))
         raw=[n["pad"](n["hard"](n["bee"](sp,i)),18) for i in range(n["NF"]+2)]
         master=n["crop_union"](raw)
         # Uniform scaling, a shared crop for all poses, and the same ground anchor.
