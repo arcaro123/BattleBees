@@ -4928,6 +4928,7 @@ def load_images_iter(progress=None, out=None):
         k = b["key"]
         fr = [surf(f) for f in spr["ally_" + k]]
         img["ally_" + k] = fr
+        fr = evolution_art.load_base(img,k)
         img["beeicon_" + k] = fr[0]
         m = pygame.mask.from_surface(fr[0])
         img["sil_" + k] = m.to_surface(setcolor=(18, 14, 12, 255), unsetcolor=(0, 0, 0, 0))
@@ -5336,8 +5337,8 @@ class Unit:
         self.last_c = (0, 0)
         self.last_fr = -1
         self.key = ("ally_" + d["key"]) if side == 0 else ("enemy_" + d.get("sprite", d["id"]))
-        if side == 0 and d.get("branch"):
-            self.key = evolution_art.sprite_key(d["key"],d["branch"])
+        if side == 0 and (d.get("branch") or d.get("mutation")):
+            self.key = evolution_art.sprite_key(d["key"],d.get("branch"),d.get("mutation"))
         if side == 1 and d["id"] == "eternal_guardian":
             self.key = "enemy_eternal_guardian"
         if side == 0 and str(d["key"]).startswith("wild_"):
@@ -5413,8 +5414,8 @@ class Unit:
             self.x += self.dir * self.d["speed"] * dt * (0.55 if self.slow_t > 0 else 1.0) * g.weather_speed(self.side)
 
     def draw(self, g):
-        if self.side == 0 and self.d.get("branch"):
-            evolution_art.ensure(IMG,self.d["key"],self.d["branch"])
+        if self.side == 0 and (self.d.get("branch") or self.d.get("mutation")):
+            evolution_art.ensure(IMG,self.d["key"],self.d.get("branch"),self.d.get("mutation"))
         frames = IMG[self.key]
         n = len(frames)
         rich = n >= NF + 2
@@ -6080,9 +6081,8 @@ class GameUI:
         txt("PREPARAT!" if ready else f"{int(self.cannon / self.cannon_time * 100)}%", r.x + 70, r.y + 44, FONT, C_TXT)
         pygame.draw.rect(screen, (30, 18, 8), (r.x + 8, r.bottom - 12, r.w - 16, 6))
         pygame.draw.rect(screen, C_GOLD, (r.x + 8, r.bottom - 12, (r.w - 16) * self.cannon / self.cannon_time, 6))
-        if tip and not self.paused and self.state == "play":
-            self.draw_tooltip(*tip)
-        elif self.btn_wallet.collidepoint(mp) and not self.paused and self.state == "play":
+        # No bee deployment hover card: keep the battlefield visible on touch and desktop.
+        if self.btn_wallet.collidepoint(mp) and not self.paused and self.state == "play":
             w = self.wallet
             lines = [f"Moneder nivell {w}/{WALLET_MAX}", f"Ingressos: {self.income:.0f}/s   Màxim: {int(self.max_money)}",
                      f"Recàrrega abelles: -{3 * (w - 1)}%   Botí: +{4 * (w - 1)}%",
@@ -6600,7 +6600,7 @@ class GameUI:
             self.card(r, b["rarity"])
             lv = self.sv["owned"][k]
             branch = evolution.active(self.sv,k)
-            frames = evolution_art.frames(IMG,k,branch)
+            frames = evolution_art.frames(IMG,k,branch,self.sv.get("mut",{}).get(k))
             ic = fit(frames[0], 96, 58)
             screen.blit(ic, ic.get_rect(center=(r.x + 54, r.y + 42)))
             if k in evolution.BRANCHES:
