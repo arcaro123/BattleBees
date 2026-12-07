@@ -4097,6 +4097,7 @@ import evolution
 import evolution_art
 import evolution_ui
 import codex_ui
+import hive_evolution
 evolution_art.configure(globals())
 
 ENEMIES = {
@@ -7182,6 +7183,13 @@ class GameUI:
                 self.ui_button(pygame.Rect(r.right - 122, r.y + 50, 110, 38), f"{cost} mel", (lambda k=cd["id"]: self.buy_hive(k)),
                                self.sv["mel"] >= cost, FONT_S)
 
+        tier = hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
+        txt("Rusc · "+hive_evolution.STAGES[tier][1], W-320,H-24,FONT_S,C_GOLD,center=True)
+        self.ui_button(pygame.Rect(W-170,H-42,154,36),"Evolució visual",lambda:self.go("hive_evolution"),True,FONT_S)
+
+    def draw_hive_evolution(self):
+        hive_evolution.draw(self,globals())
+
     def draw_newbee(self):
         key, back = self.newbee
         b = BEE_BY_KEY[key]
@@ -8150,7 +8158,7 @@ class GameUI:
             r = pygame.Rect(12 + col * 247, 58 + row * 214, 237, 204)
             owned = k in self.sv["skins"]
             self.card(r, "legend" if owned else None, hl=(self.sv.get("skin") == k))
-            img = IMG["base_hive"] if k == "classic" or ("base_hive_" + k) not in IMG else IMG["base_hive_" + k]
+            img = hive_evolution.image(IMG,k,hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON))
             ic = fit(img, 96, 98)
             screen.blit(ic, ic.get_rect(center=(r.centerx, r.y + 56)))
             txt(name, r.centerx, r.y + 112, FONT, C_GOLD if owned else (150, 140, 124), center=True)
@@ -8679,6 +8687,8 @@ class Game(GameUI):
         self.evo_tree = None
         self.evo_pending = None
         self.codex_detail = None
+        if state == "hive_evolution":
+            self.hive_preview = hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
         if state == "base":
             self.tip = random.randrange(len(TIPS))
         if state == "stages":
@@ -8950,10 +8960,7 @@ class Game(GameUI):
         return self.sv.get("skin") == k
 
     def hive_img(self):
-        sk = self.sv.get("skin", "classic")
-        if sk != "classic" and ("base_hive_" + sk) in IMG:
-            return IMG["base_hive_" + sk]
-        return IMG["base_hive"]
+        return hive_evolution.image(IMG, self.sv.get("skin", "classic"), hive_evolution.tier(self.sv, HIVE_BY_ID, HIVE_MAX, MAX_CANNON))
 
     def event_period(self, eid):
         now = datetime.datetime.now()
@@ -9016,9 +9023,11 @@ class Game(GameUI):
 
     def upgrade_cannon(self):
         if self.sv["cannon"] < MAX_CANNON and self.sv["mel"] >= self.cannon_cost():
+            old_tier = hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
             self.sv["mel"] -= self.cannon_cost()
             self.sv["cannon"] += 1
             sfx("coin")
+            self.notify_hive_tier(old_tier)
             self.save()
 
     def save_preset(self, i):
@@ -10419,10 +10428,18 @@ class Game(GameUI):
             return self.upgrade_cannon()
         if self.hive_lv(key) >= HIVE_MAX or self.sv["mel"] < self.hive_cost(key):
             return
+        old_tier = hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
         self.sv["mel"] -= self.hive_cost(key)
         self.sv["hive"][key] = self.hive_lv(key) + 1
         sfx("coin")
+        self.notify_hive_tier(old_tier)
         self.save()
+
+    def notify_hive_tier(self, old):
+        new = hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
+        if new > old:
+            self.say("Rusc evolucionat: "+hive_evolution.STAGES[new][1]+"!")
+            sfx("levelup")
 
     def toggle_armed(self, key):
         if self.sv["items"].get(key, 0) > 0:
