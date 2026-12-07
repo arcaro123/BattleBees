@@ -12,16 +12,22 @@ out=root/"assets/evolutions";out.mkdir(parents=True,exist_ok=True)
 preview=Path("/tmp/battlebees-evolution-preview");preview.mkdir(exist_ok=True)
 with (root/"assets/sprites.bin").open("rb") as f:original=pickle.load(f)["imgs"]
 masters=[]
+for old in out.glob("*.png"):old.unlink()
 for key,branches in BRANCHES.items():
     size=tuple(original["ally_"+key][0][1])
-    for bid,spec in branches.items():
-        frames,master=render(vars(B),key,bid,size)
-        assert len(frames)==8 and all(f.size==size for f in frames)
-        atlas=Image.new("RGBA",(size[0]*len(frames),size[1]))
-        for i,fr in enumerate(frames):atlas.paste(fr,(i*size[0],0))
-        atlas.save(out/f"{key}__{bid}.png",optimize=True)
-        masters.append((key,bid,spec["name"],master,frames[0]))
-        print(key,bid,size,master.size,flush=True)
+    for bid,spec in [(None,{"name":"Original"}),*branches.items()]:
+        for mutation in (None,"fer","cui","vel"):
+            frames,master=render(vars(B),key,bid,size,mutation)
+            assert len(frames)==8 and all(f.size==size for f in frames)
+            atlas=Image.new("RGBA",(size[0]*len(frames),size[1]))
+            for i,fr in enumerate(frames):atlas.paste(fr,(i*size[0],0))
+            stem=key+"__"+(bid or "base")+("__"+mutation if mutation else "")
+            atlas.save(out/(stem+".png"),optimize=True)
+            name=spec["name"]+(" · "+B.MUTATIONS[mutation]["name"] if mutation else "")
+            masters.append((key,bid,name,master,frames[0]))
+            large=preview/"individuals";large.mkdir(exist_ok=True)
+            master.resize((master.width*3,master.height*3),Image.Resampling.NEAREST).save(large/(stem+".png"),optimize=True)
+            print(stem,size,master.size,flush=True)
 # Large source art next to the exact native sprite; the preview is not a mockup.
 font=ImageFont.truetype("DejaVuSans.ttf",18)
 small=ImageFont.truetype("DejaVuSans.ttf",13)
@@ -37,5 +43,5 @@ for page in range((len(masters)+7)//8):
         sheet.paste(small_frame,(x+445-small_frame.width//2,y+122-small_frame.height//2),small_frame)
         d.text((x+385,y+184),f"{small_frame.width} × {small_frame.height} px",font=small,fill=(205,184,156))
     sheet.save(preview/f"redisseny-{page+1}.png",optimize=True)
-assert len(list(out.glob("*.png")))==41
-print("41 complete redraws, 328 animated frames. Native-size atlases baked.",flush=True)
+assert len(list(out.glob("*.png")))==244
+print("244 complete forms, 1952 animated frames. Native-size atlases baked.",flush=True)
