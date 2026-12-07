@@ -1,0 +1,21 @@
+name: Validació supervivència infinita (sense publicar)
+on:
+  push:
+    branches: ['dev/supervivencia-infinita']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Proves de supervivència
+        run: |
+          pip install pygame-ce Pillow
+          python -m py_compile main.py evolution.py evolution_render.py evolution_art.py
+          python .github/test_battle_speed.py
+          python .github/test_survival.py
+          python .github/test_endless_survival.py
