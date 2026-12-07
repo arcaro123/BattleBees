@@ -1,7 +1,7 @@
 name: Validació privada evolucions (sense publicar)
 on:
   push:
-    branches: ['dev/evolucions-completes']
+    branches: ['dev/battlebees-redisseny']
 permissions:
   contents: read
 jobs:
@@ -20,6 +20,7 @@ jobs:
           python .github/test_survival.py
           python .github/test_evolution.py
           python .github/test_evolution_complete.py
+          python .github/test_bee_art.py
           python .github/test_evolution_balance.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -37,5 +38,5 @@ jobs:
           with zipfile.ZipFile(p) as z:
               for f in ('main.py','evolution.py','evolution_art.py','evolution_catalog.py','evolution_ui.py','bee_catalog.py','battle_clock.py'):
                   assert any(n.endswith('/'+f) or n==f for n in z.namelist()),f
-              assert sum('/evolutions/' in n and n.endswith('.png') for n in z.namelist())==41
+              assert sum('/evolutions/' in n and n.endswith('.png') for n in z.namelist())==244
           PY
