@@ -4749,7 +4749,7 @@ def default_save():
                            dmg=0, by_bee={}),
                 stars={}, seen=[], pity={"0": 0, "1": 0}, daily="", streak=0, tutorial_done=False,
                 hive={}, items={"money": 0, "hp": 0, "cannon": 0}, armed={"money": False, "hp": False, "cannon": False},
-                slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, evo={}, branches={}, frag=0, presets=[[], [], []],
+                slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, surv_guardians_best=0, evo={}, branches={}, frag=0, presets=[[], [], []],
                 wk={"week": "", "ids": [], "claimed": [], "prog": {}},
                 shop={"slot": "", "day": "", "bee_bought": False, "lvl_bought": False, "mel": {}},
                 dm={"date": "", "ids": [], "claimed": [], "prog": {}}, opts=default_opts())
@@ -6007,11 +6007,14 @@ class GameUI:
         txt("Abelles: %d/%d" % (len(self.cats), self.bee_cap()), 262, 45, FONT_S, (250, 120, 100) if full_ else (176, 214, 150))
         # velocitat i pausa
         if self.stage.get("survival"):
-            if self.surv_guardian is not None and not self.surv_guardian_won:
+            if self.surv_guardian is not None:
                 boss = self.surv_guardian
-                txt(f"GUARDIÀ DE L\'ETERNITAT  ·  FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, FONT_S, C_GOLD, center=True)
+                txt(f"GUARDIÀ {self.surv_guardians+1} · FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, FONT_S, C_GOLD, center=True)
                 bar(W // 2 + 45, 67, 380, 14, max(0, boss.hp) / boss.max, C_RED)
                 txt(f"{max(0, int(boss.hp)):,} / {int(boss.max):,}", W // 2 + 45, 74, FONT_S, C_TXT, center=True)
+            elif self.surv20_done:
+                left = max(0,int(self.surv_next_guardian-self.time+0.999))
+                txt(f"Guardià següent: {left//60}:{left%60:02d} · Derrotats: {self.surv_guardians}", W//2+45, 54, FONT_S, C_GOLD, center=True)
             for speed, r in enumerate(self.btn_surv_speeds, 1):
                 active = speed == self.speed
                 button(r, C_PRI if active else C_BTN)
@@ -6312,7 +6315,7 @@ class GameUI:
         screen.blit(veil, (0, 0))
         txt("HAS ARRIBAT ALS 15 MINUTS!", W // 2, 100, FONT_B, C_GOLD, center=True)
         for i, ln in enumerate(("Pots sortir ara i reclamar la recompensa,", "o continuar amb una dificultat gradual.",
-                                "Minut 20: arriba el Guardià de l\'Eternitat!", "Recompensa del minut 20 i un premi extra si el derrotes.")):
+                                "Minut 20: arriba el Guardià de l\'Eternitat!", "Si el derrotes, la supervivència continua sense límit.")):
             txt(ln, W // 2, 160 + i * 28, FONT, C_TXT, center=True)
         self.ui_button(pygame.Rect(W // 2 - 220, 290, 440, 58), "Sortir i reclamar la recompensa", self.surv_exit, True, FONT_M)
         self.ui_button(pygame.Rect(W // 2 - 220, 362, 440, 58), "Continuar cap al minut 20", self.surv_continue, True, FONT_M)
@@ -6366,7 +6369,7 @@ class GameUI:
         self.ui_button(pygame.Rect(W // 2 - 160, 256, 320, 54), "Velocitat: x%d" % self.speed, self.toggle_speed, True,
                        FONT_M)
         self.ui_button(pygame.Rect(W // 2 - 160, 322, 320, 54),
-                       "Rendeix-te (captura)" if self.stage.get("boss") else "Abandona el nivell", self.abandon, True, FONT_M)
+                       "Sortir i cobrar" if self.stage.get("survival") else ("Rendeix-te (captura)" if self.stage.get("boss") else "Abandona el nivell"), self.abandon, True, FONT_M)
         txt("ESC o P per continuar", W // 2, 406, FONT_S, C_TXT, center=True)
 
     # =================================================== MENÚS
@@ -8301,14 +8304,16 @@ class GameUI:
         pygame.draw.rect(screen, edge, panel, 3, border_radius=12)
         # --- capçalera
         if res.get("survival"):
-            txt("GUARDIÀ DERROTAT!" if res.get("surv_guardian_won") else "SUPERVIVÈNCIA", W // 2, 64, FONT_B, C_GOLD, center=True)
+            txt("SUPERVIVÈNCIA INFINITA", W // 2, 64, FONT_B, C_GOLD, center=True)
             tm = int(res["time"])
             bt = int(self.sv.get("surv_best", 0))
             txt("Has aguantat %d:%02d" % (tm // 60, tm % 60), W // 2, 112, FONT_M, C_TXT, center=True)
             txt(("NOU RÈCORD!  " if res.get("record") else "Rècord: ") + "%d:%02d" % (bt // 60, bt % 60), W // 2, 146, FONT,
                 (250, 236, 180), center=True)
             if res.get("surv_special"):
-                txt("Victòria: +5000 mel i +50 pol·len extra!" if res.get("surv_guardian_won") else "Totes les abelles que poden pujar: +1 nivell!", W // 2, 172, FONT_S, (150, 230, 150), center=True)
+                n_guard = res.get("surv_guardians",0)
+                label = f"Guardians: {n_guard} · Premi: +{5000+2500*(n_guard-1)} mel i +{50+25*(n_guard-1)} pol·len" if n_guard else "Totes les abelles que poden pujar: +1 nivell!"
+                txt(label, W // 2, 172, FONT_S, (150, 230, 150), center=True)
                 if res.get("surv_new"):
                     txt("BASTIÓ DE L\'ETERNITAT + 100 POL·LEN DESBLOQUEJATS!", W // 2, 192, FONT_S, C_GOLD, center=True)
         elif win:
@@ -8646,6 +8651,11 @@ class Game(GameUI):
         self.surv_guardian_timer = 8.0
         self.surv_guardian_windup = 0.0
         self.surv_guardian_won = False
+        self.surv_guardians = 0
+        self.surv_next_guardian = 1200
+        self.surv_guardian_minute = 20
+        self.surv_record_start = self.sv.get("surv_best", 0)
+        self.surv_next_milestone = 1500
         self.ui_floats = []
         self.hitstop = 0.0
         self.world = None
@@ -8765,7 +8775,13 @@ class Game(GameUI):
             return ("beetle","wasp","mantis","frog","scorpion","snail","widow")
         if t < 900:
             return ("mantis","hornet","centipede","scorpion","stag","moth","widow")
-        return ("hornet","centipede","mantis","stag","frostbeetle","ghost_wasp","scorpion","alien")
+        if t < 1200:
+            return ("hornet","centipede","mantis","stag","frostbeetle","ghost_wasp","scorpion","alien")
+        pools = (("stag","hornet","frostbeetle","scorpion","widow","alien"),
+                 ("ghost_wasp","dragonfly","moth","hornet","alien","mantis"),
+                 ("centipede","stag","scorpion","tarantula","frostbeetle","alien"),
+                 ("hornet_guard","ghost_wasp","mantis","widow","stag","alien"))
+        return pools[int((t-1200)//150)%len(pools)]
 
     @staticmethod
     def survival_minis(t):
@@ -8775,7 +8791,9 @@ class Game(GameUI):
             return ("hornet","centipede")
         if t < 900:
             return ("hornet_guard","stag","scorpion")
-        return ("scorpion_king","crab_king","tarantula")
+        if t < 1200:
+            return ("scorpion_king","crab_king","tarantula")
+        return (("scorpion_king","crab_king","tarantula"),("hornet_guard","mantis_king","stag"))[int((t-1200)//150)%2]
 
     def begin_survival(self):
         if not self.sv["deck"]:
@@ -8865,12 +8883,12 @@ class Game(GameUI):
 
     def surv_exit(self):
         self.surv_prompt = False
-        self.finish(False)
+        self.finish(self.surv_guardians > 0)
 
     def surv_continue(self):
         self.surv_prompt = False
         self.surv_hard = True
-        self.banner_say("Últim tram: prepara’t per al Guardià!", "roar")
+        self.banner_say("Prepara’t per al primer Guardià!", "roar")
         self.add_shake(0.4)
 
     def decline_continue(self):
@@ -9302,7 +9320,7 @@ class Game(GameUI):
                 return self.finish(False)
         if self.stage.get("survival"):
             self.paused = False
-            return self.finish(False)
+            return self.finish(self.surv_guardians > 0)
         self.daily_add("kills", self.kills)
         self.daily_add("spawned", self.spawned)
         self.daily_add("cannons", self.cannons_used)
@@ -9385,6 +9403,11 @@ class Game(GameUI):
         self.surv_guardian_timer = 8.0
         self.surv_guardian_windup = 0.0
         self.surv_guardian_won = False
+        self.surv_guardians = 0
+        self.surv_next_guardian = 1200
+        self.surv_guardian_minute = 20
+        self.surv_record_start = self.sv.get("surv_best", 0)
+        self.surv_next_milestone = 1500
         self.t_full = 0.0
         self.air_spawned = 0
         self.shake = self.hitstop = 0.0
@@ -9609,6 +9632,8 @@ class Game(GameUI):
 
     def hurt(self, u, t, amt):
         """Aplica dany i, si l'atacant és una abella, el compta per al resum."""
+        if self.stage.get("survival") and t is self.enemy_base:
+            return  # the distant base is not a victory target in endless mode
         if not isinstance(t, Base) and t.hp <= 0:
             return
         if u.side == 0 and not isinstance(t, Base) and t.d["hover"] >= 30 and not u.d.get("air"):
@@ -9782,10 +9807,11 @@ class Game(GameUI):
         factors = {"flurry": 2.4, "crit": 1.3, "crush": 1.8, "royal": 1.3, "poison": 1.3}
         dps = sum(u.d["atk"] * factors.get(u.d["style"], 1.0) / max(0.5, u.d["atkcd"]) for u in living)
         # 38 segons aproximats de dany concentrat, amb límits per equips molt forts o petits.
-        hp = int(max(9000, min(200000, 38 * dps)))
+        tier = max(0,(self.surv_guardian_minute-20)//10)
+        hp = int(max(9000, min(200000, 38 * dps)) * (1 + .22*tier))
         health = sorted(u.max for u in living)
         median = health[len(health) // 2] if health else 350
-        atk = max(35, min(230, int(median * 0.18)))
+        atk = int(max(35, min(230, int(median * 0.18))) * (1 + .12*tier))
         for e in self.enemies:
             self.puff(e.x, e.y - 20, (150, 100, 185), 4)
         self.enemies.clear()
@@ -9797,10 +9823,13 @@ class Game(GameUI):
         boss.cd = 2.0
         self.enemies.append(boss)
         self.surv_guardian = boss
+        self.surv_guardian_phase = 1
+        self.surv_guardian_timer = 8.0
+        self.surv_guardian_windup = 0.0
         self.money = float(self.max_money)
         self.sv["surv_best"] = max(self.sv.get("surv_best", 0), self.time)
         self.save()
-        self.banner_say("MINUT 20: EL GUARDIÀ DE L\'ETERNITAT!", "roar")
+        self.banner_say(f"MINUT {self.surv_guardian_minute}: GUARDIÀ DE L’ETERNITAT!", "roar")
 
     def update_survival_guardian(self, dt):
         boss = self.surv_guardian
@@ -9852,11 +9881,19 @@ class Game(GameUI):
                 self.save()
                 self.start_survival_guardian()
                 self.add_shake(0.5)
+            elif self.surv20_done and self.surv_guardian is None and t >= self.surv_next_guardian:
+                self.surv_guardian_minute = int(self.surv_next_guardian//60)
+                self.start_survival_guardian()
+                self.add_shake(.5)
             if self.surv_guardian is not None:
                 self.update_survival_guardian(dt)
                 self.banner[1] = max(0.0, self.banner[1] - dt)
                 self.flash = max(0.0, self.flash - dt)
                 return
+            if self.surv20_done and t >= self.surv_next_milestone:
+                minute = int(t//300)*5
+                self.surv_next_milestone = (minute+5)*60
+                self.banner_say(f"MINUT {minute}: nova onada!", "warn")
             self.surv_t -= dt
             if self.surv_t <= 0 and len(self.enemies) < st["cap"]:
                 self.surv_t = interval
@@ -10103,14 +10140,15 @@ class Game(GameUI):
         if survival and kills > self.sv.get("surv_kills", 0):
             self.sv["surv_kills"] = kills
         if survival:
-            if self.surv_guardian_won:
-                mel += 5000
-                pol += 50
+            if self.surv_guardians:
+                mel += 5000 + 2500 * (self.surv_guardians - 1)
+                pol += 50 + 25 * (self.surv_guardians - 1)
+                self.sv["surv_guardians_best"] = max(self.sv.get("surv_guardians_best", 0), self.surv_guardians)
             mel += int(tm * 3)
             pol += int(tm // 150) + (10 if tm >= 900 else 0)
             if tm > self.sv.get("surv_best", 0):
                 self.sv["surv_best"] = tm
-                record = True
+            record = tm > self.surv_record_start
         self.daily_add("kills", self.kills)
         self.daily_add("spawned", self.spawned)
         self.daily_add("cannons", self.cannons_used)
@@ -10125,7 +10163,7 @@ class Game(GameUI):
         self.result = dict(win=win, mel=mel, pollen=pol, kills=kills, time=tm, flags=flags, dmg=dmg_list,
                            survival=survival, record=record,
                            hints=[] if win else self.lose_hint(), rescued=list(self.rescued_now),
-                           surv_special=bool(survival and self.surv20_done), surv_new=bool(survival and self.surv20_new), surv_guardian_won=bool(survival and self.surv_guardian_won))
+                           surv_special=bool(survival and self.surv20_done), surv_new=bool(survival and self.surv20_new), surv_guardian_won=bool(survival and self.surv_guardian_won), surv_guardians=self.surv_guardians if survival else 0)
         if win and self.stage.get("boss") and "royal_spawn" not in self.sv["seen"]:
             self.sv["seen"].append("royal_spawn")
         if not survival and not self.headless and (self.stage.get("boss") or (self.stage.get("finale") and win)):
@@ -10281,8 +10319,14 @@ class Game(GameUI):
         self.enemies = [e for e in self.enemies if e.hp > 0]
         if self.stage.get("survival") and self.surv_guardian is not None and self.surv_guardian.hp <= 0:
             self.surv_guardian_won = True
-            self.finish(True)
-            return
+            self.surv_guardians += 1
+            self.surv_guardian = None
+            self.surv_guardian_windup = 0.0
+            # A minimum two-minute interval avoids back-to-back bosses after a long fight.
+            self.surv_next_guardian = max((self.surv_guardian_minute+10)*60, (int(self.time//60)+3)*60)
+            self.surv_t, self.surv_boss = 8.0, 100.0
+            self.banner_say("GUARDIÀ DERROTAT! L’eixam continua.", "levelup")
+            self.add_shake(.4)
         for u in self.cats:
             u.x = max(CAT_BASE_X, min(ENEMY_BASE_X - 50, u.x))
         for u in self.enemies:
@@ -10329,7 +10373,7 @@ class Game(GameUI):
                     self.finale_larva = True
                     self.banner_say("LA LARVA REINA!", "roar")
                     self.spawn_enemy("royal_larva")
-        if self.enemy_base.hp <= 0:
+        if self.enemy_base.hp <= 0 and not self.stage.get("survival"):
             self.finish(True)
         elif self.cat_base.hp <= 0:
             if not self.headless and self.continues < CONT_MAX:
