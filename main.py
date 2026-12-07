@@ -4096,6 +4096,7 @@ from bee_catalog import B, RANGED_STYLES, STYLE_NAME, BEE_UNITS, BEE_BY_KEY, ROL
 import evolution
 import evolution_art
 import evolution_ui
+import codex_ui
 evolution_art.configure(globals())
 
 ENEMIES = {
@@ -7010,66 +7011,13 @@ class GameUI:
 
     # --- BESTIARI, ESTADÍSTIQUES, OPCIONS
     def draw_bestiary(self):
-        self.chrome("Bestiari", theme="bestiary")
-        for i, (lab, key) in enumerate((("Enemics", "enemies"), ("Abelles", "bees"))):
-            self.tab_button(pygame.Rect(20 + i * 190, 54, 180, 34), lab, (lambda k=key: self.set_btab(k)), self.btab == key, FONT)
-        if self.btab == "bees":
-            items = [b["key"] for b in BEE_UNITS]
-            txt(f"Col·leccionades: {len(self.sv['owned'])}/{len(BEE_UNITS)}", 420, 62, FONT, C_TXT)
-        else:
-            items = bestiary_order()
-            seen_n = len([k for k in items if k in set(self.sv["seen"])])
-            txt(f"Descoberts: {seen_n}/{len(items)}", 420, 62, FONT, C_TXT)
-        seen = set(self.sv["seen"])
-        pg_ = self.page_ctl("bpage", (len(items) + 11) // 12)
-        for idx, key in enumerate(items[pg_ * 12:(pg_ + 1) * 12]):
-            col, row = idx % 4, idx // 4
-            r = pygame.Rect(12 + col * 247, 96 + row * 130, 237, 124)
-            if self.btab == "bees":
-                b = BEE_BY_KEY[key]
-                owned = key in self.sv["owned"]
-                self.card(r, b["rarity"] if owned else None)
-                if owned:
-                    lv = self.sv["owned"][key]
-                    hp, atk = self.bee_stats(key, lv)
-                    ic = fit(evolution_art.icon(IMG,self.sv,key), 96, 52)
-                    screen.blit(ic, ic.get_rect(center=(r.x + 54, r.y + 40)))
-                    txt(b["name"][:26], r.x + 8, r.y + 5, FONT_S, C_TXT)
-                    txt(f"Nv {lv}", r.x + 110, r.y + 24, FONT_S, C_GOLD)
-                    txt(f"PV  {hp}", r.x + 110, r.y + 40, FONT_S, C_TXT)
-                    txt(f"ATQ {atk}", r.x + 110, r.y + 56, FONT_S, C_TXT)
-                    txt(b["role"] + (" / antiaèria" if b["air"] else ""), r.x + 8, r.y + 82, FONT_S, C_GOLD)
-                    bid=evolution.active(self.sv,key)
-                    spec=evolution.BRANCHES.get(key,{}).get(bid,{})
-                    txt_fit(spec.get("name",STYLE_NAME[b["style"]]),r.x+8,r.y+100,r.w-16,(FONT_S,),spec.get("color",(176,166,140)))
-                else:
-                    sil = fit(IMG["sil_" + key], 96, 52)
-                    screen.blit(sil, sil.get_rect(center=(r.x + 54, r.y + 40)))
-                    txt("???", r.x + 110, r.y + 30, FONT_M, (120, 110, 96))
-                    txt("Missió o càpsula", r.x + 8, r.y + 98, FONT_S, (130, 120, 104))
-                continue
-            e = ENEMIES[key]
-            sk = e.get("sprite", key)
-            self.card(r)
-            if key in seen:
-                ic = fit(IMG["enemy_" + sk][0], 96, 52)
-                screen.blit(ic, ic.get_rect(center=(r.x + 54, r.y + 42)))
-                txt(e["name"][:24], r.x + 8, r.y + 5, FONT_S, C_TXT)
-                txt(f"PV  {e['hp']}", r.x + 110, r.y + 26, FONT_S, C_TXT)
-                txt(f"ATQ {e['atk']}", r.x + 110, r.y + 42, FONT_S, C_TXT)
-                txt(f"Rang {e['range']}", r.x + 110, r.y + 58, FONT_S, C_TXT)
-                txt(STYLE_NAME[e["style"]][:28], r.x + 8, r.y + 84, FONT_S, (176, 166, 140))
-                txt("Vola: només les tirades i antiaèries el toquen sencer" if e["hover"] >= 30 else ("Vola" if e["hover"] else "Terra"),
-                    r.x + 8, r.y + 102, FONT_S, (150, 150, 130))
-            else:
-                sil = fit(IMG["esil_" + sk], 96, 52)
-                screen.blit(sil, sil.get_rect(center=(r.x + 54, r.y + 42)))
-                txt("???", r.x + 110, r.y + 36, FONT_M, (120, 110, 96))
-                txt("Derrota'l per descobrir-lo", r.x + 8, r.y + 100, FONT_S, (130, 120, 104))
+        codex_ui.draw(self,globals())
 
     def set_btab(self, key):
         self.btab = key
         self.bpage = 0
+        self.codex_filter = 0
+        self.codex_detail = None
 
     def draw_stats(self):
         self.chrome("Estadístiques", theme="stats", back_to="title")
@@ -8665,7 +8613,11 @@ class Game(GameUI):
         self.t_full = 0.0
         self.air_spawned = 0
         self.btn_abil = [pygame.Rect(10, 40, 116, 26), pygame.Rect(132, 40, 116, 26)]
-        self.btab = "enemies"
+        self.btab = "bees"
+        self.codex_filter = 0
+        self.codex_detail = None
+        self.codex_form = 0
+        self.codex_mutation = 0
         self.daytag = "day"
         self.kick = 0.0
         self.mtab = "daily"
@@ -8726,6 +8678,7 @@ class Game(GameUI):
         self.mut_sel = None                   # el panell de mutació no es queda obert en tornar al Taller
         self.evo_tree = None
         self.evo_pending = None
+        self.codex_detail = None
         if state == "base":
             self.tip = random.randrange(len(TIPS))
         if state == "stages":
