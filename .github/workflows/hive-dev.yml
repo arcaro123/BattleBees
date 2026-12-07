@@ -1,0 +1,24 @@
+name: Validació rusc evolutiu (sense publicar)
+on:
+  push:
+    branches: ['dev/rusc-evolutiu']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Proves i captures del rusc
+        run: |
+          pip install pygame-ce Pillow
+          python -m py_compile main.py hive_evolution.py
+          python .github/test_hive_evolution.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-rusc-evolutiu
+          path: /tmp/battlebees-hive
