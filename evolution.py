@@ -76,7 +76,9 @@ def permanent(base,lv,sv,mutations,evo_mult,preview=None):
     d=dict(base);key=d["key"]
     d["evo"]=bool(sv.get("evo",{}).get(key) or preview)
     m=(1+.15*(lv-1))*(evo_mult if d["evo"] else 1.)
-    mu=mutations.get(sv.get("mut",{}).get(key),{})
+    mutation=sv.get("mut",{}).get(key)
+    mu=mutations.get(mutation,{})
+    if mu:d["mutation"]=mutation
     d["hp"]*=m*mu.get("hp",1.)
     d["atk"]*=m*mu.get("atk",1.)
     d["speed"]*=mu.get("speed",1.)
