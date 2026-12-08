@@ -4102,7 +4102,7 @@ import titan_art
 evolution_art.configure(globals())
 
 ENEMIES = {
-    "eternal_guardian": dict(name="Tità de l'Ambre", sprite="royal_spawn", scale=1.0, hp=12000, atk=90, range=35, speed=36, atkcd=1.8,
+    "eternal_guardian": dict(name="Tità de l'Ambre", sprite="royal_spawn", scale=1.0, hp=32000, atk=160, range=55, speed=64, atkcd=1.2,
                              kb=3, r=58, reward=1000, hover=0, ranged=False, style="bite"),
     "royal_larva": dict(name="Larva Reina", sprite="royal_spawn", scale=1.5, hp=15000, atk=58, range=30, speed=28, atkcd=1.3,
                         kb=5, r=56, reward=600, hover=0, ranged=False, style="crunch"),
@@ -5328,6 +5328,7 @@ class Unit:
         self.kb_t = 0.0
         self.kb_v = 0.0
         self.kb_done = 0
+        self.entry_push = None
         self.lunge = 0.0
         self.lunge_len = 0.18
         self.hit_t = 0.0
@@ -5364,6 +5365,15 @@ class Unit:
                 self.knock()
 
     def update(self, g, dt):
+        if self.entry_push is not None:
+            origin,dest,left=self.entry_push
+            left=max(0.,left-dt)
+            q=1.-left/.90
+            self.x=origin+(dest-origin)*(1-(1-q)**3)
+            self.moving=False
+            self.lunge=self.kb_t=self.kb_v=0.
+            self.entry_push=(origin,dest,left) if left>0 else None
+            return
         self.branch_t = max(0., self.branch_t - dt)
         self.branch_shield = max(0., self.branch_shield - dt)
         self.hit_t = max(0, self.hit_t - dt)
@@ -5414,11 +5424,11 @@ class Unit:
         if target or base_in_range:
             if self.cd <= 0:
                 self.cd = self.d["atkcd"]
-                self.lunge_len = 1.05 if self.d.get("id")=="eternal_guardian" else (0.3 if self.d["style"] == "dash" else 0.24)
+                self.lunge_len = .84 if self.d.get("id")=="eternal_guardian" else (0.3 if self.d["style"] == "dash" else 0.24)
                 self.lunge = self.lunge_len
                 if self.d.get("id")=="eternal_guardian":
                     # Wait for the claw to reach the ground (66% of the pose).
-                    g.after(.70,lambda u=self,t=target or base:g.titan_slam(u,t))
+                    g.after(.56,lambda u=self,t=target or base:g.titan_slam(u,t))
                 else:g.do_attack(self, target or base)
             self.moving = False
         else:
@@ -6026,9 +6036,9 @@ class GameUI:
                 txt(f"TITÀ {self.surv_guardians+1} · FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, FONT_S, C_GOLD, center=True)
                 bar(W // 2 + 45, 67, 380, 14, max(0, boss.hp) / boss.max, C_RED)
                 txt(f"{max(0, int(boss.hp)):,} / {int(boss.max):,}", W // 2 + 45, 74, FONT_S, C_TXT, center=True)
-            elif self.surv20_done:
+            else:
                 left = max(0,int(self.surv_next_guardian-self.time+0.999))
-                txt(f"Tità següent: {left//60}:{left%60:02d} · Derrotats: {self.surv_guardians}", W//2+45, 54, FONT_S, C_GOLD, center=True)
+                txt(f"Tità en {left//60}:{left%60:02d} · Derrotats: {self.surv_guardians}", W//2+45, 54, FONT_S, C_GOLD, center=True)
             for speed, r in enumerate(self.btn_surv_speeds, 1):
                 active = speed == self.speed
                 button(r, C_PRI if active else C_BTN)
@@ -6314,7 +6324,8 @@ class GameUI:
         if self.stage.get("survival") and self.surv_guardian is not None and self.surv_guardian_windup > 0:
             boss = self.surv_guardian
             pulse = 0.5 + 0.5 * math.sin(self.anim * 15)
-            pygame.draw.ellipse(screen, (255, 166, 65), (int(boss.x - 185), GROUND - 5, 370, 45), 2 + int(pulse * 3))
+            radius=(185,205,225)[self.surv_guardian_phase-1]
+            pygame.draw.ellipse(screen, (255, 166, 65), (int(boss.x-radius), GROUND-5, radius*2, 45), 2+int(pulse*3))
             txt("ONA D\'ENERGIA!", boss.x, GROUND - 120, FONT, C_GOLD, center=True)
         if self.banner[1] > 0 and self.state == "play":
             a_ = min(1.0, self.banner[1] / 0.8)
@@ -6332,12 +6343,12 @@ class GameUI:
         veil = pygame.Surface((W, H), pygame.SRCALPHA)
         veil.fill((10, 10, 30, 200))
         screen.blit(veil, (0, 0))
-        txt("HAS ARRIBAT ALS 15 MINUTS!", W // 2, 100, FONT_B, C_GOLD, center=True)
+        txt("HAS ARRIBAT ALS 20 MINUTS!", W // 2, 100, FONT_B, C_GOLD, center=True)
         for i, ln in enumerate(("Pots sortir ara i reclamar la recompensa,", "o continuar amb una dificultat gradual.",
-                                "Minut 20: arriba el Tità de l\'Ambre!", "Si el derrotes, la supervivència continua sense límit.")):
+                                "Minut 30: arriba el Tità de l\'Ambre!", "Si el derrotes, la supervivència continua sense límit.")):
             txt(ln, W // 2, 160 + i * 28, FONT, C_TXT, center=True)
         self.ui_button(pygame.Rect(W // 2 - 220, 290, 440, 58), "Sortir i reclamar la recompensa", self.surv_exit, True, FONT_M)
-        self.ui_button(pygame.Rect(W // 2 - 220, 362, 440, 58), "Continuar cap al minut 20", self.surv_continue, True, FONT_M)
+        self.ui_button(pygame.Rect(W // 2 - 220, 362, 440, 58), "Continuar cap al minut 30", self.surv_continue, True, FONT_M)
 
     def draw_continue(self):
         veil = pygame.Surface((W, H), pygame.SRCALPHA)
@@ -7202,7 +7213,9 @@ class GameUI:
                                self.sv["mel"] >= cost, FONT_S)
 
         tier = hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
-        txt("Rusc Nv "+str(tier+1)+" · "+str(hive_evolution.points(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON))+" XP", W-320,H-24,FONT_S,C_GOLD,center=True)
+        xp=hive_evolution.points(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
+        txt("Rusc Nv "+str(tier+1)+" · "+str(xp)+" XP",W-320,H-32,FONT_S,C_GOLD,center=True)
+        txt("Guanya XP jugant amb el rusc equipat",W-320,H-15,FONT_S,C_TXT,center=True)
         self.ui_button(pygame.Rect(W-170,H-42,154,36),"Evolució visual",lambda:self.go("hive_evolution"),True,FONT_S)
 
     def draw_hive_evolution(self):
@@ -8171,6 +8184,7 @@ class GameUI:
     def draw_skins(self):
         self.chrome("Torres del rusc", theme="base", back_to="base")
         page = self.page_ctl("skin_page", (len(SKINS) + 7) // 8)
+        txt("Cada torre guanya XP només quan jugues amb ella equipada.", W//2, 48, FONT_S,C_GOLD,center=True)
         for i, (k, name, how, adv) in enumerate(SKINS[page * 8:(page + 1) * 8]):
             col, row = i % 4, i // 4
             r = pygame.Rect(12 + col * 247, 58 + row * 214, 237, 204)
@@ -8178,8 +8192,12 @@ class GameUI:
             self.card(r, "legend" if owned else None, hl=(self.sv.get("skin") == k))
             level=hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON,skin=k)
             img = hive_evolution.image(IMG,k,level)
-            ic = fit(img, 96, 98)
-            screen.blit(ic, ic.get_rect(center=(r.centerx, r.y + 56)))
+            ic = fit(img, 85, 82)
+            screen.blit(ic, ic.get_rect(center=(r.centerx, r.y + 47)))
+            xp=hive_evolution.points(self.sv,skin=k)
+            target=hive_evolution.STAGES[min(level+1,4)][0]
+            label="Nivell màxim" if level==4 else f"{xp}/{target} XP"
+            txt(label,r.centerx,r.y+95,FONT_S,C_GOLD if owned else (150,140,124),center=True)
             txt_fit(name+" · Nv "+str(level+1),r.centerx,r.y+112,r.w-12,(FONT,FONT_S),C_GOLD if owned else (150,140,124),center=True)
             for j, ln in enumerate(wrap_text("Avantatge: " + adv, FONT_S, r.w - 16)[:2]):
                 txt(ln, r.centerx, r.y + 130 + j * 16, FONT_S, (150, 230, 150) if owned else (140, 150, 140), center=True)
@@ -8621,6 +8639,7 @@ class Game(GameUI):
         self.surv_prompt = False
         self.surv_hard = False
         self.surv15_done = self.surv20_done = False
+        self.surv30_started = False
         self.surv20_new = False
         self.surv_guardian = None
         self.surv_guardian_phase = 1
@@ -8628,10 +8647,10 @@ class Game(GameUI):
         self.surv_guardian_windup = 0.0
         self.surv_guardian_won = False
         self.surv_guardians = 0
-        self.surv_next_guardian = 1200
-        self.surv_guardian_minute = 20
+        self.surv_next_guardian = 1800
+        self.surv_guardian_minute = 30
         self.surv_record_start = self.sv.get("surv_best", 0)
-        self.surv_next_milestone = 1500
+        self.surv_next_milestone = 2100
         self.ui_floats = []
         self.hitstop = 0.0
         self.world = None
@@ -8728,7 +8747,7 @@ class Game(GameUI):
     @staticmethod
     def survival_curve(t):
         # Seconds, enemy HP, enemy attack, spawn interval, simultaneous cap.
-        # Gentle first minutes; intermediate waves grow into the minute-20 boss.
+        # Gentle first minutes; the first Titan arrives at minute 30.
         points = ((0, .65, .58, 7.0, 5),
                   (120, .82, .70, 5.8, 6),
                   (300, 1.12, .90, 4.5, 8),
@@ -8742,7 +8761,8 @@ class Game(GameUI):
                 u=(t-a[0])/(b[0]-a[0])
                 return tuple(a[i]+(b[i]-a[i])*u for i in range(1,5))
         extra=(t-1200)/60.
-        return (3.+.16*extra,1.75+.065*extra,max(1.0,2.1-.045*extra),min(20.,14.+extra*.35))
+        build=min(10.,extra);late=max(0.,extra-10.)
+        return (3.+.075*build+.16*late,1.75+.035*build+.065*late,max(1.0,2.1-.035*build-.045*late),min(20.,14.+extra*.35))
 
     @staticmethod
     def survival_pool(t):
@@ -8871,7 +8891,7 @@ class Game(GameUI):
     def surv_continue(self):
         self.surv_prompt = False
         self.surv_hard = True
-        self.banner_say("Prepara’t per al primer Guardià!", "roar")
+        self.banner_say("Prepara’t: el Tità arriba al minut 30!", "roar")
         self.add_shake(0.4)
 
     def decline_continue(self):
@@ -9382,6 +9402,7 @@ class Game(GameUI):
         self.surv_prompt = False
         self.surv_hard = False
         self.surv15_done = self.surv20_done = False
+        self.surv30_started = False
         self.surv20_new = False
         self.surv_guardian = None
         self.surv_guardian_phase = 1
@@ -9389,10 +9410,10 @@ class Game(GameUI):
         self.surv_guardian_windup = 0.0
         self.surv_guardian_won = False
         self.surv_guardians = 0
-        self.surv_next_guardian = 1200
-        self.surv_guardian_minute = 20
+        self.surv_next_guardian = 1800
+        self.surv_guardian_minute = 30
         self.surv_record_start = self.sv.get("surv_best", 0)
-        self.surv_next_milestone = 1500
+        self.surv_next_milestone = 2100
         self.t_full = 0.0
         self.air_spawned = 0
         self.shake = self.hitstop = 0.0
@@ -9696,9 +9717,13 @@ class Game(GameUI):
 
     def titan_slam(self,u,t):
         if u.hp<=0 or u not in self.enemies:return
-        if t.hp>0 and abs(t.x-u.x)-u.r-t.r<=u.d["range"]+15:
+        if t.hp>0 and abs(t.x-u.x)-u.r-t.r<=u.d["range"]+18:
             self.do_attack(u,t)
-        self.spawn_fx("fx_ring_big",u.x-65,GROUND+8,fps=12)
+        for ally in tuple(self.cats):
+            if ally is not t and ally.hp>0 and abs(ally.x-(u.x-65))<=105:
+                self.hurt(u,ally,u.d["atk"]*.58)
+                ally.knock()
+        self.spawn_fx("fx_ring_big",u.x-65,GROUND+8,fps=16)
         self.puff(u.x-65,GROUND-2,(236,162,63),24)
         self.add_shake(.38)
 
@@ -9801,25 +9826,36 @@ class Game(GameUI):
         living = [u for u in self.cats if u.hp > 0]
         factors = {"flurry": 2.4, "crit": 1.3, "crush": 1.8, "royal": 1.3, "poison": 1.3}
         dps = sum(u.d["atk"] * factors.get(u.d["style"], 1.0) / max(0.5, u.d["atkcd"]) for u in living)
-        # 38 segons aproximats de dany concentrat, amb límits per equips molt forts o petits.
-        tier = max(0,(self.surv_guardian_minute-20)//10)
-        hp = int(max(9000, min(200000, 38 * dps)) * (1 + .22*tier))
+        deck_dps=sum(d["atk"]*factors.get(d["style"],1.)/max(.5,d["atkcd"]) for d in self.deck)
+        tier = max(0,(self.surv_guardian_minute-30)//10)
+        hp = int(max(32000, min(550000, 95 * max(dps,deck_dps*2.6))) * (1 + .25*tier))
         health = sorted(u.max for u in living)
-        median = health[len(health) // 2] if health else 350
-        atk = int(max(35, min(230, int(median * 0.18))) * (1 + .12*tier))
+        deck_health=sorted(d["hp"] for d in self.deck)
+        median = max(health[len(health)//2] if health else 0,deck_health[len(deck_health)//2] if deck_health else 350)
+        atk = int(max(145, min(900, int(median * .43))) * (1 + .15*tier))
         for e in self.enemies:
             self.puff(e.x, e.y - 20, (150, 100, 185), 4)
         self.enemies.clear()
         self.haz.clear()
         self.shots.clear()
         self.events.clear()
-        d = dict(ENEMIES["eternal_guardian"], id="eternal_guardian", hp=hp, atk=atk)
+        # Push the entire swarm back, preserving health.
+        for i,u in enumerate(living):
+            dest=CAT_BASE_X+28+(i%6)*8
+            u.entry_push=(u.x,min(u.x,dest),.90)
+            u.stun_t=0.;u.kb_t=0.;u.lunge=0.
+        for x in range(CAT_BASE_X+85,ENEMY_BASE_X,110):
+            self.spawn_fx("fx_ring_big",x,GROUND+8,fps=15)
+            self.puff(x,GROUND-5,(243,175,63),12)
+        self.flash=.25
+        self.add_shake(.85)
+        d = dict(ENEMIES["eternal_guardian"], id="eternal_guardian", hp=hp, atk=atk, base_atk=atk)
         boss = Unit(d, 1)
-        boss.cd = 2.0
+        boss.cd = 1.0
         self.enemies.append(boss)
         self.surv_guardian = boss
         self.surv_guardian_phase = 1
-        self.surv_guardian_timer = 8.0
+        self.surv_guardian_timer = 3.5
         self.surv_guardian_windup = 0.0
         self.money = float(self.max_money)
         self.sv["surv_best"] = max(self.sv.get("surv_best", 0), self.time)
@@ -9834,29 +9870,32 @@ class Game(GameUI):
         phase = 1 if frac > 0.70 else 2 if frac > 0.35 else 3
         if phase != self.surv_guardian_phase:
             self.surv_guardian_phase = phase
-            boss.d["atkcd"] = (1.8, 1.55, 1.35)[phase - 1]
+            boss.d["atkcd"] = (1.20, 1.02, .87)[phase - 1]
+            boss.d["atk"] = int(boss.d["base_atk"]*(1.,1.22,1.48)[phase-1])
+            boss.d["speed"] = (64,76,88)[phase-1]
             self.puff(boss.x,boss.y-100,(255,179,65),45)
             self.add_shake(.4)
             self.banner_say(("GUARDIÀ", "FASE 2: RUPTURA", "FASE 3: ÚLTIMA RESISTÈNCIA")[phase - 1], "roar")
         if self.surv_guardian_windup > 0:
             self.surv_guardian_windup -= dt
             if self.surv_guardian_windup <= 0:
-                # No esborra tot l\'eixam: només una part de les abelles properes.
-                nearby = sorted((u for u in self.cats if u.hp > 0 and abs(u.x - boss.x) <= 185), key=lambda u: abs(u.x - boss.x))
-                limit = (6, 8, 10)[phase - 1]
-                for u in nearby[:limit]:
-                    u.damage(min(240, u.max * (0.12, 0.16, 0.20)[phase - 1]))
+                radius=(185,205,225)[phase-1]
+                nearby=[u for u in self.cats if u.hp>0 and abs(u.x-boss.x)<=radius]
+                for u in nearby:
+                    self.hurt(boss,u,max(boss.d["atk"]*.80,u.max*(.26,.33,.40)[phase-1]))
                     u.knock()
-                boss.lunge_len=1.05
-                boss.lunge=.35
+                if abs(self.cat_base.x-boss.x)<=radius+self.cat_base.r:
+                    self.hurt(boss,self.cat_base,boss.d["atk"]*1.25)
+                boss.lunge_len=.84
+                boss.lunge=.28
                 self.spawn_fx("fx_ring_big", boss.x-65, GROUND + 8, fps=12)
                 self.puff(boss.x-65,GROUND-2,(255,183,71),36)
                 self.add_shake(0.40)
-                self.surv_guardian_timer = (10.0, 8.0, 6.5)[phase - 1]
+                self.surv_guardian_timer = (5.0, 4.0, 3.0)[phase - 1]
         else:
             self.surv_guardian_timer -= dt
             if self.surv_guardian_timer <= 0 and boss.lunge<=0:
-                self.surv_guardian_windup = 2.0
+                self.surv_guardian_windup = 1.30
                 self.puff(boss.x,boss.y-90,(250,167,47),24)
                 sfx("warn")
 
@@ -9866,7 +9905,7 @@ class Game(GameUI):
             t = self.time
             hp, atk, interval, cap = self.survival_curve(t)
             st["mult"], st["amult"], st["cap"] = hp, atk, int(cap)
-            if t >= 900 and not self.surv15_done:
+            if t >= 1200 and not self.surv15_done:
                 self.surv15_done = True
                 self.surv_prompt = True
                 sfx("warn")
@@ -9880,9 +9919,12 @@ class Game(GameUI):
                     self.unlock_skin("eternal")
                     self.sv["pollen"] += 100
                 self.save()
+            if self.surv_prompt:
+                return
+            if t >= 1800 and not self.surv30_started:
+                self.surv30_started = True
                 self.start_survival_guardian()
-                self.add_shake(0.5)
-            elif self.surv20_done and self.surv_guardian is None and t >= self.surv_next_guardian:
+            elif self.surv30_started and self.surv_guardian is None and t >= self.surv_next_guardian:
                 self.surv_guardian_minute = int(self.surv_next_guardian//60)
                 self.start_survival_guardian()
                 self.add_shake(.5)
@@ -9891,7 +9933,7 @@ class Game(GameUI):
                 self.banner[1] = max(0.0, self.banner[1] - dt)
                 self.flash = max(0.0, self.flash - dt)
                 return
-            if self.surv20_done and t >= self.surv_next_milestone:
+            if self.surv30_started and t >= self.surv_next_milestone:
                 minute = int(t//300)*5
                 self.surv_next_milestone = (minute+5)*60
                 self.banner_say(f"MINUT {minute}: nova onada!", "warn")
