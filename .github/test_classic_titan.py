@@ -20,15 +20,18 @@ g.time=1799;g.update_level(B.STEP);assert g.surv_guardian is None
 for i in range(12):
     u=B.Unit(g.deck[0],0);u.x=300+i*45;g.cats.append(u)
 old_hp=[u.hp for u in g.cats]
+old_x=[u.x for u in g.cats]
 g.time=1800;g.update_level(B.STEP)
 boss=g.surv_guardian;assert boss and g.surv30_started and boss.max>=32000 and boss.d["atk"]>=145
-assert all(u.entry_push is not None for u in g.cats)
-for i in range(55):
-    for u in g.cats:
-        if u.entry_push:u.update(g,B.STEP)
-assert all(u.x<=B.CAT_BASE_X+68 and u.entry_push is None for u in g.cats)
+assert [u.x for u in g.cats]==old_x
+assert all(u.entry_push is None for u in g.cats)
+# A large hit that would ordinarily trigger a health-threshold knockback.
+u=g.cats[0];u.kb_done=0;u.hp=u.max
+g.hurt(boss,u,u.max*.65)
+assert u.kb_t==0 and u.x==old_x[0]
+u.hp=u.max
 assert old_hp==[u.hp for u in g.cats]
 boss.hp=boss.max*.30;g.update_survival_guardian(B.STEP)
 assert g.surv_guardian_phase==3 and boss.d["atkcd"]==.87 and boss.d["speed"]==88
 boss.hp=0;g.update(B.STEP);assert g.surv_next_guardian==2400
-print("Minute 20 prompt/reward, minute 30 Titan, entry retreat and phase three passed.")
+print("Minute 20 prompt/reward, minute 30 Titan, no entry or damage knockback and phase three passed.")
