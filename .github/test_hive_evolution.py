@@ -8,13 +8,14 @@ pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_
 args=(B.HIVE_BY_ID,B.HIVE_MAX,B.MAX_CANNON)
 sv=B.default_save()
 assert H.points(sv,*args)==0 and H.tier(sv,*args)==0
-for point in range(118):
-    sv=B.default_save();remain=point
-    for key in B.HIVE_BY_ID:
-        sv["hive"][key]=min(10,remain);remain-=sv["hive"][key]
-    sv["cannon"]=1+remain
-    assert H.points(sv,*args)==point
-    assert H.tier(sv,*args)==max(i for i,v in enumerate(H.STAGES) if point>=v[0])
+for i,(threshold,*_) in enumerate(H.STAGES):
+    sv=B.default_save();sv["hive_xp"]={"classic":threshold,"stone":0}
+    assert H.tier(sv,*args)==i and H.tier(sv,*args,skin="stone")==0
+sv=B.default_save();sv["hive"]={k:10 for k in B.HIVE_BY_ID};sv["cannon"]=B.MAX_CANNON
+H.migrate(sv,*args,legacy=True);assert H.tier(sv,*args)==4
+assert H.tier(sv,*args,skin="stone")==0
+before=sv["hive_xp"].copy();gain,old,new=H.earn(sv,"stone",180,20,20,True,0)
+assert gain>0 and sv["hive_xp"]["classic"]==before["classic"]
 out=Path("/tmp/battlebees-hive");out.mkdir(exist_ok=True)
 for skin,*_ in B.SKINS:
     seen=set();original=H.image(B.IMG,skin,0)
@@ -31,9 +32,11 @@ pygame.image.save(B.screen,str(out/"comparacio.png"))
 g.sv["mel"]=100000
 g.sv["hive"]={key:0 for key in B.HIVE_BY_ID}
 g.sv["hive"]["hp"]=10;g.sv["hive"]["income"]=4
-g.buy_hive("income");assert H.tier(g.sv,*args)==1
+g.buy_hive("income");assert H.tier(g.sv,*args)==0
+H.earn(g.sv,"classic",1200,100,100,True,1);assert H.tier(g.sv,*args)>=1
 g.state="hive";g.draw();pygame.image.save(B.screen,str(out/"millores.png"))
 g.sv["hive"]={key:10 for key in B.HIVE_BY_ID};g.sv["cannon"]=B.MAX_CANNON
+g.sv["hive_xp"]["classic"]=6500
 assert g.hive_img() is H.image(B.IMG,"classic",4)
 g.start(0);g.draw();pygame.image.save(B.screen,str(out/"partida.png"))
 pygame.quit()
