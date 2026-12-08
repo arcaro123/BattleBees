@@ -1,0 +1,20 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+let handles=0,raf=new Map(),timers=new Map(),listeners={};
+const doc={hidden:false,addEventListener:(name,fn)=>listeners[name]=fn};
+const win={requestAnimationFrame:fn=>{raf.set(++handles,fn);return handles;},
+cancelAnimationFrame:id=>raf.delete(id),setTimeout:fn=>{timers.set(++handles,fn);return handles;},clearTimeout:id=>timers.delete(id),performance:{now:()=>123}};
+vm.runInNewContext(fs.readFileSync(".github/background_clock.js","utf8"),{window:win,document:doc});
+let calls=0;const cb=t=>{assert.equal(t,123);calls++;};
+const id=win.requestAnimationFrame(cb);assert.equal(raf.size,1);
+const oldCallback=[...raf.values()][0];
+doc.hidden=true;listeners.visibilitychange();assert.equal(raf.size,0);assert.equal(timers.size,1);
+oldCallback(123);assert.equal(calls,0);
+const hiddenCallback=[...timers.values()][0];timers.clear();hiddenCallback();assert.equal(calls,1);
+const id2=win.requestAnimationFrame(cb);assert.equal(timers.size,1);
+doc.hidden=false;listeners.visibilitychange();assert.equal(timers.size,0);assert.equal(raf.size,1);
+win.cancelAnimationFrame(id2);assert.equal(raf.size,0);
+win.requestAnimationFrame(cb);const visibleCallback=[...raf.values()][0];raf.clear();visibleCallback(123);assert.equal(calls,2);
+assert.equal(win.beeBackground.epoch,1);
+console.log("Visible/hidden scheduling, cancellation, stale callback and epoch tests passed");
