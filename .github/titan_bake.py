@@ -32,6 +32,20 @@ def bake_titan(root):
                 im.alpha_composite(body,((W-body.width)//2,H-body.height-4-dy))
             elif row==2 or row==3:
                 arc=math.sin(t*math.pi)
+                if row==2:
+                    # Anticipation followed by a forward claw sweep: local
+                    # deformation of both arms while torso remains stable.
+                    strike=(0.,-.35,-.65,.25,1.,.75,.30,0.)[i]
+                    bw,bh=body.size;mesh=[]
+                    def arm(x,y):
+                        edge=abs(x/bw-.5)*2
+                        weight=max(0,(edge-.35)/.65)*max(0,(y/bh-.38)/.62)
+                        return (x+strike*weight*18,y-strike*weight*13)
+                    for yy in range(0,bh,10):
+                        for xx in range(0,bw,10):
+                            x2=min(bw,xx+10);y2=min(bh,yy+10)
+                            mesh.append(((xx,yy,x2,y2),(*arm(xx,yy),*arm(xx,y2),*arm(x2,y2),*arm(x2,yy))))
+                    body=body.transform(body.size,Image.Transform.MESH,mesh,Image.Resampling.BICUBIC)
                 body=body.rotate((-12 if row==2 else 7)*arc,Image.Resampling.BICUBIC,expand=True)
                 body.thumbnail((W-2,H-4),Image.Resampling.LANCZOS)
                 if row==3:
