@@ -1,0 +1,54 @@
+"""Test all five boss identities, abilities, rewards, repeats, and real screenshots."""
+import os,sys,hashlib,random
+from pathlib import Path
+os.environ["SDL_VIDEODRIVER"]="dummy";os.environ["SDL_AUDIODRIVER"]="dummy"
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import pygame, main as B, survival_bosses as S, relics as R, guardian_art as A
+pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
+for k in S.ORDER[1:]:
+    for row in A.ROWS:
+        frames=B.IMG["guardian_"+k+"_"+row]
+        assert len(frames)==12 and len({hashlib.sha256(pygame.image.tobytes(f,"RGBA")).digest() for f in frames})>=2,(k,row)
+g=B.Game(headless=True);g.start(-1,g.survival_stage());g.save=lambda:None
+g.time=1200;g.update_level(B.STEP);assert g.surv_prompt
+g.surv_continue()
+out=Path("/tmp/battlebees-new-bosses");out.mkdir(exist_ok=True)
+for i in range(10):
+    key=S.ORDER[i%5]
+    g.time=(30+10*i)*60;g.surv_next_guardian=g.time
+    g.update_level(B.STEP);b=g.surv_guardian
+    assert b.guardian_key==key and b.d["id"]==S.SPECS[key]["id"]
+    b.x=680
+    # Actual game render at the normal viewport, not a mockup.
+    if i<5:
+        g.cats=[]
+        for j in range(6):
+            u=B.Unit(g.deck[j%len(g.deck)],0);u.x=240+j*47;g.cats.append(u)
+        g.draw();pygame.image.save(B.screen,str(out/(key+"-partida.png")))
+        if key!="amber":
+            g.surv_guardian_windup=.5;g.draw()
+            pygame.image.save(B.screen,str(out/(key+"-avis.png")))
+            g.surv_guardian_windup=0.
+            b.hp=b.max*.15;S.tick(g,b,B.STEP,vars(B));assert b.guardian_phase==S.SPECS[key]["phases"]
+            S.special(g,b,vars(B))
+            if key=="obsidian":
+                assert b.guardian_charge and S.damage_factor(b)==1.35
+                for _ in range(38):S.tick(g,b,B.STEP,vars(B))
+                assert b.guardian_charge is None and b.x<680
+            elif key=="void":
+                assert b.guardian_veil>0 and b.guardian_summons and S.damage_factor(b)==.15
+            elif key=="forest":
+                assert b.guardian_exposed>0 and b.guardian_summons
+                assert S.damage_factor(b)==1.45
+            else:
+                assert b.d["hover"]==78
+                S.special(g,b,vars(B));assert b.d["hover"]==0
+    b.hp=0;g.update(B.STEP)
+    assert g.surv_guardians==i+1 and g.surv_guardian is None
+    assert key in g.sv["relic_bosses"]
+    assert g.surv_next_guardian==(40+10*i)*60
+    g.cats=[]
+assert "eternity" in g.sv["relics"]
+assert all(k in g.sv["relics"] for k in ("amber","armor","void","seed","crown"))
+pygame.quit()
+print("Five bosses, ten consecutive victories, unique mechanics, relics and real captures verified.")
