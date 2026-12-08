@@ -5411,7 +5411,7 @@ class Unit:
         if target or base_in_range:
             if self.cd <= 0:
                 self.cd = self.d["atkcd"]
-                self.lunge_len = 0.3 if self.d["style"] == "dash" else 0.24
+                self.lunge_len = .64 if self.d.get("id")=="eternal_guardian" else (0.3 if self.d["style"] == "dash" else 0.24)
                 self.lunge = self.lunge_len
                 g.do_attack(self, target or base)
             self.moving = False
@@ -8313,6 +8313,7 @@ class GameUI:
         txt("Recompenses", 80, 222, FONT, C_GOLD)
         screen.blit(IMG["icon_honey"], (78, 250))
         txt(f"+{res['mel']} mel", 118, 254, FONT_M, (250, 218, 120))
+        txt(f"+{res.get('hive_xp',0)} XP del rusc",460,265,FONT_S,C_GOLD,right=True)
         y = 294
         if res["pollen"]:
             screen.blit(fit(IMG["proj_pollen"], 30, 30), (80, y))
