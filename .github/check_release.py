@@ -12,6 +12,7 @@ for p in (apk,archive):
 assert not (web/"battlebees.apk").exists()
 assert 'id="battlebees-responsive"' in html
 assert 'id="bee-loader-bridge"' in html
+assert 'id="battlebees-background-clock"' in html
 assert 'window.beeLoading.mount();' in html
 assert html.count('name="viewport"')==1
 assert "touch-action: none" in html
