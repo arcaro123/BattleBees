@@ -5303,14 +5303,18 @@ def sfx(name, vol=1.0):
 
 
 def music_play(name):
-    if not AUDIO["ok"] or AUDIO["cur"] == name:
+    if not AUDIO["ok"]:
         return
-    AUDIO["cur"] = name
     o = AUDIO["opts"] or {}
     if not o.get("music", True):
-        for ch in AUDIO["channels"]:
-            ch.stop()
+        if AUDIO["cur"] is not None:
+            for ch in AUDIO["channels"]:
+                ch.stop()
+        AUDIO["cur"] = None
         return
+    if AUDIO["cur"] == name:
+        return
+    AUDIO["cur"] = name
     snd = AUDIO["music"].get(name) or AUDIO["music"].get("calm")
     if snd:
         old = AUDIO["chan"]
