@@ -44,6 +44,18 @@ def leg(out,layers,side,hip,step,lift):
  a=direction+bend*math.acos(max(-1,min(1,(dist*dist+l1*l1-l2*l2)/(2*dist*l1))))
  b=direction-bend*math.acos(max(-1,min(1,(dist*dist+l2*l2-l1*l1)/(2*dist*l2))))
  r1=a-math.atan2(v[1],v[0]);r2=b-math.atan2(w[1],w[0]);limb(out,layers,upper,lower,hip,r1,r2-r1)
+def planted_arm(out,layers,hip):
+ # The non-striking hand stays on the ground during the entire slam.
+ upper='right_arm';lower='right_claw';p=xy(PARTS[upper][1]);q=xy(PARTS[lower][1]);hand=xy((548,437))
+ v=sub(q,p);w=sub(hand,q);l1=math.hypot(*v);l2=math.hypot(*w)
+ target=plus(hand,OFF);delta=sub(target,hip)
+ dist=min(l1+l2-.2,max(abs(l1-l2)+.2,math.hypot(*delta)))
+ direction=math.atan2(delta[1],delta[0]);bend=-1 if v[0]*w[1]-v[1]*w[0]>0 else 1
+ a=direction+bend*math.acos(max(-1,min(1,(dist*dist+l1*l1-l2*l2)/(2*dist*l1))))
+ b=direction-bend*math.acos(max(-1,min(1,(dist*dist+l2*l2-l1*l1)/(2*dist*l2))))
+ r1=a-math.atan2(v[1],v[0]);r2=b-math.atan2(w[1],w[0])
+ limb(out,layers,upper,lower,hip,r1,r2-r1)
+
 def honey(out,t,impact=False):
  d=ImageDraw.Draw(out,'RGBA');ground=OFF[1]+260;rng=random.Random(44)
  if impact:
@@ -64,7 +76,7 @@ def render(layers,action,i):
  t=i/(N-1);phase=i/N*math.tau;out=Image.new('RGBA',(CW,CH));bob=0;lean=0;arm=0;elbow=0;support=0
  if action=='walk':bob=-2.3*abs(math.sin(phase));lean=math.sin(phase)*.025;arm=.13*math.sin(phase);elbow=.12*math.sin(phase)
  if action in ('attack','charge'):
-  arm=math.radians(key(t,[(0,0),(.35,84),(.49,92),(.66,-9),(.78,-12),(1,0)]));elbow=math.radians(key(t,[(0,0),(.35,25),(.49,12),(.66,1),(1,0)]));lean=math.radians(key(t,[(0,0),(.45,6),(.67,-7),(1,0)]));bob=key(t,[(0,0),(.45,-4),(.68,6),(1,0)]);support=-arm*.12
+  arm=math.radians(key(t,[(0,0),(.18,28),(.38,91),(.52,98),(.66,-9),(.80,-12),(1,0)]));elbow=math.radians(key(t,[(0,0),(.35,25),(.49,12),(.66,1),(1,0)]));lean=math.radians(key(t,[(0,0),(.45,6),(.67,-7),(1,0)]));bob=key(t,[(0,0),(.45,-4),(.68,6),(1,0)]);support=-arm*.12
  if action=='idle':bob=-1.2*math.sin(phase);arm=.025*math.sin(phase)
  center=xy((300,290));target=plus(plus(center,OFF),(0,bob))
  def joint(p):return plus(target,rot(sub(xy(p),center),lean))
@@ -84,7 +96,8 @@ def render(layers,action,i):
      q=(u-.56)/.44;step=13-26*smooth(q);lift=14*math.sin(math.pi*q)
    leg(out,layers,side,joint(PARTS[side+'_thigh'][1]),step,lift)
   out.alpha_composite(transform(layers['body'],center,target,lean))
-  limb(out,layers,'right_arm','right_claw',joint(PARTS['right_arm'][1]),-arm*.45+support,elbow*-.3)
+  if action in ('attack','charge'):planted_arm(out,layers,joint(PARTS['right_arm'][1]))
+  else:limb(out,layers,'right_arm','right_claw',joint(PARTS['right_arm'][1]),-arm*.45+support,elbow*-.3)
   limb(out,layers,'left_arm','left_claw',joint(PARTS['left_arm'][1]),arm+lean,elbow)
   if action in ('attack','charge') and t>.66:honey(out,(t-.66)/.34,True)
  out=out.crop((0,0,CW,OFF[1]+267));out.thumbnail((W,H),Image.Resampling.LANCZOS)
