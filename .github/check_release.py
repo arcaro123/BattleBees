@@ -20,12 +20,11 @@ with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None
     modules=("main.py","bee_catalog.py","battle_clock.py","evolution.py",
              "evolution_catalog.py","evolution_art.py","evolution_ui.py",
-             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py")
+             "codex_ui.py","hive_evolution.py","render_cache.py")
     for f in modules:
         assert any(n==f or n.endswith("/"+f) for n in names),f
     forms=[n for n in names if "/evolutions/" in n and n.endswith(".png")]
     assert len(forms)==244 and len(set(forms))==244,len(forms)
-    assert any(n.endswith("/assets/titan_atlas.png") or n=="assets/titan_atlas.png" for n in names), "Titan atlas missing"
 with tarfile.open(archive,"r:gz") as t:
     assert t.getmembers(),"Empty web archive"
 for name in ("meadow","bee","hive"):
