@@ -38,6 +38,13 @@ with zipfile.ZipFile(apk) as z:
         assert len(zlib.decompress(audio["sfx"]["relic_"+k]))>100,k
     for k in ("hive","victory","defeat"):
         assert k in audio["music"],k
+    import ast
+    source=ast.parse(Path(".github/install_approved_bosses.py").read_text())
+    expected=ast.literal_eval(next(n.value for n in source.body if isinstance(n,ast.Assign) and any(isinstance(k,ast.Name) and k.id=="EXPECTED" for k in n.targets)))
+    for name,(digest,*_) in expected.items():
+        paths=[n for n in names if n=="assets/"+name or n.endswith("/assets/"+name)]
+        assert len(paths)==1,name
+        assert hashlib.sha256(z.read(paths[0])).hexdigest()==digest,("Wrong approved boss asset",name)
     forms=[n for n in names if "/evolutions/" in n and n.endswith(".png")]
     assert len(forms)==244 and len(set(forms))==244,len(forms)
     assert any(n.endswith("/assets/titan_atlas.png") or n=="assets/titan_atlas.png" for n in names), "Titan atlas missing"
