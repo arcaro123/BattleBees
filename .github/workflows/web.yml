@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/realism-i-tita, dev/temps-segon-pla]
+    branches: [main, dev/realism-i-tita, dev/temps-segon-pla, dev/abelles-illustrades]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +19,7 @@ jobs:
       - name: Validar el motor, la progressió i les pantalles
         run: |
           pip install pygame-ce Pillow
+          python .github/test_illustrated_masters.py
           python .github/bake_evolutions.py
           python .github/test_battle_speed.py
           python .github/test_background_clock.py
@@ -72,7 +73,7 @@ jobs:
             width: min(100vw, 200dvh) !important;
             height: min(50vw, 100dvh) !important;
             padding: 0 !important; border: 0 !important;
-            touch-action: none; image-rendering: pixelated;
+            touch-action: none; image-rendering: auto;
           }
           </style>\n</head>''', 1)
           # Versioned archive URLs prevent browsers from reusing an older game build.
