@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev/battlebees-prepublicacio]
   workflow_dispatch:
 
 permissions:
@@ -16,12 +16,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Simular supervivència amb equips inicials i millorats
+      - name: Validar el motor, la progressió i les pantalles
         run: |
           pip install pygame-ce Pillow
           python .github/bake_evolutions.py
           python .github/test_battle_speed.py
           python .github/test_survival.py
+          python .github/test_endless_survival.py
+          python .github/test_integration.py
+          python .github/test_bee_art.py
+          python .github/test_codex.py
+          python .github/test_hive_evolution.py
+          python .github/test_render_performance.py
           set -o pipefail
           python .github/test_evolution.py | tee /tmp/battlebees-evolution-preview.log
       - uses: actions/upload-artifact@v4
@@ -79,6 +85,15 @@ jobs:
           PY
       - name: Instal·lar la pantalla de càrrega del rusc
         run: python .github/install_loading.py .
+      - name: Verificar el paquet web definitiu
+        run: python .github/check_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: battlebees-web-validat
+          path: |
+            build/web
+            /tmp/battlebees-release.json
+          if-no-files-found: error
       - name: Publicar a GitHub Pages (branca gh-pages)
         if: github.ref == 'refs/heads/main'
         uses: JamesIves/github-pages-deploy-action@v4
