@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/battlebees-prepublicacio, dev/tita-i-ruscs]
+    branches: [main, dev/battlebees-prepublicacio, dev/actualitzacio-sense-tita]
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,6 @@ jobs:
           python .github/test_bee_art.py
           python .github/test_codex.py
           python .github/test_hive_evolution.py
-          python .github/test_titan.py
           python .github/test_render_performance.py
           set -o pipefail
           python .github/test_evolution.py | tee /tmp/battlebees-evolution-preview.log
