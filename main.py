@@ -5293,7 +5293,8 @@ def sfx(name, vol=1.0):
     if not AUDIO["ok"] or not o or not o.get("sfx", True):
         return
     now = pygame.time.get_ticks()
-    if now - AUDIO["last"].get(name, -1000) < SFX_GAP.get(name, 40):
+    gap = 160 if name.startswith("impact_") else 100 if name.startswith("bee_") else SFX_GAP.get(name, 40)
+    if now - AUDIO["last"].get(name, -1000) < gap:
         return
     AUDIO["last"][name] = now
     s = AUDIO["sfx"].get(name)
@@ -5322,8 +5323,10 @@ def music_play(name):
         ch = AUDIO["channels"][AUDIO["index"]]
         ch.stop()
         old.fadeout(600)
+        # Sound gain stays independent of SDL's channel fade envelope.
+        snd.set_volume(o.get("music_volume", o.get("volume", .6)) * .55)
+        ch.set_volume(1.)
         ch.play(snd, loops=-1, fade_ms=600)
-        ch.set_volume(o.get("music_volume", o.get("volume", .6)) * .55)
         AUDIO["chan"] = ch
 
 
@@ -5337,8 +5340,8 @@ def apply_audio():
             ch.stop()
         AUDIO["cur"] = None
     else:
-        for ch in AUDIO["channels"]:
-            ch.set_volume(o.get("music_volume", o.get("volume", .6)) * .55)
+        for snd in AUDIO["music"].values():
+            snd.set_volume(o.get("music_volume", o.get("volume", .6)) * .55)
 
 
 def music_for_game(g):
