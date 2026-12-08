@@ -1,7 +1,7 @@
 """Survival boss atlas playback; no image processing during battles."""
 import math,pygame
 from survival_bosses import SPECS,ORDER
-W,H,N=260,210,12
+W,H,N=260,210,16
 ROWS=("idle","walk","attack","charge","death")
 def load(asset_path):
     result={}
