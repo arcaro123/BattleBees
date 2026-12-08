@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres]
+    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,7 @@ jobs:
           python .github/test_bee_art.py
           python .github/test_codex.py
           python .github/test_hive_evolution.py
+          python .github/test_relics.py
           python .github/test_titan.py
           python .github/test_render_performance.py
           set -o pipefail
@@ -43,6 +44,7 @@ jobs:
             /tmp/battlebees-hive
             /tmp/battlebees-final
             /tmp/battlebees-titan-rig
+            /tmp/battlebees-relics
       - name: Compilar a WebAssembly
         run: |
           pip install pygbag==0.9.3 Pillow
