@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/realism-i-tita]
+    branches: [main, dev/realism-i-tita, dev/temps-segon-pla]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,8 @@ jobs:
           pip install pygame-ce Pillow
           python .github/bake_evolutions.py
           python .github/test_battle_speed.py
+          python .github/test_background_clock.py
+          node .github/test_background_clock.js
           python .github/test_survival.py
           python .github/test_endless_survival.py
           python .github/test_integration.py
@@ -87,6 +89,8 @@ jobs:
           assert count == 1, "archive"
           p.write_text(s, encoding="utf-8")
           PY
+      - name: Instal·lar el rellotge de segon pla
+        run: python .github/install_background.py build/web/index.html
       - name: Instal·lar la pantalla de càrrega del rusc
         run: python .github/install_loading.py .
       - name: Verificar el paquet web definitiu
