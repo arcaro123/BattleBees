@@ -1,31 +1,49 @@
-"""Rellotge de combat fix a 60 Hz; compartit per totes les velocitats."""
+"""Rellotge de combat fix a 60 Hz. No es perd temps web en segon pla."""
+import math
 STEP = 1.0 / 60.0
+def active(g):
+    return g.state == "play" and not (g.paused or g.trans or g.modal)
 
-def advance_battle(g, elapsed, acc, catchup=False):
-    """Fixed 60Hz physics, multiplied simulation time, bounded catch-up."""
-    if g.state != "play" or g.paused or g.trans or g.modal:
+def advance_battle(g, elapsed, acc, catchup=False, auto_continue=False):
+    """Simula el temps real a passos fixos. Reté tot el deute de temps web.
+
+    Cada crida té feina limitada; el deute pendent passa a la següent.
+    La pausa manual, els menús i el final de partida no generen progrés.
+    """
+    if not active(g):
         return 0., 0.
+    elapsed = max(0., elapsed) if math.isfinite(elapsed) else 0.
     survival = g.stage.get("survival", False)
     if g.hitstop > 0 and not survival:
+        consumed = min(g.hitstop, elapsed)
         g.hitstop = max(0., g.hitstop - elapsed)
-        return acc, 0.
-    # Survival uses visual impact effects without freezing the battle clock.
+        if not catchup:
+            return acc, 0.
+        elapsed -= consumed
     if survival:
         g.hitstop = 0.
     speed = max(1, min(4 if survival else 2, int(g.speed)))
-    # A hidden browser tab may be throttled or suspended. Retain up to 60
-    # seconds of real elapsed time; replay fixed steps in bounded batches.
-    acc = min(240. if catchup else 1., acc + max(0., min(60. if catchup else .25, elapsed)) * speed)
+    if catchup:
+        acc = max(0., acc) + elapsed * speed
+    else:
+        acc = min(1., acc + min(.25, elapsed) * speed)
     advanced = 0.
-    # 24 steps covers x4 at 10 fps; keep surplus for the following frame
-    # rather than throwing it away. Extreme tab stalls remain capped.
-    for _ in range(180 if catchup and acc>1. else 24):
-        if acc + 1e-10 < STEP or g.state != "play" or g.paused or g.modal or g.trans:
+    # Retain ALL accumulated time while restricting work per callback.
+    steps = 180 if catchup and acc > 1. else 24
+    for _ in range(steps):
+        if acc + 1e-10 < STEP or not active(g):
             break
         g.update(STEP)
         acc = max(0., acc - STEP)
         advanced += STEP
-    if g.state != "play" or g.paused or g.modal or g.trans:
+        # Continue the optional minute-15 milestone only if reached while
+        # unattended. Never accept a purchase, paid revive or manual pause.
+        if (auto_continue and survival and g.state == "play"
+                and getattr(g, "surv_prompt", False)
+                and not g.paused and not g.trans
+                and not getattr(g, "cont_prompt", False)):
+            g.surv_continue()
+    if not active(g):
         acc = 0.
     if survival:
         g.hitstop = 0.
