@@ -3937,6 +3937,17 @@ def build_sfx():
     s["ability"] = cat(tone(420, 0.14, "saw", 0.22, 950, 0.004, 0.05), tone(950, 0.22, "tri", 0.26, None, 0.004, 0.12))
     s["levelup"] = cat(*[tone(hz(m), 0.09, "tri", 0.3, None, 0.003, 0.05) for m in (72, 76, 79, 84, 88)])
     s["confetti"] = tone(1, 0.35, "sine", 0.18, None, 0.01, 0.3, noise=1.0, rnd=r)
+    # Original layered sounds: soft noise transients, resonant low body and tail.
+    s["titan_slam"]=mix(tone(105,.42,"sine",.48,34,.002,.25),tone(48,.62,"sine",.24,29,.004,.40),tone(1,.17,"sine",.23,None,.001,.16,noise=1.,rnd=r))
+    s["colossus_charge"]=mix(tone(85,.45,"tri",.30,47,.02,.22),tone(1,.32,"sine",.24,None,.006,.25,noise=1.,rnd=r))
+    s["silk_cast"]=mix(tone(440,.36,"sine",.19,145,.02,.20,vib=.12),tone(1,.24,"sine",.13,None,.02,.16,noise=1.,rnd=r))
+    s["mantis_slash"]=cat(*[mix(tone(1200,.12,"tri",.14,280,.002,.08),tone(1,.11,"sine",.22,None,.002,.09,noise=1.,rnd=r)) for _ in range(3)])
+    s["boss_phase"]=cat(*[tone(hz(note),.16,"tri",.20,None,.012,.09) for note in (40,43,47,50)])
+    s["relic_unlock"]=cat(*[mix(tone(hz(note),.13,"sine",.25,None,.004,.1),tone(hz(note+12),.13,"sine",.08,None,.004,.1)) for note in (72,79,84,88,91)])
+    s["bee_heavy"]=mix(tone(138,.12,"tri",.26,62,.002,.09),tone(1,.055,"sine",.16,None,.001,.045,noise=1.,rnd=r))
+    s["bee_wing"]=mix(tone(210,.12,"tri",.14,360,.012,.06,vib=.08),tone(1,.08,"sine",.08,None,.005,.05,noise=1.,rnd=r))
+    s["bee_magic"]=mix(tone(790,.22,"sine",.18,1210,.008,.15,vib=.05),tone(395,.22,"sine",.12,605,.008,.16))
+    s["bee_leaf"]=mix(tone(1,.095,"sine",.22,None,.003,.07,noise=1.,rnd=r),tone(530,.08,"tri",.10,190,.002,.06))
     return {k: pcm(v) for k, v in s.items()}
 
 
@@ -3950,6 +3961,16 @@ _MUSIC = {
     "boss": dict(bpm=132, root=64, prog=[(0, 3, 7), (-4, 0, 3), (-7, -3, 0), (-5, -2, 2)], scale=[0, 3, 5, 6, 7, 10], seed=4,
                  pad="saw", bass="square", mel="saw", density=0.6),
 }
+
+
+# Distinct original motifs, restrained synthesis and tempo per encounter.
+_MUSIC.update({
+ "boss_titan":dict(bpm=112,root=45,prog=[(0,3,7),(8,12,15),(5,8,12),(7,10,14)],scale=[0,3,5,7,10],seed=17,pad="tri",bass="sine",mel="tri",density=.48),
+ "boss_obsidian":dict(bpm=96,root=40,prog=[(0,3,7),(1,5,8),(8,12,15),(7,10,14)],scale=[0,1,3,5,7],seed=18,pad="tri",bass="tri",mel="sine",density=.34),
+ "boss_silk":dict(bpm=104,root=51,prog=[(0,3,7),(6,9,13),(3,7,10),(10,13,17)],scale=[0,2,3,6,7,10],seed=19,pad="sine",bass="sine",mel="tri",density=.62),
+ "boss_storm":dict(bpm=144,root=50,prog=[(0,3,7),(5,8,12),(3,7,10),(7,10,14)],scale=[0,3,5,7,10],seed=20,pad="tri",bass="tri",mel="tri",density=.68),
+ "boss_fury":dict(bpm=152,root=45,prog=[(0,3,7),(1,5,8),(8,12,15),(7,11,14)],scale=[0,1,3,5,7,10],seed=21,pad="tri",bass="tri",mel="tri",density=.73),
+})
 
 
 def _note(buf, start, dur, freq, kind, vol, attack, release):
@@ -3974,21 +3995,33 @@ def _note(buf, start, dur, freq, kind, vol, attack, release):
 def make_music(kind):
     c = _MUSIC[kind]
     beat = 60.0 / c["bpm"]
-    bars = 4
+    bars = 8 if kind.startswith("boss") else 4
     total = bars * 4 * beat
     buf = [0.0] * int(total * SR)
     rnd = random.Random(c["seed"])
     for bar in range(bars):
         t0 = bar * 4 * beat
-        chord = c["prog"][bar]
+        chord = c["prog"][bar%len(c["prog"])]
         for off in chord:
             _note(buf, t0, 4 * beat, hz(c["root"] + off), c["pad"], 0.05, 0.35, 0.45)
         for b in range(4):
             _note(buf, t0 + b * beat, beat * 0.85, hz(c["root"] + chord[0] - 24), c["bass"], 0.16, 0.01, 0.08)
-        if kind in ("epic", "boss"):
+        if kind == "epic" or kind.startswith("boss"):
             for b in range(8):
                 _note(buf, t0 + b * beat * 0.5 + beat * 0.25, beat * 0.18, hz(c["root"] + chord[0] - 24), "square", 0.05,
                       0.005, 0.05)
+        if kind.startswith("boss"):
+            # Original percussive heartbeat; no borrowed recordings.
+            for b in (0,2,3) if kind=="boss_fury" else (0,2):
+                start=int((t0+b*beat)*SR)
+                kick=tone(90,.18,"sine",.21,38,.002,.13)
+                for j,v in enumerate(kick):
+                    if start+j<len(buf):buf[start+j]+=v
+            for b in (1,3):
+                start=int((t0+b*beat)*SR)
+                sn=tone(1,.095,"sine",.075,None,.002,.085,noise=1.,rnd=rnd)
+                for j,v in enumerate(sn):
+                    if start+j<len(buf):buf[start+j]+=v
         sc = c["scale"]
         for step in range(8):
             if rnd.random() < c["density"]:
@@ -5216,7 +5249,7 @@ def lvl_mult(lv):
 
 # ------------------------------------------------------------ SO (execució)
 AUDIO = dict(ok=False, sfx={}, music={}, cur=None, last={}, opts=None, chan=None)
-SFX_GAP = {"hit": 70, "sting": 80, "buzz": 60, "die": 60, "heal": 200, "click": 30, "slash": 70, "thud": 90, "zap": 70, "magic": 90, "crit": 60}
+SFX_GAP = {"bee_heavy":120,"bee_wing":100,"bee_magic":140,"bee_leaf":90,"titan_slam":180,"hit": 70, "sting": 80, "buzz": 60, "die": 60, "heal": 200, "click": 30, "slash": 70, "thud": 90, "zap": 70, "magic": 90, "crit": 60}
 
 
 def audio_init(data):
@@ -5236,10 +5269,12 @@ def audio_init(data):
             if fr != SR or ch != 1:
                 return
         pygame.mixer.set_num_channels(12)
-        pygame.mixer.set_reserved(1)
+        pygame.mixer.set_reserved(2)
         AUDIO["sfx"] = {k: pygame.mixer.Sound(buffer=v) for k, v in data["sfx"].items()}
         AUDIO["music"] = {k: pygame.mixer.Sound(buffer=v) for k, v in data["music"].items()}
         AUDIO["chan"] = pygame.mixer.Channel(0)
+        AUDIO["other"] = pygame.mixer.Channel(1)
+        AUDIO["cur"] = None
         AUDIO["ok"] = True
     except Exception:
         AUDIO["ok"] = False
@@ -5262,27 +5297,35 @@ def sfx(name, vol=1.0):
 def music_play(name):
     if not AUDIO["ok"] or AUDIO["cur"] == name:
         return
-    AUDIO["cur"] = name
     o = AUDIO["opts"] or {}
-    ch = AUDIO["chan"]
-    if not o.get("music", True):
-        ch.stop()
-        return
-    snd = AUDIO["music"].get(name)
+    ch=AUDIO["chan"];other=AUDIO["other"]
+    if not o.get("music",True):
+        ch.stop();other.stop();AUDIO["cur"]=name;return
+    snd=AUDIO["music"].get(name) or AUDIO["music"].get("calm")
     if snd:
-        snd.set_volume(o.get("volume", 0.6) * 0.55)
-        ch.play(snd, loops=-1, fade_ms=500)
-
+        other.stop()
+        snd.set_volume(o.get("volume",.6)*.52)
+        other.play(snd,loops=-1,fade_ms=800)
+        ch.fadeout(800)
+        AUDIO["chan"],AUDIO["other"]=other,ch
+        AUDIO["cur"]=name
 
 def apply_audio():
-    """Torna a aplicar les opcions de so (volum / música activada)."""
-    cur = AUDIO["cur"]
-    AUDIO["cur"] = None
+    cur=AUDIO["cur"]
+    AUDIO["cur"]=None
     if AUDIO["ok"]:
-        AUDIO["chan"].stop()
-        if cur:
-            music_play(cur)
+        AUDIO["chan"].stop();AUDIO["other"].stop()
+        if cur:music_play(cur)
 
+def battle_music(g):
+    if g.state=="intro":return g.story_music()
+    if g.state=="play" and g.stage.get("survival"):
+        boss=g.surv_guardian
+        if boss is not None:
+            if g.surv_guardian_phase==3:return "boss_fury"
+            return {"eternal_guardian":"boss_titan","obsidian_colossus":"boss_obsidian","silk_matriarch":"boss_silk","storm_mantis":"boss_storm"}.get(boss.d["id"],"boss")
+    if g.state=="play" and g.stage.get("boss"):return "boss"
+    return MUSIC_BY_BG.get(g.stage["bg"],"calm") if g.state in ("play","win","lose") else "calm"
 
 # ------------------------------------------------------------ ENTITATS
 class Base:
@@ -9746,6 +9789,7 @@ class Game(GameUI):
             if ally is not t and ally.hp>0 and abs(ally.x-(u.x-65))<=105:
                 self.hurt(u,ally,u.d["atk"]*.58)
                 ally.knock()
+        sfx("titan_slam",.95)
         self.spawn_fx("fx_ring_big",u.x-65,GROUND+8,fps=16)
         self.puff(u.x-65,GROUND-2,(236,162,63),24)
         self.add_shake(.38)
@@ -9755,7 +9799,14 @@ class Game(GameUI):
         tx, ty = self.tpos(t)
         ATTACK_TABLE.get(u.d["style"], _a_sting)(self, u, t, unit, tx, ty)
         evolution.after_attack(self,u,t,unit)
-        sfx(STYLE_SFX.get(u.d["style"], "sting" if u.side == 0 else "hit"), 0.7)
+        effect=STYLE_SFX.get(u.d["style"],"sting" if u.side==0 else "hit")
+        if u.side==0:
+            key=u.d.get("key")
+            if key in ("bumble","guard","giant","himalayan"):effect="bee_heavy"
+            elif key in ("leafcutter","woolcarder"):effect="bee_leaf"
+            elif key in ("light","queen","orchid"):effect="bee_magic"
+            elif key in ("sweat","bluebanded","stingless"):effect="bee_wing"
+        sfx(effect,.7)
 
     # ----------------------------------------------- NIVELLS: hordes, perills i jefe
     def banner_say(self, text, snd="warn"):
@@ -9899,6 +9950,7 @@ class Game(GameUI):
             boss.d["atkcd"] = spec["cd"][phase - 1]
             boss.d["atk"] = int(boss.d["base_atk"]*(1.,1.22,1.48)[phase-1])
             boss.d["speed"] = spec["speed"][phase-1]
+            sfx("boss_phase",.8)
             self.puff(boss.x,boss.y-100,spec["color"],45)
             self.add_shake(.4)
             self.banner_say(("GUARDIÀ", "FASE 2: RUPTURA", "FASE 3: ÚLTIMA RESISTÈNCIA")[phase - 1], "roar")
@@ -9906,6 +9958,7 @@ class Game(GameUI):
             self.surv_guardian_windup -= dt
             if self.surv_guardian_windup <= 0:
                 if boss.d["id"]!="eternal_guardian":
+                    sfx({"obsidian_colossus":"colossus_charge","silk_matriarch":"silk_cast","storm_mantis":"mantis_slash"}[boss.d["id"]],.9)
                     survival_bosses.special(self,boss,phase,globals())
                     return
                 radius=(185,205,225)[phase-1]
@@ -9920,6 +9973,7 @@ class Game(GameUI):
                 self.spawn_fx("fx_ring_big", boss.x-65, GROUND + 8, fps=12)
                 self.puff(boss.x-65,GROUND-2,(255,183,71),36)
                 self.add_shake(0.40)
+                sfx("titan_slam",1.)
                 self.surv_guardian_timer = (5.0, 4.0, 3.0)[phase - 1]
         else:
             self.surv_guardian_timer -= dt
@@ -10408,7 +10462,8 @@ class Game(GameUI):
             self.surv_guardians += 1
             self.sv["surv_guardians_best"]=max(self.sv.get("surv_guardians_best",0),self.surv_guardians)
             unlocked=relics.award_survival(self.sv,self.surv_guardians)
-            if unlocked:self.save()
+            if unlocked:
+                self.save();sfx("relic_unlock",.9)
             self.surv_guardian = None
             self.surv_guardian_windup = 0.0
             # A minimum two-minute interval avoids back-to-back bosses after a long fight.
@@ -11112,10 +11167,7 @@ async def _main_inner():
                 g.anim += dt
             if g.quit_req:
                 return
-            if g.state == "intro":
-                music_play(g.story_music())
-            else:
-                music_play(MUSIC_BY_BG.get(g.stage["bg"], "calm") if g.state in ("play", "win", "lose") else "calm")
+            music_play(battle_music(g))
             # No invisible drawing: reserve hidden callbacks for simulation.
             if not hidden:
                 g.draw()
