@@ -4048,6 +4048,8 @@ import shutil
 W, H = 1080, 540  # format panoràmic 2:1
 from battle_clock import STEP, advance_battle, active as battle_active
 import relics
+import survival_bosses as guardians
+import guardian_art
 screen = None
 clock = None
 FONT = FONT_S = FONT_M = FONT_B = None
@@ -4180,6 +4182,7 @@ ENEMIES = {
     "toad_king": dict(name="Gripau Rei", hp=5600, atk=46, range=135, speed=30, atkcd=1.8, kb=5, r=48,
                       reward=420, hover=0, ranged=True, style="tongue", proj="proj_tongue"),
 }
+ENEMIES.update(guardians.definitions())
 
 # spawns: (enemic, primer_segon, interval, màxim_total)  |  events: hordes i mini-caps en un segon concret
 # rec = nivell d'abelles recomanat  |  par = temps (s) per a la 2a estrella  |  cada nivell té 3-4 varietats d'enemics
@@ -4731,7 +4734,7 @@ def bestiary_order():
         for k in stage_enemy_ids(s):
             if k not in order:
                 order.append(k)
-    for _k in ("royal_spawn", "royal_larva", "royal_butterfly", "eternal_guardian"):
+    for _k in ("royal_spawn", "royal_larva", "royal_butterfly", *guardians.IDS):
         if _k not in order:
             order.append(_k)
     return order
@@ -4981,6 +4984,7 @@ def load_images_iter(progress=None, out=None):
     pygame.draw.rect(tower, light, (34, 70, 2, 10))
     img["base_hive_eternal"] = pygame.transform.scale(tower, (140, 180))
     img.update(titan_art.load(_asset_path("titan_atlas.png")))
+    img.update(guardian_art.load(_asset_path))
     m=pygame.mask.from_surface(img["enemy_eternal_guardian"][0])
     img["esil_eternal_guardian"]=m.to_surface(setcolor=(18,14,12,255),unsetcolor=(0,0,0,0))
     if out is None:
@@ -5348,8 +5352,8 @@ class Unit:
         self.key = ("ally_" + d["key"]) if side == 0 else ("enemy_" + d.get("sprite", d["id"]))
         if side == 0 and (d.get("branch") or d.get("mutation")):
             self.key = evolution_art.sprite_key(d["key"],d.get("branch"),d.get("mutation"))
-        if side == 1 and d["id"] == "eternal_guardian":
-            self.key = "enemy_eternal_guardian"
+        if side == 1 and d["id"] in guardians.IDS:
+            self.key = "enemy_"+d["id"]
         if side == 0 and str(d["key"]).startswith("wild_"):
             self.key = "tamed_" + d.get("sprite", d["id"])
 
@@ -5367,6 +5371,7 @@ class Unit:
                 self.knock()
 
     def update(self, g, dt):
+        if self.hp<=0:return
         if self.entry_push is not None:
             origin,dest,left=self.entry_push
             left=max(0.,left-dt)
@@ -5391,7 +5396,7 @@ class Unit:
                 g.spawn_fx(self.pfx_name, self.x, self.y - self.d["hover"] - 30)
         if self.slow_t > 0:
             self.slow_t -= dt
-        if self.d.get("id") == "eternal_guardian":
+        if self.d.get("id") in guardians.IDS:
             self.stun_t = min(self.stun_t, 0.20)
             self.kb_t = min(self.kb_t, 0.25)
             self.kb_v = min(self.kb_v, 160)
@@ -5405,7 +5410,7 @@ class Unit:
             self.kb_v *= 0.93
             return
         self.cd -= dt
-        if self.d.get("id")=="eternal_guardian" and (self.lunge>0 or g.surv_guardian_windup>0):
+        if self.d.get("id") in guardians.IDS and (self.lunge>0 or g.surv_guardian_windup>0 or getattr(self,"guardian_charge",None)):
             self.moving=False
             return
         foes = g.enemies if self.side == 0 else g.cats
@@ -5426,11 +5431,13 @@ class Unit:
         if target or base_in_range:
             if self.cd <= 0:
                 self.cd = self.d["atkcd"]
-                self.lunge_len = .84 if self.d.get("id")=="eternal_guardian" else (0.3 if self.d["style"] == "dash" else 0.24)
+                self.lunge_len = .84 if self.d.get("id") in guardians.IDS else (0.3 if self.d["style"] == "dash" else 0.24)
                 self.lunge = self.lunge_len
                 if self.d.get("id")=="eternal_guardian":
                     # Wait for the claw to reach the ground (66% of the pose).
                     g.after(.56,lambda u=self,t=target or base:g.titan_slam(u,t))
+                elif self.d.get("id") in guardians.IDS:
+                    g.after(.42,lambda u=self,t=target or base:g.guardian_impact(u,t))
                 else:g.do_attack(self, target or base)
             self.moving = False
         else:
@@ -5440,6 +5447,8 @@ class Unit:
     def draw(self, g):
         if self.d.get("id")=="eternal_guardian":
             titan_art.draw(self,g,globals());return
+        if self.d.get("id") in guardians.IDS:
+            guardian_art.draw(self,g,globals());return
         if self.side == 0 and (self.d.get("branch") or self.d.get("mutation")):
             evolution_art.ensure(IMG,self.d["key"],self.d.get("branch"),self.d.get("mutation"))
         frames = IMG[self.key]
@@ -6035,12 +6044,13 @@ class GameUI:
         if self.stage.get("survival"):
             if self.surv_guardian is not None:
                 boss = self.surv_guardian
-                txt(f"TITÀ {self.surv_guardians+1} · FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, FONT_S, C_GOLD, center=True)
+                name=boss.d["name"];phases=guardians.SPECS[boss.guardian_key]["phases"]
+                txt_fit(f"{name} · Fase {self.surv_guardian_phase}/{phases}",W//2+45,49,390,(FONT_S,),C_GOLD,center=True)
                 bar(W // 2 + 45, 67, 380, 14, max(0, boss.hp) / boss.max, C_RED)
                 txt(f"{max(0, int(boss.hp)):,} / {int(boss.max):,}", W // 2 + 45, 74, FONT_S, C_TXT, center=True)
             else:
                 left = max(0,int(self.surv_next_guardian-self.time+0.999))
-                txt(f"Tità en {left//60}:{left%60:02d} · Derrotats: {self.surv_guardians}", W//2+45, 54, FONT_S, C_GOLD, center=True)
+                txt_fit(f"{guardians.SPECS[guardians.next_key(self.surv_guardians)]['name']} en {left//60}:{left%60:02d}",W//2+45,54,390,(FONT_S,),C_GOLD,center=True)
             for speed, r in enumerate(self.btn_surv_speeds, 1):
                 active = speed == self.speed
                 button(r, C_PRI if active else C_BTN)
@@ -6239,6 +6249,8 @@ class GameUI:
         for dd in self.dying:
             if dd.get("titan"):
                 titan_art.draw_death(dd,self,globals());continue
+            if dd.get("guardian"):
+                guardian_art.draw_death(dd,self,globals());continue
             im = pygame.transform.rotate(dd["img"], dd["rot"])
             im.set_alpha(max(0, int(255 * (1 - dd["t"] / 0.75))))
             screen.blit(im, im.get_rect(center=(dd["x"], dd["y"])))
@@ -6326,9 +6338,10 @@ class GameUI:
         if self.stage.get("survival") and self.surv_guardian is not None and self.surv_guardian_windup > 0:
             boss = self.surv_guardian
             pulse = 0.5 + 0.5 * math.sin(self.anim * 15)
-            radius=(185,205,225)[self.surv_guardian_phase-1]
-            pygame.draw.ellipse(screen, (255, 166, 65), (int(boss.x-radius), GROUND-5, radius*2, 45), 2+int(pulse*3))
-            txt("ONA D\'ENERGIA!", boss.x, GROUND - 120, FONT, C_GOLD, center=True)
+            spec=guardians.SPECS[boss.guardian_key]
+            radius=(185,205,225)[self.surv_guardian_phase-1] if boss.guardian_key=="amber" else spec["radius"]+(25*(self.surv_guardian_phase-1) if boss.guardian_key=="dragon" else 0)
+            pygame.draw.ellipse(screen,spec.get("color",(255,166,65)),(int(boss.x-radius),GROUND-5,radius*2,45),2+int(pulse*3))
+            txt(spec.get("telegraph","ONA D\'ENERGIA!"),boss.x,GROUND-120,FONT,C_GOLD,center=True)
         if self.banner[1] > 0 and self.state == "play":
             a_ = min(1.0, self.banner[1] / 0.8)
             txt(self.banner[0], W // 2, 96, FONT_B if len(self.banner[0]) < 22 else FONT_M,
@@ -9639,7 +9652,7 @@ class Game(GameUI):
             self.pollen = [(random.uniform(0, 260), random.uniform(20, UI_Y - 20),
                             random.uniform(0.8, 2.0)) for _ in range(90)]
             for e in self.enemies:
-                e.damage(self.cannon_dmg)
+                e.damage(self.cannon_dmg*guardians.damage_factor(e))
                 e.knock()
                 e.kb_t, e.kb_v = 0.7, 950.0          # empeny els enemics molt enrere
             self.spawn_fx("fx_hit", self.enemy_base.x, GROUND - 50)
@@ -9678,6 +9691,8 @@ class Game(GameUI):
             amt *= 0.7                       # els voladors esquiven part dels atacs cos a cos
         amt = evolution.modify_damage(u,t,amt)
         amt = evolution.protect(self,u,t,amt)
+        if getattr(t,"guardian_key",None) not in (None,"amber"):
+            amt*=guardians.damage_factor(t,u)
         if not isinstance(t,Base) and t.side==0:
             amt*=1-self.relic_bonus("resist")
         t.damage(amt)
@@ -9746,6 +9761,13 @@ class Game(GameUI):
             evolution.after_projectile(self,u,t,unit)
         self.shots.append(dict(x0=x0, y0=y0, x1=x1, y1=y1, t=0.0, dur=0.16 + abs(x1 - x0) / 900,
                                img=IMG[u.d["proj"]], cb=land))
+
+    def guardian_impact(self,u,t):
+        if u.hp<=0 or u not in self.enemies:return
+        if t.hp>0 and abs(t.x-u.x)-u.r-t.r<=u.d["range"]+20:
+            self.do_attack(u,t)
+        self.spawn_fx("fx_ring_big",u.x-45,GROUND+8,fps=14)
+        self.puff(u.x-45,u.y-u.d["hover"]-20,guardians.SPECS[u.guardian_key]["color"],14)
 
     def titan_slam(self,u,t):
         if u.hp<=0 or u not in self.enemies:return
@@ -9881,8 +9903,12 @@ class Game(GameUI):
             self.puff(x,GROUND-5,(243,175,63),12)
         self.flash=.25
         self.add_shake(.85)
-        d = dict(ENEMIES["eternal_guardian"], id="eternal_guardian", hp=hp, atk=atk, base_atk=atk)
+        key=guardians.next_key(self.surv_guardians)
+        spec=guardians.SPECS[key];eid=spec["id"]
+        hp=int(hp*spec.get("hp",1.));atk=int(atk*spec.get("atk",1.))
+        d = dict(ENEMIES[eid], id=eid, hp=hp, atk=atk, base_atk=atk,relic_boss=key)
         boss = Unit(d, 1)
+        guardians.initialize(boss,key)
         boss.cd = 1.0
         self.enemies.append(boss)
         self.surv_guardian = boss
@@ -9892,12 +9918,14 @@ class Game(GameUI):
         self.money = float(self.max_money)
         self.sv["surv_best"] = max(self.sv.get("surv_best", 0), self.time)
         self.save()
-        self.banner_say(f"MINUT {self.surv_guardian_minute}: TITÀ DE L’AMBRE!", "roar")
+        self.banner_say(f"MINUT {self.surv_guardian_minute}: {spec['name'].upper()}!", "roar")
 
     def update_survival_guardian(self, dt):
         boss = self.surv_guardian
         if boss.hp <= 0:
             return
+        if boss.guardian_key!="amber":
+            guardians.tick(self,boss,dt,globals());return
         frac = boss.hp / boss.max
         phase = 1 if frac > 0.70 else 2 if frac > 0.35 else 3
         if phase != self.surv_guardian_phase:
@@ -10023,6 +10051,9 @@ class Game(GameUI):
         self.flash = max(0.0, self.flash - dt)
 
     def add_dying(self, u):
+        if getattr(u,"guardian_key",None) not in (None,"amber") and not self.headless:
+            self.dying.append(dict(guardian=u.guardian_key,x=u.x,y=u.y-u.d["hover"],vx=0.,vy=0.,rot=0.,rv=0.,t=0.))
+            self.puff(u.x,u.y-70,guardians.SPECS[u.guardian_key]["color"],65);self.add_shake(.65);return
         if u.d.get("id")=="eternal_guardian" and not self.headless:
             self.dying.append(dict(titan=True,img=u.last_img,x=u.x,y=u.y,vx=0.,vy=0.,rot=0.,rv=0.,t=0.))
             self.puff(u.x,u.y-95,(247,176,63),70);self.add_shake(.65);return
@@ -10055,7 +10086,7 @@ class Game(GameUI):
         return 600 if self.tame_elite(eid) else 180
 
     def tame_candidates(self):
-        return [k for k in bestiary_order() if k in self.sv["seen"] and k not in ("hornet_guard", "eternal_guardian")]
+        return [k for k in bestiary_order() if k in self.sv["seen"] and k not in ("hornet_guard", *guardians.IDS)]
 
     def start_tame(self, eid):
         if self.sv["progress"] < MAIN_STAGES or self.sv.get("tame_job") or eid in self.sv["tamed"]:
@@ -10302,9 +10333,9 @@ class Game(GameUI):
             dd["t"] += dt
             dd["x"] += dd["vx"] * dt
             dd["y"] += dd["vy"] * dt
-            dd["vy"] += 0 if dd.get("titan") else 620 * dt
+            dd["vy"] += 0 if dd.get("titan") or dd.get("guardian") else 620 * dt
             dd["rot"] += dd["rv"] * dt
-        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else .75)]
+        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else 2.0 if dd.get("guardian") else .75)]
 
     def update_expl(self, dt):
         e = self.expl
@@ -10409,6 +10440,9 @@ class Game(GameUI):
             self.surv_guardian_won = True
             self.surv_guardians += 1
             found=relics.record_boss(self.sv,self.surv_guardian.d.get("relic_boss","amber"))
+            if self.surv_guardians==10:found.extend(relics.record_boss(self.sv,"eternity"))
+            for summon in getattr(self.surv_guardian,"guardian_summons",[]):
+                if summon in self.enemies:self.enemies.remove(summon)
             self.relic_new.extend(found)
             if found:self.save()
             self.surv_guardian = None
