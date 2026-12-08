@@ -4098,10 +4098,11 @@ import evolution_art
 import evolution_ui
 import codex_ui
 import hive_evolution
+import titan_art
 evolution_art.configure(globals())
 
 ENEMIES = {
-    "eternal_guardian": dict(name="Guardià de l'Eternitat", sprite="royal_spawn", scale=1.65, hp=12000, atk=90, range=35, speed=36, atkcd=1.8,
+    "eternal_guardian": dict(name="Tità de l'Ambre", sprite="royal_spawn", scale=1.0, hp=12000, atk=90, range=35, speed=36, atkcd=1.8,
                              kb=3, r=58, reward=1000, hover=0, ranged=False, style="bite"),
     "royal_larva": dict(name="Larva Reina", sprite="royal_spawn", scale=1.5, hp=15000, atk=58, range=30, speed=28, atkcd=1.3,
                         kb=5, r=56, reward=600, hover=0, ranged=False, style="crunch"),
@@ -4977,18 +4978,9 @@ def load_images_iter(progress=None, out=None):
     pygame.draw.arc(tower, gold, (28, 64, 14, 16), 0, math.pi, 2)
     pygame.draw.rect(tower, light, (34, 70, 2, 10))
     img["base_hive_eternal"] = pygame.transform.scale(tower, (140, 180))
-    guardian = []
-    for frame in img["enemy_royal_spawn"]:
-        body = frame.copy()
-        body.fill((170, 140, 220, 255), special_flags=pygame.BLEND_RGBA_MULT)
-        art = pygame.Surface((body.get_width(), body.get_height() + 16), pygame.SRCALPHA)
-        art.blit(body, (0, 16))
-        x = body.get_width() // 2
-        pygame.draw.polygon(art, (45, 28, 54), [(x-17, 18), (x-20, 1), (x-8, 10), (x, 0), (x+8, 10), (x+20, 1), (x+17, 18)])
-        pygame.draw.polygon(art, (231, 179, 65), [(x-15, 16), (x-17, 4), (x-8, 13), (x, 3), (x+8, 13), (x+17, 4), (x+15, 16)])
-        pygame.draw.polygon(art, (91, 246, 223), [(x, 7), (x+4, 12), (x, 16), (x-4, 12)])
-        guardian.append(art)
-    img["enemy_eternal_guardian"] = guardian
+    img.update(titan_art.load(_asset_path("titan_atlas.png")))
+    m=pygame.mask.from_surface(img["enemy_eternal_guardian"][0])
+    img["esil_eternal_guardian"]=m.to_surface(setcolor=(18,14,12,255),unsetcolor=(0,0,0,0))
     if out is None:
         out = {}
     out.update(img)
@@ -5401,6 +5393,9 @@ class Unit:
             self.kb_v *= 0.93
             return
         self.cd -= dt
+        if self.d.get("id")=="eternal_guardian" and (self.lunge>0 or g.surv_guardian_windup>0):
+            self.moving=False
+            return
         foes = g.enemies if self.side == 0 else g.cats
         rng = self.d["range"] * (g.weather_range() if self.d["range"] > 60 else 1.0)
         target, best = None, 1e9
@@ -5419,15 +5414,20 @@ class Unit:
         if target or base_in_range:
             if self.cd <= 0:
                 self.cd = self.d["atkcd"]
-                self.lunge_len = 0.3 if self.d["style"] == "dash" else 0.24
+                self.lunge_len = 1.05 if self.d.get("id")=="eternal_guardian" else (0.3 if self.d["style"] == "dash" else 0.24)
                 self.lunge = self.lunge_len
-                g.do_attack(self, target or base)
+                if self.d.get("id")=="eternal_guardian":
+                    # Wait for the claw to reach the ground (66% of the pose).
+                    g.after(.70,lambda u=self,t=target or base:g.titan_slam(u,t))
+                else:g.do_attack(self, target or base)
             self.moving = False
         else:
             self.moving = True
             self.x += self.dir * self.d["speed"] * dt * (0.55 if self.slow_t > 0 else 1.0) * g.weather_speed(self.side)
 
     def draw(self, g):
+        if self.d.get("id")=="eternal_guardian":
+            titan_art.draw(self,g,globals());return
         if self.side == 0 and (self.d.get("branch") or self.d.get("mutation")):
             evolution_art.ensure(IMG,self.d["key"],self.d.get("branch"),self.d.get("mutation"))
         frames = IMG[self.key]
@@ -6023,12 +6023,12 @@ class GameUI:
         if self.stage.get("survival"):
             if self.surv_guardian is not None:
                 boss = self.surv_guardian
-                txt(f"GUARDIÀ {self.surv_guardians+1} · FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, FONT_S, C_GOLD, center=True)
+                txt(f"TITÀ {self.surv_guardians+1} · FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, FONT_S, C_GOLD, center=True)
                 bar(W // 2 + 45, 67, 380, 14, max(0, boss.hp) / boss.max, C_RED)
                 txt(f"{max(0, int(boss.hp)):,} / {int(boss.max):,}", W // 2 + 45, 74, FONT_S, C_TXT, center=True)
             elif self.surv20_done:
                 left = max(0,int(self.surv_next_guardian-self.time+0.999))
-                txt(f"Guardià següent: {left//60}:{left%60:02d} · Derrotats: {self.surv_guardians}", W//2+45, 54, FONT_S, C_GOLD, center=True)
+                txt(f"Tità següent: {left//60}:{left%60:02d} · Derrotats: {self.surv_guardians}", W//2+45, 54, FONT_S, C_GOLD, center=True)
             for speed, r in enumerate(self.btn_surv_speeds, 1):
                 active = speed == self.speed
                 button(r, C_PRI if active else C_BTN)
@@ -6225,6 +6225,8 @@ class GameUI:
             y = s["y0"] + (s["y1"] - s["y0"]) * t - math.sin(t * math.pi) * 18
             screen.blit(s["img"], s["img"].get_rect(center=(x, y)))
         for dd in self.dying:
+            if dd.get("titan"):
+                titan_art.draw_death(dd,self,globals());continue
             im = pygame.transform.rotate(dd["img"], dd["rot"])
             im.set_alpha(max(0, int(255 * (1 - dd["t"] / 0.75))))
             screen.blit(im, im.get_rect(center=(dd["x"], dd["y"])))
@@ -6332,7 +6334,7 @@ class GameUI:
         screen.blit(veil, (0, 0))
         txt("HAS ARRIBAT ALS 15 MINUTS!", W // 2, 100, FONT_B, C_GOLD, center=True)
         for i, ln in enumerate(("Pots sortir ara i reclamar la recompensa,", "o continuar amb una dificultat gradual.",
-                                "Minut 20: arriba el Guardià de l\'Eternitat!", "Si el derrotes, la supervivència continua sense límit.")):
+                                "Minut 20: arriba el Tità de l\'Ambre!", "Si el derrotes, la supervivència continua sense límit.")):
             txt(ln, W // 2, 160 + i * 28, FONT, C_TXT, center=True)
         self.ui_button(pygame.Rect(W // 2 - 220, 290, 440, 58), "Sortir i reclamar la recompensa", self.surv_exit, True, FONT_M)
         self.ui_button(pygame.Rect(W // 2 - 220, 362, 440, 58), "Continuar cap al minut 20", self.surv_continue, True, FONT_M)
@@ -9692,6 +9694,14 @@ class Game(GameUI):
         self.shots.append(dict(x0=x0, y0=y0, x1=x1, y1=y1, t=0.0, dur=0.16 + abs(x1 - x0) / 900,
                                img=IMG[u.d["proj"]], cb=land))
 
+    def titan_slam(self,u,t):
+        if u.hp<=0 or u not in self.enemies:return
+        if t.hp>0 and abs(t.x-u.x)-u.r-t.r<=u.d["range"]+15:
+            self.do_attack(u,t)
+        self.spawn_fx("fx_ring_big",u.x-65,GROUND+8,fps=12)
+        self.puff(u.x-65,GROUND-2,(236,162,63),24)
+        self.add_shake(.38)
+
     def do_attack(self, u, t):
         unit = not isinstance(t, Base)
         tx, ty = self.tpos(t)
@@ -9814,7 +9824,7 @@ class Game(GameUI):
         self.money = float(self.max_money)
         self.sv["surv_best"] = max(self.sv.get("surv_best", 0), self.time)
         self.save()
-        self.banner_say(f"MINUT {self.surv_guardian_minute}: GUARDIÀ DE L’ETERNITAT!", "roar")
+        self.banner_say(f"MINUT {self.surv_guardian_minute}: TITÀ DE L’AMBRE!", "roar")
 
     def update_survival_guardian(self, dt):
         boss = self.surv_guardian
@@ -9825,6 +9835,8 @@ class Game(GameUI):
         if phase != self.surv_guardian_phase:
             self.surv_guardian_phase = phase
             boss.d["atkcd"] = (1.8, 1.55, 1.35)[phase - 1]
+            self.puff(boss.x,boss.y-100,(255,179,65),45)
+            self.add_shake(.4)
             self.banner_say(("GUARDIÀ", "FASE 2: RUPTURA", "FASE 3: ÚLTIMA RESISTÈNCIA")[phase - 1], "roar")
         if self.surv_guardian_windup > 0:
             self.surv_guardian_windup -= dt
@@ -9835,13 +9847,17 @@ class Game(GameUI):
                 for u in nearby[:limit]:
                     u.damage(min(240, u.max * (0.12, 0.16, 0.20)[phase - 1]))
                     u.knock()
-                self.spawn_fx("fx_ring_big", boss.x, GROUND + 8, fps=12)
-                self.add_shake(0.25)
+                boss.lunge_len=1.05
+                boss.lunge=.35
+                self.spawn_fx("fx_ring_big", boss.x-65, GROUND + 8, fps=12)
+                self.puff(boss.x-65,GROUND-2,(255,183,71),36)
+                self.add_shake(0.40)
                 self.surv_guardian_timer = (10.0, 8.0, 6.5)[phase - 1]
         else:
             self.surv_guardian_timer -= dt
-            if self.surv_guardian_timer <= 0:
+            if self.surv_guardian_timer <= 0 and boss.lunge<=0:
                 self.surv_guardian_windup = 2.0
+                self.puff(boss.x,boss.y-90,(250,167,47),24)
                 sfx("warn")
 
     def update_level(self, dt):
@@ -9933,6 +9949,9 @@ class Game(GameUI):
         self.flash = max(0.0, self.flash - dt)
 
     def add_dying(self, u):
+        if u.d.get("id")=="eternal_guardian" and not self.headless:
+            self.dying.append(dict(titan=True,img=u.last_img,x=u.x,y=u.y,vx=0.,vy=0.,rot=0.,rv=0.,t=0.))
+            self.puff(u.x,u.y-95,(247,176,63),70);self.add_shake(.65);return
         if u.last_img is None:
             return
         if len(self.dying)>=48:self.dying.pop(0)
@@ -10208,9 +10227,9 @@ class Game(GameUI):
             dd["t"] += dt
             dd["x"] += dd["vx"] * dt
             dd["y"] += dd["vy"] * dt
-            dd["vy"] += 620 * dt
+            dd["vy"] += 0 if dd.get("titan") else 620 * dt
             dd["rot"] += dd["rv"] * dt
-        self.dying = [dd for dd in self.dying if dd["t"] < 0.75]
+        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else .75)]
 
     def update_expl(self, dt):
         e = self.expl
@@ -10319,7 +10338,7 @@ class Game(GameUI):
             # A minimum two-minute interval avoids back-to-back bosses after a long fight.
             self.surv_next_guardian = max((self.surv_guardian_minute+10)*60, (int(self.time//60)+3)*60)
             self.surv_t, self.surv_boss = 8.0, 100.0
-            self.banner_say("GUARDIÀ DERROTAT! L’eixam continua.", "levelup")
+            self.banner_say("TITÀ DERROTAT! L’eixam continua.", "levelup")
             self.add_shake(.4)
         for u in self.cats:
             u.x = max(CAT_BASE_X, min(ENEMY_BASE_X - 50, u.x))
@@ -10340,9 +10359,9 @@ class Game(GameUI):
             dd["t"] += dt
             dd["x"] += dd["vx"] * dt
             dd["y"] += dd["vy"] * dt
-            dd["vy"] += 620 * dt
+            dd["vy"] += 0 if dd.get("titan") else 620 * dt
             dd["rot"] += dd["rv"] * dt
-        self.dying = [dd for dd in self.dying if dd["t"] < 0.75]
+        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else .75)]
         keep = []
         for s in self.shots:
             s["t"] += dt
