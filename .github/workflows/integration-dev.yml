@@ -1,0 +1,50 @@
+name: Validació integral BattleBees (sense publicar)
+on:
+  push:
+    branches: ['dev/integracio-battlebees']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Proves completes
+        run: |
+          pip install pygame-ce Pillow pygbag==0.9.3
+          python -m py_compile main.py evolution.py evolution_art.py evolution_render.py evolution_ui.py codex_ui.py hive_evolution.py
+          python .github/bake_evolutions.py
+          python .github/test_battle_speed.py
+          python .github/test_survival.py
+          python .github/test_endless_survival.py
+          python .github/test_evolution.py
+          python .github/test_evolution_complete.py
+          python .github/test_bee_art.py
+          python .github/test_evolution_balance.py
+          python .github/test_codex.py
+          python .github/test_hive_evolution.py
+          python .github/test_integration.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-integracio
+          path: |
+            /tmp/battlebees-evolution-preview
+            /tmp/battlebees-codex
+            /tmp/battlebees-hive
+      - name: Compilació local web
+        run: |
+          python -m pygbag --build --app_name BattleBees --title "The BattleBees" .
+          test -s build/web/index.html
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+          p=next(Path('build/web').glob('*.apk'))
+          with zipfile.ZipFile(p) as z:
+              for f in ('main.py','evolution.py','evolution_art.py','evolution_catalog.py','evolution_ui.py','bee_catalog.py','battle_clock.py','codex_ui.py','hive_evolution.py'):
+                  assert any(n.endswith('/'+f) or n==f for n in z.namelist()),f
+              assert sum('/evolutions/' in n and n.endswith('.png') for n in z.namelist())==244
+          PY
