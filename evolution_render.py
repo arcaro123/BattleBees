@@ -6,6 +6,7 @@ No post-render symbols, sticker equipment or opaque polygons pasted on sprites.
 """
 import math
 from evolution import BRANCHES
+from natural_bee_art import pose as natural_pose, continuous_pick
 
 def mix(a,b,t):
     return tuple(round(x+(y-x)*t) for x,y in zip(a[:3],b[:3]))
@@ -30,14 +31,12 @@ def detailed_eye(n):
             u,v=(dx*ca+dy*sa)/rx,(-dx*sa+dy*ca)/ry
             r=u*u+v*v
             if r>1:return None
-            if ((u+.32)/.23)**2+((v+.38)/.18)**2<1:
-                return (222,237,245,255)
-            if ((u+.02)/.10)**2+((v+.53)/.10)**2<1:
-                return (154,187,209,255)
-            tone=.14+.46*math.sqrt(max(0,1-r))+.15*max(0,-v)
+            tone=.12+.34*math.sqrt(max(0,1-r))+.10*max(0,-v)
+            spec=.48*math.exp(-((u+.32)**2/.033+(v+.38)**2/.075))
+            tone+=spec
             tone+=.055*math.sin(24*u)*math.sin(22*v)
             return n["pick"](ramp,tone,px,py,.08)
-        c.paint(n["ell_pts"](cx,cy,rx,ry,ang),pixel,(14,14,20,255))
+        c.paint(n["ell_pts"](cx,cy,rx,ry,ang,64),pixel,None)
     return draw
 
 def detailed_canvas(n):
@@ -69,18 +68,18 @@ def detailed_wings(n,shape):
             p=n["lens"](px,py,a,l,w)
             layer=c.layer();d=n["ImageDraw"].Draw(layer)
             # Pale edge and branching veins, drawn at master resolution.
-            membrane=(*mix(fill,(179,192,201),.26),min(220,fill[3]+30))
+            membrane=(*mix(fill,(222,215,194),.32),min(160,fill[3]+10))
             d.polygon(c.P(p),fill=membrane)
-            border=(*mix(edge,(213,225,225),.62),225)
-            d.line(c.P(p+[p[0]]),fill=border,width=max(2,round(c.k*.72)),joint="curve")
+            border=(*mix(edge,(155,130,91),.48),190)
+            d.line(c.P(p+[p[0]]),fill=border,width=max(1,round(c.k*.30)),joint="curve")
             r=math.radians(a);dx,dy=math.cos(r),-math.sin(r);nx,ny=-dy,dx
             def pt(f,s=0):
                 return (px+dx*l*f+nx*w*s,py+dy*l*f+ny*w*s)
-            vein=(*mix(edge,(220,233,238),.58),180)
-            d.line(c.P([pt(0),pt(.40,.02),pt(.73,-.03),pt(.93)]),fill=vein,width=max(1,round(c.k*.50)))
+            vein=(*mix(edge,(165,139,100),.45),155)
+            d.line(c.P([pt(0),pt(.40,.02),pt(.73,-.03),pt(.93)]),fill=vein,width=max(1,round(c.k*.26)))
             for f in (.30,.49,.66):
                 for sign in (-1,1):
-                    d.line(c.P([pt(f),pt(f+.09,sign*.15),pt(f+.18,sign*.24)]),fill=vein,width=max(1,round(c.k*.42)))
+                    d.line(c.P([pt(f),pt(f+.09,sign*.15),pt(f+.18,sign*.24)]),fill=vein,width=max(1,round(c.k*.16)))
             c.comp(layer)
     return draw
 
@@ -155,7 +154,7 @@ def shell(n,accent,shape,base):
                 tone+=(n["h2"](px,py,11)-.5)*(.24 if soft else .12)
                 if abs(u+.24+.24*v*v)<.06:tone-=.16
             return n["pick"](ramp,tone,px,py,.08)
-        c.paint(points,pixel,(22,20,22,255))
+        c.paint(points,pixel,None)
     return draw
 
 
@@ -222,8 +221,9 @@ def species(n,key):
     if shape=="armor":sp["evolved_shell"]=shell(n,accent,shape,sp["thx_col"])
     if shape=="fur":sp.update(fuzz_thx=1,tufts_abd=1,fur_abd=.85,fur_thx=.9)
     # Existing leaf, clay, halo, crown and mandibles remain in base art.
-    if shape not in ("leaf","halo","crown","natural","fur","wing") and key not in ("mason","giant"):
-        attach(n,sp,shape,accent)
+    if shape in ("armor","fang","blade","crystal","cannon","resonator","drill"):
+        # Distinct natural proportions, not pasted decorations.
+        sp["head_col"]=mix(sp["head_col"],(37,29,25),.20)
     return sp
 
 def mutated(n,sp,mutation):
@@ -232,12 +232,14 @@ def mutated(n,sp,mutation):
     accent=sp["abd_col"]
     if mutation=="fer":
         sp.update(abd=(x0-1,x1,y,w*.95),n_tail=1.35,tilt=-.19)
-        attach(n,sp,"fang",mix(accent,(205,108,58),.48))
+        hx,hy,hr,hv=sp["head"]
+        sp["head"]=(hx,hy,hr*1.12,hv*.90)
+        sp["abd_col"]=mix(accent,(205,108,58),.30)
     elif mutation=="cui":
         sp.update(abd=(x0,x1,y,w*1.12),thx=(tx,ty,rx*1.09,ry*1.10))
         col=mix(accent,(139,151,171),.60)
         sp["evolved_shell"]=shell(n,col,"armor",sp["thx_col"])
-        attach(n,sp,"shield",col)
+        sp["gloss"]=True
     elif mutation=="vel":
         sp.update(abd=(x0-1,x1,y,w*.83),thx=(tx,ty,rx*.91,ry*.92),
                   wing_len=sp.get("wing_len",32)*1.24,wing_w=sp.get("wing_w",10)*.83,
@@ -312,17 +314,18 @@ def profile(n,key,bid,mutation=None):
         sp["head_col"]=mix(src["head_col"],accent,.22)
         sp["thx"]=(tx,ty,rx*1.04,ry*1.06)
     # Retain recognizable species anatomy and add a real branch silhouette.
-    attach(n,sp,shape,accent)
+    if shape in ("pouch","cross"):
+        sp["pollen"]=accent
     return mutated(n,sp,mutation)
 
 def render(n,key,bid,native_size,mutation=None):
     """Return original-size animated frames plus the master high-res first frame."""
-    Image=n["Image"];keys=("F","PIX","DITH","RAMP_N","Canvas","eye","wings");old={k:n[k] for k in keys}
+    Image=n["Image"];keys=("F","PIX","DITH","RAMP_N","Canvas","eye","wings","pick");old={k:n[k] for k in keys}
     try:
-        n.update(F=4.0,PIX=1,DITH=.035,RAMP_N=16)
+        n.update(F=4.0,PIX=1,DITH=0,RAMP_N=24,pick=continuous_pick)
         sp=profile(n,key,bid,mutation)
         n.update(Canvas=detailed_canvas(n),eye=detailed_eye(n),wings=detailed_wings(n,BRANCHES[key][bid]["shape"] if bid else "natural"))
-        raw=[n["pad"](n["bee"](sp,i),24) for i in range(n["NF"]+2)]
+        raw=[n["pad"](natural_pose(n,sp,i),24) for i in range(n["NF"]+2)]
         master=n["crop_union"](raw)
         # Uniform scaling, a shared crop for all poses, and the same ground anchor.
         w,h=native_size;mw,mh=master[0].size
