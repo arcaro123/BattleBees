@@ -319,25 +319,6 @@ def profile(n,key,bid,mutation=None):
     return mutated(n,sp,mutation)
 
 def render(n,key,bid,native_size,mutation=None):
-    """Return original-size animated frames plus the master high-res first frame."""
-    Image=n["Image"];keys=("F","PIX","DITH","RAMP_N","Canvas","eye","wings","pick");old={k:n[k] for k in keys}
-    try:
-        n.update(F=4.0,PIX=1,DITH=0,RAMP_N=24,pick=continuous_pick)
-        sp=profile(n,key,bid,mutation)
-        n.update(Canvas=detailed_canvas(n),eye=detailed_eye(n),wings=detailed_wings(n,BRANCHES[key][bid]["shape"] if bid else "natural"))
-        raw=[n["pad"](natural_pose(n,sp,i),24) for i in range(n["NF"]+2)]
-        master=n["crop_union"](raw)
-        # Uniform scaling, a shared crop for all poses, and the same ground anchor.
-        w,h=native_size;mw,mh=master[0].size
-        scale=min(w/mw,h/mh)
-        nw,nh=max(1,round(mw*scale)),max(1,round(mh*scale))
-        frames=[]
-        for im in master:
-            small=im.resize((nw,nh),Image.Resampling.LANCZOS)
-            small.putalpha(small.getchannel("A").point(lambda a:0 if a<6 else a))
-            frame=Image.new("RGBA",(w,h),(0,0,0,0))
-            frame.alpha_composite(small,((w-nw)//2,h-nh))
-            frames.append(frame)
-        return frames,master[0]
-    finally:
-        n.update(old)
+    """Use approved illustrated art as the sole source of native sprites."""
+    from illustrated_bees import render as illustrated_render
+    return illustrated_render(n,key,bid,native_size,mutation)
