@@ -4098,6 +4098,7 @@ import evolution_art
 import evolution_ui
 import codex_ui
 import hive_evolution
+import relics
 import titan_art
 evolution_art.configure(globals())
 
@@ -4751,7 +4752,7 @@ def default_save():
                 stats=dict(kills=0, spawned=0, cannons=0, capsules=0, upgrades=0, time=0.0, wins=0, losses=0,
                            dmg=0, by_bee={}),
                 stars={}, seen=[], pity={"0": 0, "1": 0}, daily="", streak=0, tutorial_done=False,
-                hive={}, hive_xp={}, items={"money": 0, "hp": 0, "cannon": 0}, armed={"money": False, "hp": False, "cannon": False},
+                hive={}, hive_xp={}, relics=[], relic_slots=[], items={"money": 0, "hp": 0, "cannon": 0}, armed={"money": False, "hp": False, "cannon": False},
                 slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, surv_guardians_best=0, evo={}, branches={}, frag=0, presets=[[], [], []],
                 wk={"week": "", "ids": [], "claimed": [], "prog": {}},
                 shop={"slot": "", "day": "", "bee_bought": False, "lvl_bought": False, "mel": {}},
@@ -4845,6 +4846,7 @@ def load_save():
     d["captured"] = {k: v for k, v in d["captured"].items() if k in BEE_BY_KEY and k not in d["owned"]}
     d["evo"] = {k: v for k, v in d["evo"].items() if k in BEE_BY_KEY}
     d["mut"] = {k: v for k, v in d["mut"].items() if k in BEE_BY_KEY and v in MUTATIONS}
+    relics.migrate(d)
     evolution.migrate(d, MAX_LV)
     hive_evolution.migrate(d,HIVE_BY_ID,HIVE_MAX,MAX_CANNON,legacy=isinstance(raw,dict) and "hive_xp" not in raw)
     d["tamed"] = {k: v for k, v in d["tamed"].items() if k in ENEMIES}
@@ -6070,7 +6072,7 @@ class GameUI:
             r = self.btn_units[i]
             hov = r.collidepoint(mp)
             bd = evolution.permanent(d,self.sv["owned"].get(d["key"],1),self.sv,MUTATIONS,EVO_MULT)
-            total_cd = bd["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd"))
+            total_cd = bd["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd"))*(1-self.relic_bonus("bee_cd"))
             self.unit_slot(r, fit(evolution_art.icon(IMG,self.sv,d["key"]), 72, 40), str(i + 1), d["cost"], self.cds[i],
                            self.cds[i] / max(0.01, total_cd), hov)
             if bd.get("branch"):
@@ -6534,6 +6536,7 @@ class GameUI:
         frames = evolution_art.frames(IMG,key,evolution.active(self.sv,key),self.sv.get("mut",{}).get(key))
         big = fit(anim_img(frames, self.anim, 6), 560, 330)
         screen.blit(big, big.get_rect(center=(770, 372 + math.sin(self.anim * 2) * 6)))
+        self.ui_button(pygame.Rect(W-235,H-42,218,36),f"Relíquies · {len(self.sv.get('relic_slots',[]))}/3",lambda:self.go("relics"),True,FONT_S)
         bx = 92
         extra = [(lambda x, y: draw_house(x, y, 13), lambda: self.go("skins"), 0)]
         if self.sv["captured"]:
@@ -6544,6 +6547,17 @@ class GameUI:
                             (lambda x, y: draw_gift(x, y, 12), self.claim_gift, 1 if self.gift_ready() else 0)) + tuple(extra):
             self.icon_button(pygame.Rect(bx, H - 42, 50, 36), fn, act, bd)
             bx += 58
+
+    def draw_relics(self):
+        relics.draw(self,globals())
+
+    def toggle_relic(self,key):
+        if self.state=="relics" and relics.toggle(self.sv,key):
+            sfx("click");self.save()
+
+    def relic_bonus(self,effect):
+        slots=getattr(self,"battle_relics",()) if self.state=="play" else self.sv.get("relic_slots",[])
+        return relics.bonus(slots,effect)
 
     def draw_stages(self):
         self.chrome("Comença: tria nivell", theme="stages")
@@ -8967,7 +8981,7 @@ class Game(GameUI):
 
     @property
     def cannon_time(self):
-        return max(13.0, max(16.0, 32.0 - 1.5 * (self.sv["cannon"] - 1)) * (1 - 0.03 * self.hive_lv("cannon_cd"))) * (1-self.skin_bonus("cannon_cd"))
+        return max(13.0, max(16.0, 32.0 - 1.5 * (self.sv["cannon"] - 1)) * (1 - 0.03 * self.hive_lv("cannon_cd"))) * (1-self.skin_bonus("cannon_cd"))*(1-self.relic_bonus("cannon_cd"))
 
     @property
     def cannon_dmg(self):
@@ -9346,6 +9360,7 @@ class Game(GameUI):
         self.result = None
         self.stage = dict(stage or STAGES[i])
         self.battle_skin = self.sv.get("skin","classic")
+        self.battle_relics=tuple(self.sv.get("relic_slots",[]))
         if self.stage.get("survival"):
             self.set_battle_speed(self.survival_speed)
         elif self.speed > 2:
@@ -9354,7 +9369,7 @@ class Game(GameUI):
         self.daytag = "day"
         self.surv_t, self.surv_boss = 9.0, 300.0
         self.cats, self.enemies = [], []
-        hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1+self.skin_bonus("hp"))
+        hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1+self.skin_bonus("hp"))*(1+self.relic_bonus("hp"))
         self.cat_base = Base(CAT_BASE_X, self.stage.get("cat_hp", CAT_BASE_HP) * hp_mult, 40)
         armed = self.sv["armed"]
         self.used_items = []
@@ -9430,7 +9445,7 @@ class Game(GameUI):
 
     @property
     def income(self):
-        return (16 + 6 * (self.wallet - 1)) * (1 + 0.06 * self.hive_lv("income")) * (1+self.skin_bonus("income")) * (1.18 if self.stage.get("survival") else 1.0)
+        return (16 + 6 * (self.wallet - 1)) * (1 + 0.06 * self.hive_lv("income")) * (1+self.skin_bonus("income"))*(1+self.relic_bonus("income")) * (1.18 if self.stage.get("survival") else 1.0)
 
     @property
     def wallet_cost(self):
@@ -9490,7 +9505,7 @@ class Game(GameUI):
             d = evolution.permanent(cheap,self.sv["owned"].get(cheap["key"],1),self.sv,MUTATIONS,EVO_MULT)
             f = 0.8 + 0.03 * lv
             d["hp"] *= f
-            d["atk"] *= f * (1+self.skin_bonus("attack"))
+            d["atk"] *= f * (1+self.skin_bonus("attack"))*(1+self.relic_bonus("attack"))
             u = Unit(d, 0)
             u.x += k * 12
             self.cats.append(u)
@@ -9577,10 +9592,10 @@ class Game(GameUI):
         if self.cds[i] <= 0 and self.money >= d0["cost"]:
             self.money -= d0["cost"]
             d = evolution.permanent(d0,self.sv["owned"].get(d0["key"],1),self.sv,MUTATIONS,EVO_MULT)
-            self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd"))
+            self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd"))*(1-self.relic_bonus("bee_cd"))
             spotlight = 1.25 if d["key"] in self.spot else 1.0
             d["hp"] *= spotlight * (1.08 if self.synergy() else 1.0)
-            d["atk"] *= spotlight * (1+self.skin_bonus("attack"))
+            d["atk"] *= spotlight * (1+self.skin_bonus("attack"))*(1+self.relic_bonus("attack"))
             self.cats.append(Unit(d, 0))
             if len(self.cats) >= self.bee_cap():
                 self.cap_notice(True)
@@ -10221,6 +10236,8 @@ class Game(GameUI):
                            survival=survival, record=record, hive_xp=xp,
                            hints=[] if win else self.lose_hint(), rescued=list(self.rescued_now),
                            surv_special=bool(survival and self.surv20_done), surv_new=bool(survival and self.surv20_new), surv_guardian_won=bool(survival and self.surv_guardian_won), surv_guardians=self.surv_guardians if survival else 0)
+        if win and not survival and i==MAIN_STAGES-1:
+            if relics.unlock(self.sv,"wing"):self.result["relic"]="wing"
         if win and self.stage.get("boss") and "royal_spawn" not in self.sv["seen"]:
             self.sv["seen"].append("royal_spawn")
         if not survival and not self.headless and (self.stage.get("boss") or (self.stage.get("finale") and win)):
@@ -10328,7 +10345,7 @@ class Game(GameUI):
         self.cannon_vis = max(0, self.cannon_vis - dt)
         self.kick = max(0.0, self.kick - dt)
         rg = self.hive_lv("regen")
-        rate = 0.0002 * rg + self.skin_bonus("regen")
+        rate = 0.0002 * rg + self.skin_bonus("regen") + self.relic_bonus("regen")
         if rate and self.cat_base.hp > 0:
             self.cat_base.hp = min(self.cat_base.max, self.cat_base.hp + self.cat_base.max * rate * dt)
 
@@ -10378,12 +10395,15 @@ class Game(GameUI):
         if self.stage.get("survival") and self.surv_guardian is not None and self.surv_guardian.hp <= 0:
             self.surv_guardian_won = True
             self.surv_guardians += 1
+            self.sv["surv_guardians_best"]=max(self.sv.get("surv_guardians_best",0),self.surv_guardians)
+            unlocked=relics.award_survival(self.sv,self.surv_guardians)
+            if unlocked:self.save()
             self.surv_guardian = None
             self.surv_guardian_windup = 0.0
             # A minimum two-minute interval avoids back-to-back bosses after a long fight.
             self.surv_next_guardian = max((self.surv_guardian_minute+10)*60, (int(self.time//60)+3)*60)
             self.surv_t, self.surv_boss = 8.0, 100.0
-            self.banner_say("TITÀ DERROTAT! L’eixam continua.", "levelup")
+            self.banner_say(("RELÍQUIA: "+relics.CATALOG[unlocked[0]][0]) if unlocked else "TITÀ DERROTAT! L’eixam continua.", "levelup")
             self.add_shake(.4)
         for u in self.cats:
             u.x = max(CAT_BASE_X, min(ENEMY_BASE_X - 50, u.x))
