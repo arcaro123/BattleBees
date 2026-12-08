@@ -4461,7 +4461,7 @@ WEEKLY_BY_ID = {m["id"]: m for m in WEEKLY_POOL}
 EVENTS = [dict(id="mel", name="Setmana de la mel", desc="+25% de mel en acabar un nivell"),
           dict(id="pollen", name="Setmana del pol·len", desc="+1 pol·len en guanyar un nivell"),
           dict(id="swarm", name="Setmana de l'eixam", desc="Abelles amb -10% de recàrrega")]
-SKINS = [("classic", "Rusc clàssic", "Per defecte", "Sense avantatge"),
+SKINS = [("classic", "Rusc clàssic", "Per defecte", "+5% de vida del rusc"),
          ("stone", "Torre de pedra", "Missió: supera el nivell 12", "+15% de vida del rusc"),
          ("crystal", "Agulla de cristall", "Missió: aguanta 15 min a Supervivència", "-10% de recàrrega de la trompa"),
          ("castle", "Castell de cera", "Esdeveniment: Hora feliç", "+10% de diners per enemic"),
@@ -6070,7 +6070,7 @@ class GameUI:
             r = self.btn_units[i]
             hov = r.collidepoint(mp)
             bd = evolution.permanent(d,self.sv["owned"].get(d["key"],1),self.sv,MUTATIONS,EVO_MULT)
-            total_cd = bd["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (0.94 if self.skin_on("palace") else 1.0)
+            total_cd = bd["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd"))
             self.unit_slot(r, fit(evolution_art.icon(IMG,self.sv,d["key"]), 72, 40), str(i + 1), d["cost"], self.cds[i],
                            self.cds[i] / max(0.01, total_cd), hov)
             if bd.get("branch"):
@@ -7215,7 +7215,7 @@ class GameUI:
         tier = hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
         xp=hive_evolution.points(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
         txt("Rusc Nv "+str(tier+1)+" · "+str(xp)+" XP",W-320,H-32,FONT_S,C_GOLD,center=True)
-        txt("Guanya XP jugant amb el rusc equipat",W-320,H-15,FONT_S,C_TXT,center=True)
+        txt("Guanya XP i potencia l’avantatge del rusc",W-320,H-15,FONT_S,C_TXT,center=True)
         self.ui_button(pygame.Rect(W-170,H-42,154,36),"Evolució visual",lambda:self.go("hive_evolution"),True,FONT_S)
 
     def draw_hive_evolution(self):
@@ -8184,7 +8184,7 @@ class GameUI:
     def draw_skins(self):
         self.chrome("Torres del rusc", theme="base", back_to="base")
         page = self.page_ctl("skin_page", (len(SKINS) + 7) // 8)
-        txt("Cada torre guanya XP només quan jugues amb ella equipada.", W//2, 48, FONT_S,C_GOLD,center=True)
+        txt("Juga amb una torre per millorar-ne l’aspecte i l’avantatge.", W//2, 48, FONT_S,C_GOLD,center=True)
         for i, (k, name, how, adv) in enumerate(SKINS[page * 8:(page + 1) * 8]):
             col, row = i % 4, i // 4
             r = pygame.Rect(12 + col * 247, 58 + row * 214, 237, 204)
@@ -8199,7 +8199,7 @@ class GameUI:
             label="Nivell màxim" if level==4 else f"{xp}/{target} XP"
             txt(label,r.centerx,r.y+95,FONT_S,C_GOLD if owned else (150,140,124),center=True)
             txt_fit(name+" · Nv "+str(level+1),r.centerx,r.y+112,r.w-12,(FONT,FONT_S),C_GOLD if owned else (150,140,124),center=True)
-            for j, ln in enumerate(wrap_text("Avantatge: " + adv, FONT_S, r.w - 16)[:2]):
+            for j, ln in enumerate(wrap_text(hive_evolution.bonus_text(k,level), FONT_S, r.w - 16)[:2]):
                 txt(ln, r.centerx, r.y + 130 + j * 16, FONT_S, (150, 230, 150) if owned else (140, 150, 140), center=True)
             if owned:
                 self.ui_button(pygame.Rect(r.x + 14, r.bottom - 40, r.w - 28, 32), "EQUIPADA" if self.sv.get("skin") == k else "Equipa",
@@ -8967,7 +8967,7 @@ class Game(GameUI):
 
     @property
     def cannon_time(self):
-        return max(13.0, max(16.0, 32.0 - 1.5 * (self.sv["cannon"] - 1)) * (1 - 0.03 * self.hive_lv("cannon_cd")) * (0.9 if self.skin_on("crystal") else 1.0))
+        return max(13.0, max(16.0, 32.0 - 1.5 * (self.sv["cannon"] - 1)) * (1 - 0.03 * self.hive_lv("cannon_cd"))) * (1-self.skin_bonus("cannon_cd"))
 
     @property
     def cannon_dmg(self):
@@ -8998,6 +8998,9 @@ class Game(GameUI):
 
     def skin_on(self, k):
         return self.sv.get("skin") == k
+
+    def skin_bonus(self,effect):
+        return hive_evolution.bonus(self.sv,effect)
 
     def hive_img(self):
         return hive_evolution.image(IMG, self.sv.get("skin", "classic"), hive_evolution.tier(self.sv, HIVE_BY_ID, HIVE_MAX, MAX_CANNON))
@@ -9351,7 +9354,7 @@ class Game(GameUI):
         self.daytag = "day"
         self.surv_t, self.surv_boss = 9.0, 300.0
         self.cats, self.enemies = [], []
-        hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1.20 if self.skin_on("eternal") else 1.15 if self.skin_on("stone") else 1.0)
+        hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1+self.skin_bonus("hp"))
         self.cat_base = Base(CAT_BASE_X, self.stage.get("cat_hp", CAT_BASE_HP) * hp_mult, 40)
         armed = self.sv["armed"]
         self.used_items = []
@@ -9427,7 +9430,7 @@ class Game(GameUI):
 
     @property
     def income(self):
-        return (16 + 6 * (self.wallet - 1)) * (1 + 0.06 * self.hive_lv("income")) * (1.08 if self.skin_on("mill") else 1.0) * (1.18 if self.stage.get("survival") else 1.0)
+        return (16 + 6 * (self.wallet - 1)) * (1 + 0.06 * self.hive_lv("income")) * (1+self.skin_bonus("income")) * (1.18 if self.stage.get("survival") else 1.0)
 
     @property
     def wallet_cost(self):
@@ -9440,7 +9443,7 @@ class Game(GameUI):
 
     def wallet_loot(self):
         """Cada nivell de moneder: +4% de diners per enemic derrotat."""
-        return (1.0 + 0.04 * (self.wallet - 1)) * (1.1 if self.skin_on("castle") else 1.0)
+        return (1.0 + 0.04 * (self.wallet - 1)) * (1+self.skin_bonus("loot"))
 
     def add_shake(self, a):
         if not self.headless and self.sv["opts"].get("flashes", True):
@@ -9487,7 +9490,7 @@ class Game(GameUI):
             d = evolution.permanent(cheap,self.sv["owned"].get(cheap["key"],1),self.sv,MUTATIONS,EVO_MULT)
             f = 0.8 + 0.03 * lv
             d["hp"] *= f
-            d["atk"] *= f
+            d["atk"] *= f * (1+self.skin_bonus("attack"))
             u = Unit(d, 0)
             u.x += k * 12
             self.cats.append(u)
@@ -9574,10 +9577,10 @@ class Game(GameUI):
         if self.cds[i] <= 0 and self.money >= d0["cost"]:
             self.money -= d0["cost"]
             d = evolution.permanent(d0,self.sv["owned"].get(d0["key"],1),self.sv,MUTATIONS,EVO_MULT)
-            self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (0.94 if self.skin_on("palace") else 1.0)
+            self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd"))
             spotlight = 1.25 if d["key"] in self.spot else 1.0
             d["hp"] *= spotlight * (1.08 if self.synergy() else 1.0)
-            d["atk"] *= spotlight * (1.10 if self.skin_on("eternal") else 1.06 if self.skin_on("crypt") else 1.0)
+            d["atk"] *= spotlight * (1+self.skin_bonus("attack"))
             self.cats.append(Unit(d, 0))
             if len(self.cats) >= self.bee_cap():
                 self.cap_notice(True)
@@ -10325,8 +10328,8 @@ class Game(GameUI):
         self.cannon_vis = max(0, self.cannon_vis - dt)
         self.kick = max(0.0, self.kick - dt)
         rg = self.hive_lv("regen")
-        if (rg or self.skin_on("tree")) and self.cat_base.hp > 0:
-            rate = 0.0002 * rg + (0.0004 if self.skin_on("tree") else 0.0)
+        rate = 0.0002 * rg + self.skin_bonus("regen")
+        if rate and self.cat_base.hp > 0:
             self.cat_base.hp = min(self.cat_base.max, self.cat_base.hp + self.cat_base.max * rate * dt)
 
         for s, st in zip(self.stage["spawns"], self.spawn):
