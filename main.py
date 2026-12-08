@@ -6503,7 +6503,8 @@ class GameUI:
         for i, line in enumerate(TIPS[self.tip]):
             txt(line, bub.centerx, bub.y + 28 + i * 32, FONT, C_TXT, center=True)
         key = "queen" if "queen" in self.sv["owned"] else "honey"
-        big = fit(anim_img(IMG["ally_" + key], self.anim, 6), 560, 330)
+        frames = evolution_art.frames(IMG,key,evolution.active(self.sv,key),self.sv.get("mut",{}).get(key))
+        big = fit(anim_img(frames, self.anim, 6), 560, 330)
         screen.blit(big, big.get_rect(center=(770, 372 + math.sin(self.anim * 2) * 6)))
         bx = 92
         extra = [(lambda x, y: draw_house(x, y, 13), lambda: self.go("skins"), 0)]
@@ -9299,7 +9300,9 @@ class Game(GameUI):
             self.say("Equipa almenys una abella!")
             return
         self.stage_i = i
-        self.stage = stage or STAGES[i]
+        self._battle_finished = False
+        self.result = None
+        self.stage = dict(stage or STAGES[i])
         if self.stage.get("survival"):
             self.set_battle_speed(self.survival_speed)
         elif self.speed > 2:
@@ -9440,11 +9443,10 @@ class Game(GameUI):
         cheap = self.swarm_bee()
         lv = self.hive_lv("swarm")
         for k in range(min(room, self.swarm_count(cheap))):
-            d = dict(cheap)
-            m = lvl_mult(self.sv["owned"].get(d["key"], 1)) * (EVO_MULT if self.sv["evo"].get(d["key"]) else 1.0)
+            d = evolution.permanent(cheap,self.sv["owned"].get(cheap["key"],1),self.sv,MUTATIONS,EVO_MULT)
             f = 0.8 + 0.03 * lv
-            d["hp"], d["atk"], d["evo"] = cheap["hp"] * m * f, cheap["atk"] * m * f, False
-            evolution.apply_branch(d,evolution.active(self.sv,d["key"]))
+            d["hp"] *= f
+            d["atk"] *= f
             u = Unit(d, 0)
             u.x += k * 12
             self.cats.append(u)
@@ -10015,6 +10017,7 @@ class Game(GameUI):
             if k in self.sv["owned"]:
                 del self.sv["owned"][k]
                 self.sv["evo"].pop(k, None)
+                self.sv.get("branches",{}).pop(k,None)
                 self.sv["mut"].pop(k, None)              # la mutació depèn de l'evolució: també es perd
                 self.sv["captured"][k] = 0
         if not self.sv["owned"]:
@@ -10067,6 +10070,9 @@ class Game(GameUI):
         self.dmg_by, self.spawned_by = {}, {}
 
     def finish(self, win):
+        if getattr(self,"_battle_finished",False):
+            return
+        self._battle_finished = True
         dmg_list = sorted([(d["key"], self.dmg_by.get(d["key"], 0)) for d in self.deck], key=lambda kv: -kv[1])
         kills, tm = self.kills, self.time
         mel, pol, flags = self.mel_earned, 0, [False, False, False]
