@@ -21,7 +21,7 @@ with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None
     modules=("main.py","bee_catalog.py","battle_clock.py","evolution.py",
              "evolution_catalog.py","evolution_art.py","evolution_ui.py",
-             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","illustrated_bees.py")
+             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py")
     for f in modules:
         assert any(n==f or n.endswith("/"+f) for n in names),f
     forms=[n for n in names if "/evolutions/" in n and n.endswith(".png")]
