@@ -5008,17 +5008,21 @@ class HeadlessImg(dict):
         return [None] * 8
 
 
-_FIT = {}
-_SHADOW = {}
-_POLLEN = {}
-_PART = {}
+from render_cache import BoundedCache
+_FIT = BoundedCache(256)
+_SHADOW = BoundedCache(64)
+_POLLEN = BoundedCache(32)
+_PART = BoundedCache(192)
+_TEXT = BoundedCache(512)
+_FLIP_FX = BoundedCache(128)
 _BAND = []
 
 
 def fit(img, mw, mh):
     """Escala un sprite per cabre en (mw, mh): enter si puja, suau si baixa."""
     key = (id(img), mw, mh)
-    if key not in _FIT:
+    cached = _FIT.get(key)
+    if cached is None or cached[0] is not img:
         w, h = img.get_size()
         s = min(mw / w, mh / h)
         if s < 1:
@@ -5026,8 +5030,8 @@ def fit(img, mw, mh):
         else:
             k = max(1, int(s))
             im = pygame.transform.scale(img, (w * k, h * k))
-        _FIT[key] = im
-    return _FIT[key]
+        _FIT[key] = (img,im)
+    return _FIT[key][1]
 
 
 def shadow_img(sw):
@@ -5080,10 +5084,17 @@ def make_hex_bg(theme="base"):
 
 
 # ------------------------------------------------------------ DIBUIX BÀSIC
+def rendered_text(font,s,color):
+    key=(font,s,tuple(color))
+    if key not in _TEXT:
+        _TEXT[key]=font.render(s,True,color)
+    return _TEXT[key]
+
+
 def txt(s, x, y, font=None, color=C_TXT, center=False, shadow=True, right=False):
     font = font or FONT
     if shadow:
-        sh = font.render(s, True, (20, 14, 8))
+        sh = rendered_text(font,s,(20,14,8))
         r = sh.get_rect()
         if center:
             r.center = (x + 1, y + 2)
@@ -5092,7 +5103,7 @@ def txt(s, x, y, font=None, color=C_TXT, center=False, shadow=True, right=False)
         else:
             r.topleft = (x + 1, y + 2)
         screen.blit(sh, r)
-    img = font.render(s, True, color)
+    img = rendered_text(font,s,color)
     r = img.get_rect()
     if center:
         r.center = (x, y)
@@ -5293,7 +5304,7 @@ def anim_img(lst, anim, rate=10, phase=0.0):
     return lst[SEQ[int(anim * rate + phase) % 4] % len(lst)]
 
 
-_VAR = {}
+_VAR = BoundedCache(320)
 
 
 def variant(key, fr, kind):
@@ -6262,7 +6273,10 @@ class GameUI:
             frs = IMG[f["name"]]
             im = frs[min(int(f["t"] * f["fps"]), len(frs) - 1)]
             if f["flip"]:
-                im = pygame.transform.flip(im, True, False)
+                key=(f["name"],min(int(f["t"]*f["fps"]),len(frs)-1))
+                if key not in _FLIP_FX:
+                    _FLIP_FX[key]=pygame.transform.flip(im,True,False)
+                im=_FLIP_FX[key]
             screen.blit(im, im.get_rect(center=(f["x"], f["y"])))
         screen.blit(IMG[self.stage["bg"] + "_fg"], (0, 0))
         self.draw_night()
@@ -9577,6 +9591,9 @@ class Game(GameUI):
 
     # ----------------------------------------------------- ATACS
     def spawn_fx(self, name, x, y, flip=False, fps=14):
+        # Cosmetic only: bound bursts, never drop projectiles or gameplay timers.
+        if len(self.fx) >= 160:
+            self.fx.pop(0)
         self.fx.append(dict(name=name, x=x, y=y, t=0.0, fps=fps, flip=flip))
 
     def after(self, delay, fn):
@@ -9914,6 +9931,7 @@ class Game(GameUI):
     def add_dying(self, u):
         if u.last_img is None:
             return
+        if len(self.dying)>=48:self.dying.pop(0)
         self.dying.append(dict(img=u.last_img, x=float(u.last_c[0]), y=float(u.last_c[1]),
                                vx=-u.dir * random.uniform(30, 90), vy=random.uniform(-190, -110), rot=0.0,
                                rv=random.choice((-1, 1)) * random.uniform(240, 520), t=0.0))
@@ -9924,6 +9942,7 @@ class Game(GameUI):
             s = random.uniform(30, 110)
             self.parts.append([x, y, math.cos(a) * s, math.sin(a) * s - 40,
                                random.uniform(0.4, 0.8), random.uniform(3, 6), col])
+        if len(self.parts)>480:del self.parts[:-480]
 
     # ---- La Cau: domesticar enemics (procés llarg i car) i aliat salvatge
     def tame_elite(self, eid):
@@ -10282,6 +10301,7 @@ class Game(GameUI):
                     self.sv["seen"].append(e.d["id"])
                 self.puff(e.x, e.y - 25, (120, 150, 100))
                 self.floats.append([e.x, e.y - 50, 0.9, f"+{e.d['reward']}"])
+                if len(self.floats)>48:del self.floats[:-48]
                 sfx("die", 0.5)
         self.cats = [c for c in self.cats if c.hp > 0]
         self.enemies = [e for e in self.enemies if e.hp > 0]
@@ -10844,6 +10864,10 @@ async def _main_inner():
     loading_screen(1.0, "Preparant el joc...")
     await asyncio.sleep(0)
     g = Game()
+    # Warm equipped forms a few at a time before revealing the menu.
+    for key in g.sv["deck"]:
+        evolution_art.ensure(IMG,key,evolution.active(g.sv,key),g.sv.get("mut",{}).get(key))
+        await asyncio.sleep(0)
     if g.sv["opts"]["bigfont"]:
         make_fonts(True)
     if g.sv["opts"]["fullscreen"] and not WEB:       # al navegador cal un clic per entrar a pantalla completa
