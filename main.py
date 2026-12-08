@@ -3937,6 +3937,19 @@ def build_sfx():
     s["ability"] = cat(tone(420, 0.14, "saw", 0.22, 950, 0.004, 0.05), tone(950, 0.22, "tri", 0.26, None, 0.004, 0.12))
     s["levelup"] = cat(*[tone(hz(m), 0.09, "tri", 0.3, None, 0.003, 0.05) for m in (72, 76, 79, 84, 88)])
     s["confetti"] = tone(1, 0.35, "sine", 0.18, None, 0.01, 0.3, noise=1.0, rnd=r)
+    # Original, distinct cues; short envelopes keep effects clear at x4.
+    for key, low, high in (("amber", 68, 160), ("obsidian", 46, 105),
+                           ("void", 170, 950), ("forest", 95, 260), ("dragon", 55, 390)):
+        s["enter_"+key] = mix(tone(low, .85, "tri", .34, low*.7, .03, .4),
+                              tone(high, .65, "sine", .20, high*.5, .04, .35, vib=.06))
+        s["impact_"+key] = mix(tone(low, .27, "sine", .43, low*.65, .002, .18),
+                               tone(high, .19, "tri", .15, high*.55, .002, .13, noise=.25, rnd=r))
+    s["bee_fast"] = tone(230, .11, "tri", .19, 490, .005, .045, vib=.08)
+    s["bee_heavy"] = tone(100, .19, "tri", .26, 155, .01, .09)
+    s["bee_magic"] = cat(tone(660,.065,"sine",.20),tone(990,.11,"sine",.20))
+    for rarity, notes in (("common",(67,72)),("rare",(67,71,74)),("epic",(64,67,71,76)),
+                          ("legend",(60,67,72,76,79)),("mythic",(60,64,67,72,79,84))):
+        s["relic_"+rarity] = cat(*[tone(hz(m),.13,"tri",.25,None,.008,.075) for m in notes])
     return {k: pcm(v) for k, v in s.items()}
 
 
@@ -3950,6 +3963,22 @@ _MUSIC = {
     "boss": dict(bpm=132, root=64, prog=[(0, 3, 7), (-4, 0, 3), (-7, -3, 0), (-5, -2, 2)], scale=[0, 3, 5, 6, 7, 10], seed=4,
                  pad="saw", bass="square", mel="saw", density=0.6),
 }
+
+
+# Each guardian has a distinct motif, harmony and final-phase arrangement.
+for _key, _bpm, _root, _prog, _scale, _pad, _mel in (
+    ("amber",104,50,[(0,3,7),(-5,-2,2),(3,7,10),(-2,1,5)],[0,3,5,7,10],"tri","tri"),
+    ("obsidian",88,45,[(0,3,6),(-2,1,5),(1,4,7),(-5,-2,2)],[0,1,3,6,7],"tri","saw"),
+    ("void",116,61,[(0,3,7),(6,9,13),(-3,0,4),(1,4,8)],[0,1,3,6,9],"sine","sine"),
+    ("forest",96,55,[(0,3,7),(5,8,12),(-4,0,3),(-2,1,5)],[0,2,3,7,9],"sine","tri"),
+    ("dragon",124,48,[(0,3,7),(8,12,15),(10,14,17),(-5,-1,2)],[0,2,3,5,7,10],"tri","saw")):
+    _MUSIC["guardian_"+_key] = dict(bpm=_bpm,root=_root,prog=_prog,scale=_scale,seed=30+len(_MUSIC),
+                                      pad=_pad,bass="tri",mel=_mel,density=.52)
+    _MUSIC["guardian_"+_key+"_final"] = dict(_MUSIC["guardian_"+_key],bpm=int(_bpm*1.16),
+                                               density=.86,final=True)
+_MUSIC["hive"] = dict(_MUSIC["calm"],bpm=72,root=65,seed=83,density=.28)
+_MUSIC["victory"] = dict(_MUSIC["calm"],bpm=108,root=67,seed=84,density=.65)
+_MUSIC["defeat"] = dict(_MUSIC["tense"],bpm=62,root=52,seed=85,density=.22)
 
 
 def _note(buf, start, dur, freq, kind, vol, attack, release):
@@ -3985,10 +4014,13 @@ def make_music(kind):
             _note(buf, t0, 4 * beat, hz(c["root"] + off), c["pad"], 0.05, 0.35, 0.45)
         for b in range(4):
             _note(buf, t0 + b * beat, beat * 0.85, hz(c["root"] + chord[0] - 24), c["bass"], 0.16, 0.01, 0.08)
-        if kind in ("epic", "boss"):
+        if kind in ("epic", "boss") or kind.startswith("guardian_"):
             for b in range(8):
                 _note(buf, t0 + b * beat * 0.5 + beat * 0.25, beat * 0.18, hz(c["root"] + chord[0] - 24), "square", 0.05,
                       0.005, 0.05)
+        if c.get("final"):
+            for b in range(4):
+                _note(buf,t0+b*beat,beat*.28,hz(c["root"]+chord[0]-12),"tri",.10,.003,.08)
         sc = c["scale"]
         for step in range(8):
             if rnd.random() < c["density"]:
@@ -4746,7 +4778,7 @@ def save_path():
 
 
 def default_opts():
-    return dict(fullscreen=False, sfx=True, music=True, volume=0.6, flashes=True, bigfont=False)
+    return dict(fullscreen=False, sfx=True, music=True, volume=0.6, sfx_volume=0.6, music_volume=0.6, flashes=True, bigfont=False)
 
 
 def default_save():
@@ -4798,7 +4830,14 @@ def load_save():
         st.update(d.get("stats", {}))
         d["stats"] = st
         op = default_opts()
-        op.update(d.get("opts", {}))
+        old_opts = d.get("opts", {})
+        if isinstance(old_opts, dict):
+            op.update(old_opts)
+            for key in ("sfx_volume", "music_volume"):
+                try:
+                    op[key] = max(0., min(1., float(old_opts.get(key, op["volume"]))))
+                except (TypeError, ValueError):
+                    op[key] = .6
         d["opts"] = op
         pt = {"0": 0, "1": 0}
         pt.update(d.get("pity", {}))
@@ -5215,7 +5254,7 @@ def lvl_mult(lv):
 
 
 # ------------------------------------------------------------ SO (execució)
-AUDIO = dict(ok=False, sfx={}, music={}, cur=None, last={}, opts=None, chan=None)
+AUDIO = dict(ok=False, sfx={}, music={}, cur=None, last={}, opts=None, chan=None, channels=[], index=0)
 SFX_GAP = {"hit": 70, "sting": 80, "buzz": 60, "die": 60, "heal": 200, "click": 30, "slash": 70, "thud": 90, "zap": 70, "magic": 90, "crit": 60}
 
 
@@ -5236,10 +5275,14 @@ def audio_init(data):
             if fr != SR or ch != 1:
                 return
         pygame.mixer.set_num_channels(12)
-        pygame.mixer.set_reserved(1)
+        pygame.mixer.set_reserved(2)
         AUDIO["sfx"] = {k: pygame.mixer.Sound(buffer=v) for k, v in data["sfx"].items()}
         AUDIO["music"] = {k: pygame.mixer.Sound(buffer=v) for k, v in data["music"].items()}
-        AUDIO["chan"] = pygame.mixer.Channel(0)
+        AUDIO["channels"] = [pygame.mixer.Channel(i) for i in range(2)]
+        AUDIO["index"] = 0
+        AUDIO["chan"] = AUDIO["channels"][0]
+        AUDIO["cur"] = None
+        AUDIO["last"].clear()
         AUDIO["ok"] = True
     except Exception:
         AUDIO["ok"] = False
@@ -5255,7 +5298,7 @@ def sfx(name, vol=1.0):
     AUDIO["last"][name] = now
     s = AUDIO["sfx"].get(name)
     if s:
-        s.set_volume(min(1.0, o.get("volume", 0.6) * vol))
+        s.set_volume(min(1.0, o.get("sfx_volume", o.get("volume", .6)) * vol))
         s.play()
 
 
@@ -5264,24 +5307,60 @@ def music_play(name):
         return
     AUDIO["cur"] = name
     o = AUDIO["opts"] or {}
-    ch = AUDIO["chan"]
     if not o.get("music", True):
-        ch.stop()
+        for ch in AUDIO["channels"]:
+            ch.stop()
         return
-    snd = AUDIO["music"].get(name)
+    snd = AUDIO["music"].get(name) or AUDIO["music"].get("calm")
     if snd:
-        snd.set_volume(o.get("volume", 0.6) * 0.55)
-        ch.play(snd, loops=-1, fade_ms=500)
+        old = AUDIO["chan"]
+        AUDIO["index"] = 1-AUDIO["index"]
+        ch = AUDIO["channels"][AUDIO["index"]]
+        ch.stop()
+        old.fadeout(600)
+        ch.play(snd, loops=-1, fade_ms=600)
+        ch.set_volume(o.get("music_volume", o.get("volume", .6)) * .55)
+        AUDIO["chan"] = ch
 
 
 def apply_audio():
     """Torna a aplicar les opcions de so (volum / música activada)."""
-    cur = AUDIO["cur"]
-    AUDIO["cur"] = None
-    if AUDIO["ok"]:
-        AUDIO["chan"].stop()
-        if cur:
-            music_play(cur)
+    if not AUDIO["ok"]:
+        return
+    o = AUDIO["opts"] or {}
+    if not o.get("music", True):
+        for ch in AUDIO["channels"]:
+            ch.stop()
+        AUDIO["cur"] = None
+    else:
+        for ch in AUDIO["channels"]:
+            ch.set_volume(o.get("music_volume", o.get("volume", .6)) * .55)
+
+
+def music_for_game(g):
+    if g.state == "intro":
+        return g.story_music()
+    if g.state in ("win", "lose"):
+        return "victory" if g.state == "win" else "defeat"
+    if g.state == "play":
+        boss = getattr(g, "surv_guardian", None)
+        if boss is not None and boss.hp > 0:
+            key = boss.guardian_key
+            final = g.surv_guardian_phase >= guardians.SPECS[key]["phases"]
+            return "guardian_"+key+("_final" if final else "")
+        if g.stage.get("survival") and g.time >= 900:
+            return "epic"
+        return MUSIC_BY_BG.get(g.stage["bg"], "calm")
+    return "calm" if g.state == "title" else "hive"
+
+
+def relic_sound(found):
+    if not found:
+        return "levelup"
+    rank = {"Comuna":"common","Rara":"rare","Èpica":"epic","Llegenda":"legend","Mítica":"mythic"}
+    tiers = list(rank)
+    rarest = max((relics.CAT[k]["rarity"] for k in found), key=tiers.index)
+    return "relic_"+rank[rarest]
 
 
 # ------------------------------------------------------------ ENTITATS
@@ -7128,13 +7207,16 @@ class GameUI:
             pygame.draw.circle(screen, (250, 246, 230), (kx, sw.centery), 11)
             txt("SÍ" if on else "NO", sw.x + 26 if on else sw.right - 26, sw.centery, FONT_S, (252, 250, 236), center=True, shadow=False)
         y = 66 + len(rows) * 60
-        txt(f"Volum: {int(o['volume'] * 100)}%", 300, y + 14, FONT_M, C_TXT)
-        self.ui_button(pygame.Rect(560, y + 4, 60, 44), "-", lambda: self.vol_step(-0.1), o["volume"] > 0.05, FONT_B)
-        self.ui_button(pygame.Rect(630, y + 4, 60, 44), "+", lambda: self.vol_step(0.1), o["volume"] < 0.99, FONT_B)
+        for i, (label, key) in enumerate((("Volum de la música", "music_volume"), ("Volum dels efectes", "sfx_volume"))):
+            yy = y + i*40
+            val = o.get(key, o.get("volume", .6))
+            txt(f"{label}: {int(val*100)}%", 260, yy+9, FONT, C_TXT)
+            self.ui_button(pygame.Rect(600,yy,58,35), "-", lambda k=key: self.vol_step(-.1,k), val > .05, FONT_B)
+            self.ui_button(pygame.Rect(670,yy,58,35), "+", lambda k=key: self.vol_step(.1,k), val < .99, FONT_B)
         lab = "Segur? Clica de nou per esborrar" if self.confirm_reset else "Esborrar partida"
-        self.ui_button(pygame.Rect(240, y + 64, 520, 50), lab, self.reset_save, True, FONT, "danger")
+        self.ui_button(pygame.Rect(240, y+85, 520, 42), lab, self.reset_save, True, FONT, "danger")
         if not AUDIO["ok"]:
-            txt("(No s'ha pogut iniciar l'àudio en aquest equip)", W // 2, 452, FONT_S, (200, 160, 120), center=True)
+            txt("(No s'ha pogut iniciar l'àudio en aquest equip)", W//2, 508, FONT_S, (200,160,120), center=True)
 
     # --- BOTIGA (tot es paga amb pol·len)
     def shelf(self, y, h, label, icon=None):
@@ -9307,9 +9389,11 @@ class Game(GameUI):
             apply_audio()
         self.save()
 
-    def vol_step(self, d):
+    def vol_step(self, d, key="volume"):
         o = self.sv["opts"]
-        o["volume"] = round(max(0.0, min(1.0, o["volume"] + d)), 2)
+        o[key] = round(max(0.0, min(1.0, o.get(key,o.get("volume",.6)) + d)), 2)
+        if key == "volume":
+            o["music_volume"] = o["sfx_volume"] = o[key]
         apply_audio()
         sfx("click")
         self.save()
@@ -9629,7 +9713,8 @@ class Game(GameUI):
                 self.cap_notice(True)
             self.spawned += 1
             self.spawned_by[d["key"]] = self.spawned_by.get(d["key"], 0) + 1
-            sfx("buzz")
+            sfx("bee_magic" if d["style"] in ("magic","heal","zap") else
+                "bee_fast" if d.get("speed",0)>=100 else "bee_heavy" if d.get("hp",0)>=650 else "buzz")
 
     def upgrade_wallet(self):
         if self.wallet < WALLET_MAX and self.money >= self.wallet_cost:
@@ -9774,6 +9859,7 @@ class Game(GameUI):
             self.do_attack(u,t)
         self.spawn_fx("fx_ring_big",u.x-45,GROUND+8,fps=14)
         self.puff(u.x-45,u.y-u.d["hover"]-20,guardians.SPECS[u.guardian_key]["color"],14)
+        sfx("impact_"+u.guardian_key)
 
     def titan_slam(self,u,t):
         if u.hp<=0 or u not in self.enemies:return
@@ -9785,6 +9871,7 @@ class Game(GameUI):
         self.spawn_fx("fx_ring_big",u.x-65,GROUND+8,fps=16)
         self.puff(u.x-65,GROUND-2,(236,162,63),24)
         self.add_shake(.38)
+        sfx("impact_amber")
 
     def do_attack(self, u, t):
         unit = not isinstance(t, Base)
@@ -9919,7 +10006,7 @@ class Game(GameUI):
         self.money = float(self.max_money)
         self.sv["surv_best"] = max(self.sv.get("surv_best", 0), self.time)
         self.save()
-        self.banner_say(f"MINUT {self.surv_guardian_minute}: {spec['name'].upper()}!", "roar")
+        self.banner_say(f"MINUT {self.surv_guardian_minute}: {spec['name'].upper()}!", "enter_"+key)
 
     def update_survival_guardian(self, dt):
         boss = self.surv_guardian
@@ -9951,6 +10038,7 @@ class Game(GameUI):
                 self.spawn_fx("fx_ring_big", boss.x-65, GROUND + 8, fps=12)
                 self.puff(boss.x-65,GROUND-2,(255,183,71),36)
                 self.add_shake(0.40)
+                sfx("impact_amber")
                 self.surv_guardian_timer = (5.0, 4.0, 3.0)[phase - 1]
         else:
             self.surv_guardian_timer -= dt
@@ -10271,7 +10359,10 @@ class Game(GameUI):
             self.daily_add("wins")
         xp,old,new=hive_evolution.earn(self.sv,getattr(self,"battle_skin",self.sv.get("skin","classic")),tm,kills,self.spawned,win,self.surv_guardians if survival else 0)
         self.record_stats()
-        self.relic_new.extend(relics.unlock(self.sv))
+        new_relics = relics.unlock(self.sv)
+        self.relic_new.extend(new_relics)
+        if new_relics:
+            sfx(relic_sound(new_relics))
         if new>old:self.ui_say("Rusc Nv "+str(new+1)+"!")
         st = self.sv["stats"]
         if not survival:
@@ -10450,7 +10541,7 @@ class Game(GameUI):
             # A minimum two-minute interval avoids back-to-back bosses after a long fight.
             self.surv_next_guardian = max((self.surv_guardian_minute+10)*60, (int(self.time//60)+3)*60)
             self.surv_t, self.surv_boss = 8.0, 100.0
-            self.banner_say("RELÍQUIA: "+relics.CAT[found[0]]["name"] if found else "GUARDIÀ DERROTAT! L’eixam continua.", "levelup")
+            self.banner_say("RELÍQUIA: "+relics.CAT[found[0]]["name"] if found else "GUARDIÀ DERROTAT! L’eixam continua.", relic_sound(found))
             self.add_shake(.4)
         for u in self.cats:
             u.x = max(CAT_BASE_X, min(ENEMY_BASE_X - 50, u.x))
@@ -10471,9 +10562,9 @@ class Game(GameUI):
             dd["t"] += dt
             dd["x"] += dd["vx"] * dt
             dd["y"] += dd["vy"] * dt
-            dd["vy"] += 0 if dd.get("titan") else 620 * dt
+            dd["vy"] += 0 if dd.get("titan") or dd.get("guardian") else 620 * dt
             dd["rot"] += dd["rv"] * dt
-        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else .75)]
+        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else 2.0 if dd.get("guardian") else .75)]
         keep = []
         for s in self.shots:
             s["t"] += dt
@@ -11152,10 +11243,7 @@ async def _main_inner():
                 g.anim += dt
             if g.quit_req:
                 return
-            if g.state == "intro":
-                music_play(g.story_music())
-            else:
-                music_play(MUSIC_BY_BG.get(g.stage["bg"], "calm") if g.state in ("play", "win", "lose") else "calm")
+            music_play(music_for_game(g))
             # No invisible drawing: reserve hidden callbacks for simulation.
             if not hidden:
                 g.draw()
