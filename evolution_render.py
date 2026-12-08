@@ -102,8 +102,8 @@ def shell(n,accent,shape,base):
             a=2*math.pi*i/80
             u,v=math.cos(a),math.sin(a)
             if heavy:
-                u=math.copysign(abs(u)**.78,u)
-                v=math.copysign(abs(v)**.84,v)
+                u=math.copysign(abs(u)**.93,u)
+                v=math.copysign(abs(v)**.96,v)
             f=1+.09*max(0,-u)-.12*max(0,u)
             if crystal and v<-.35:
                 # Small, connected mineral ridges, not detached crystals.
@@ -134,11 +134,10 @@ def shell(n,accent,shape,base):
                 tone+=.055*math.sin(5*u-2*v)
             elif crystal:
                 # Faceted crystalline exoskeleton with a three-panel geometry.
-                seam=min(abs(u+.34+.30*v),abs(u-.20-.28*v),abs(v+.12+.45*u))
-                facet=math.floor((u+.3*v+2)*2.8)+math.floor((v-.2*u+2)*2.5)
-                tone+=(.13 if facet%2 else -.10)
-                if seam<.055:return n["pick"](trim,tone-.12,px,py,.06)
-                if seam<.12:return n["pick"](shine,tone+.10,px,py,.06)
+                seam=min(abs(u+.38+.26*v*v),abs(u-.20+.22*v*v))
+                tone+=.08*math.cos(5*u+2*v*v)
+                if seam<.04:return n["pick"](trim,tone-.07,px,py,.025)
+                if seam<.09:return n["pick"](shine,tone+.10,px,py,.025)
             elif tool:
                 # An inset, concentric energy chamber rather than a pasted orb.
                 d=math.hypot((u+.09)*1.36,(v+.05)*1.13)
@@ -148,7 +147,7 @@ def shell(n,accent,shape,base):
                 if d<.72:return n["pick"](ramp,tone+.23,px,py,.06)
                 if abs(u+.57+.16*v)<.06:return n["pick"](trim,tone-.14,px,py,.06)
             elif swift:
-                seam=min(abs(u+.28+.43*v),abs(v-.31+.50*u))
+                seam=min(abs(u+.28+.20*v*v),abs(v-.31+.20*u*u))
                 if seam<.055:return n["pick"](trim,tone-.10,px,py,.08)
                 if seam<.10:tone+=.16
                 tone+=.045*math.cos(8*v)
