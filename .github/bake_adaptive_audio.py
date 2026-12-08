@@ -43,6 +43,38 @@ B.music_play("guardian_amber_final")
 assert B.AUDIO["cur"]=="guardian_amber_final"
 B.AUDIO["opts"]["music"]=False;B.apply_audio()
 assert not any(c.get_busy() for c in B.AUDIO["channels"])
+# Regression: re-enable while the same theme is requested, retain independent volumes.
+B.music_play("guardian_amber_final")
+assert B.AUDIO["cur"] is None
+B.AUDIO["opts"]["music"]=True
+B.AUDIO["opts"]["music_volume"]=.3
+B.AUDIO["opts"]["sfx_volume"]=.8
+B.apply_audio()
+B.music_play("guardian_amber_final")
+assert B.AUDIO["cur"]=="guardian_amber_final"
+assert B.AUDIO["chan"].get_busy()
+assert abs(B.AUDIO["chan"].get_volume()-.3*.55)<.03
+assert B.AUDIO["opts"]["sfx_volume"]==.8
+B.IMG=B.HeadlessImg()
+# Same boss scheduling and final theme across all four simulation speeds.
+for speed in (1,2,3,4):
+    game=B.Game(headless=True)
+    game.start(-1,game.survival_stage())
+    game.set_battle_speed(speed)
+    game.time=1799
+    game.surv15_done=game.surv20_done=True
+    acc=0.
+    for _ in range(60):
+        acc,_=B.advance_battle(game,1/30,acc)
+    assert game.surv_guardian is not None,(speed,game.time)
+    assert B.music_for_game(game)=="guardian_amber"
+    game.surv_guardian.hp=game.surv_guardian.max*.2
+    acc,_=B.advance_battle(game,1/30,acc)
+    assert B.music_for_game(game)=="guardian_amber_final",speed
+    game.surv_guardian.hp=0
+    acc,_=B.advance_battle(game,1/30,acc)
+    assert B.music_for_game(game)=="epic" and "amber" in game.sv["relics"],speed
+    assert game.surv_guardians==1
 pygame.quit()
 (root/"assets").mkdir(exist_ok=True)
 with (root/"assets/sounds.bin").open("wb") as f:
