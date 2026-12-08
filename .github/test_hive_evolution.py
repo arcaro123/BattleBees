@@ -39,5 +39,40 @@ g.sv["hive"]={key:10 for key in B.HIVE_BY_ID};g.sv["cannon"]=B.MAX_CANNON
 g.sv["hive_xp"]["classic"]=6500
 assert g.hive_img() is H.image(B.IMG,"classic",4)
 g.start(0);g.draw();pygame.image.save(B.screen,str(out/"partida.png"))
+
+# Check every skin and all five levels, using the same actual combat formulas.
+import math
+for skin in H.BONUSES:
+    g=B.Game(headless=True)
+    g.sv["skins"]=list(H.BONUSES)
+    g.sv["skin"]=skin
+    for i,(threshold,*_) in enumerate(H.STAGES):
+        g.sv["hive_xp"]={skin:threshold}
+        for effect,base in H.BONUSES[skin].items():
+            assert math.isclose(g.skin_bonus(effect),base*(1+.25*i))
+        assert H.bonus_text(skin,i)
+        g.start(-1,g.survival_stage())
+        assert math.isclose(g.cat_base.max,g.stage["cat_hp"]*(1+.10*g.hive_lv("hp"))*(1+H.bonus(g.sv,"hp")))
+        assert math.isclose(g.income,16*(1+.06*g.hive_lv("income"))*(1+H.bonus(g.sv,"income"))*1.18)
+        assert math.isclose(g.wallet_loot(),1+H.bonus(g.sv,"loot"))
+        assert math.isclose(g.cannon_time,max(13.,max(16.,32.-1.5*(g.sv["cannon"]-1))*(1-.03*g.hive_lv("cannon_cd")))*(1-H.bonus(g.sv,"cannon_cd")))
+        g.money=g.max_money
+        d=B.evolution.permanent(g.deck[0],g.sv["owned"].get(g.deck[0]["key"],1),g.sv,B.MUTATIONS,B.EVO_MULT)
+        g.spawn_bee(0)
+        assert g.cats
+        assert math.isclose(g.cats[-1].d["atk"],d["atk"]*(1+H.bonus(g.sv,"attack")))
+        assert math.isclose(g.cds[0],d["cd"]*(1-.03*g.hive_lv("cdr"))*g.wallet_cd()*(1-H.bonus(g.sv,"bee_cd")))
+        g.cat_base.hp=g.cat_base.max*.5
+        before=g.cat_base.hp
+        g.update(B.STEP)
+        assert math.isclose(g.cat_base.hp,before+g.cat_base.max*(.0002*g.hive_lv("regen")+H.bonus(g.sv,"regen"))*B.STEP)
+    # Switching does not transfer XP or stack the previous tower's effect.
+    g.sv["skin"]="classic" if skin!="classic" else "stone"
+    assert H.tier(g.sv)==0
+    assert H.bonus(g.sv,"hp")==H.BONUSES[g.sv["skin"]]["hp"]
+print("45 tower levels: functional bonuses, combat formulas and independent XP verified")
+g=B.Game(headless=True);g.sv["skins"]=list(H.BONUSES);g.sv["hive_xp"]={k:6500 for k in H.BONUSES}
+g.state="skins";g.draw();pygame.image.save(B.screen,str(out/"avantatges-torres.png"))
+g.state="hive_evolution";g.hive_preview=4;g.draw();pygame.image.save(B.screen,str(out/"avantatges-evolucio.png"))
 pygame.quit()
 print("Five visual stages, all skins, 118 upgrade totals, rendering and legacy saves verified.")
