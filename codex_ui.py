@@ -7,7 +7,7 @@ import evolution_art
 BEE_FILTERS=("Totes","Descobertes","Pendents","Atacant","Tanc","Tirador","Control","Suport")
 ENEMY_FILTERS=("Tots","Descoberts","Pendents","Terrestres","Voladors","Caps")
 MUTATIONS=(None,"fer","cui","vel")
-BOSS_IDS={"eternal_guardian","royal_larva","royal_butterfly","royal_spawn","scorpion_king","crab_king","mantis_king","tarantula","rhino","toad_king"}
+BOSS_IDS={"obsidian_colossus","silk_matriarch","storm_mantis","eternal_guardian","royal_larva","royal_butterfly","royal_spawn","scorpion_king","crab_king","mantis_king","tarantula","rhino","toad_king"}
 
 def known(g,key,tab):
     return key in g.sv["owned"] or key in g.sv.get("captured",{}) if tab=="bees" else key in g.sv["seen"]
@@ -144,7 +144,9 @@ def detail(g,n):
         txt("Atac: "+n["STYLE_NAME"].get(d["style"],d["style"]),x,245,font,gold)
         txt("On apareix",x,281,font,gold)
         locations=[st["name"] for st in n["STAGES"] if key in n["stage_enemy_ids"](st)]
-        if key=="eternal_guardian":locations.append("Supervivència · a partir del minut 30")
+        if key in ("eternal_guardian","obsidian_colossus","silk_matriarch","storm_mantis"):
+            minute=30+10*("eternal_guardian","obsidian_colossus","silk_matriarch","storm_mantis").index(key)
+            locations.append(f"Supervivència · cap a partir del minut {minute}")
         elif any(key in g.survival_pool(t) or key in g.survival_minis(t) for t in range(0,1800,30)):locations.append("Supervivència")
         if key in ("royal_larva","royal_butterfly","royal_spawn") and not locations:locations.append("Final de la campanya")
         lines(" · ".join(locations) or "Aparició especial",x,306,rw,5)
