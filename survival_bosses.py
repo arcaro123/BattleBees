@@ -123,7 +123,7 @@ def tick(g,b,dt,n):
         left=max(0.,left-dt);old=b.x;b.x=start+(end-start)*(1-left/.60)
         for u in g.cats:
             if u.hp>0 and u not in hit and b.x-65<=u.x<=old+65:
-                g.hurt(b,u,b.d["atk"]*1.55);u.knock();hit.add(u)
+                g.hurt(b,u,b.d["atk"]*1.55);hit.add(u)
         if left<=0:
             b.guardian_charge=None
         else:b.guardian_charge=(start,end,left,hit)
