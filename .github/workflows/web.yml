@@ -34,6 +34,7 @@ jobs:
           python .github/test_relics.py
           python .github/test_titan.py
           python .github/test_guardians.py
+          python .github/bake_adaptive_audio.py
           python .github/test_render_performance.py
           set -o pipefail
           python .github/test_evolution.py | tee /tmp/battlebees-evolution-preview.log
@@ -48,6 +49,7 @@ jobs:
             /tmp/battlebees-titan-rig
             /tmp/battlebees-relics
             /tmp/battlebees-new-bosses
+            /tmp/battlebees-audio
       - name: Compilar a WebAssembly
         run: |
           pip install pygbag==0.9.3 Pillow
