@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/battlebees-prepublicacio, dev/tita-i-ruscs]
+    branches: [dev/tita-animacio-articulada]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +39,7 @@ jobs:
             /tmp/battlebees-evolution-preview.log
             /tmp/battlebees-hive
             /tmp/battlebees-final
+            /tmp/battlebees-titan-rig
       - name: Compilar a WebAssembly
         run: |
           pip install pygbag==0.9.3 Pillow
@@ -97,9 +98,3 @@ jobs:
             build/web
             /tmp/battlebees-release.json
           if-no-files-found: error
-      - name: Publicar a GitHub Pages (branca gh-pages)
-        if: github.ref == 'refs/heads/main'
-        uses: JamesIves/github-pages-deploy-action@v4
-        with:
-          folder: build/web
-          branch: gh-pages
