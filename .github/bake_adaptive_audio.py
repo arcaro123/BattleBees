@@ -53,7 +53,7 @@ B.apply_audio()
 B.music_play("guardian_amber_final")
 assert B.AUDIO["cur"]=="guardian_amber_final"
 assert B.AUDIO["chan"].get_busy()
-assert abs(B.AUDIO["chan"].get_volume()-.3*.55)<.03
+assert abs(B.AUDIO["music"]["guardian_amber_final"].get_volume()-.3*.55)<.03
 assert B.AUDIO["opts"]["sfx_volume"]==.8
 B.IMG=B.HeadlessImg()
 # Same boss scheduling and final theme across all four simulation speeds.
