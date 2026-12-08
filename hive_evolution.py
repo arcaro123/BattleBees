@@ -6,9 +6,9 @@ import pygame
 
 STAGES=((0,"Colònia","Rusc original"),
         (15,"Rusc consolidat","Fonaments i reforços de fusta"),
-        (40,"Fortalesa","Torres de guàrdia i murs laterals"),
-        (75,"Ciutadella","Cambres elevades i arquitectura fortificada"),
-        (110,"Rusc imperial","Bastions, corona i acabats reials"))
+        (40,"Fortalesa","Gran portal, merlets i castell central"),
+        (75,"Ciutadella","Cambra hexagonal elevada i torres altes"),
+        (110,"Rusc imperial","Palau reial amb vitrall, corona i ales laterals"))
 PALETTES={
     "classic":((89,57,32),(158,111,55),(223,174,89),(255,220,140)),
     "stone":((49,49,53),(103,107,114),(168,171,174),(229,216,167)),
@@ -61,45 +61,90 @@ def image(images,skin,stage):
         line(light,(x,top+7),(x+w//2,top-3))
         rect(dark,x+w//2-2,top+16,4,9)
         rect(glow,x+w//2-1,top+17,1,6)
-    # Back silhouette: towers and elevated chambers, never change the art bounds.
-    if stage>=2:
-        for x in (2,56):tower(x,12,53 if stage==2 else 35 if stage==3 else 22)
-    if stage>=3:
-        for x in (13,46):
-            masonry(x,26 if stage==3 else 18,11,45)
-            poly(edge,[(x-1,28 if stage==3 else 20),(x+5,18 if stage==3 else 8),(x+11,28 if stage==3 else 20)])
-            poly(light,[(x,27 if stage==3 else 19),(x+5,20 if stage==3 else 10),(x+10,27 if stage==3 else 19)])
-    art.blit(pygame.transform.scale(base,(70,90)),(0,0))
-    # Foreground foundations and attached fortification. Original entrance stays visible.
-    masonry(2,82,66,6)
-    rect(light,5,81,60,2)
-    if stage>=1:
-        for x in (5,59):
-            poly(edge,[(x,82),(x+6,63),(x+8,82)])
-            poly(mid,[(x+1,80),(x+6,66),(x+7,80)])
-            line(light,(x+1,80),(x+6,66))
-    if stage>=2:
+    # Entire new centre replaces the old hive for the advanced forms.
+    # Pixel-material details use the skin palette, and the original frame,
+    # ground anchor and gun attachment remain fixed.
+    def hexagon(x,y,r,col):
+        poly(edge,[(x-r,y),(x-r//2,y-r),(x+r//2,y-r),(x+r,y),(x+r//2,y+r),(x-r//2,y+r)])
+        poly(col,[(x-r+1,y),(x-r//2,y-r+1),(x+r//2,y-r+1),(x+r-1,y),(x+r//2,y+r-1),(x-r//2,y+r-1)])
+    def arch(x,y,w,h):
+        p=[(x,y+h),(x,y+5),(x+w//2,y),(x+w,y+5),(x+w,y+h)]
+        poly(light,p)
+        poly(edge,[(x+2,y+h),(x+2,y+7),(x+w//2,y+3),(x+w-2,y+7),(x+w-2,y+h)])
+        rect(dark,x+3,y+h-5,w-5,4)
+        line(glow,(x+3,y+8),(x+3,y+h-3))
+    def chamfered(x,y,w,h):
+        pts=[(x+5,y),(x+w-5,y),(x+w,y+6),(x+w,y+h-5),(x+w-5,y+h),(x+5,y+h),(x,y+h-5),(x,y+6)]
+        poly(edge,pts)
+        poly(mid,[(x+5,y+2),(x+w-5,y+2),(x+w-2,y+7),(x+w-2,y+h-6),(x+w-5,y+h-2),(x+5,y+h-2),(x+2,y+h-6),(x+2,y+7)])
+        poly(dark,[(x+w-9,y+3),(x+w-2,y+8),(x+w-2,y+h-6),(x+w-9,y+h-2)])
+        line(light,(x+5,y+2),(x+w-5,y+2))
+        line(light,(x+2,y+7),(x+2,y+h-6))
+        for yy in range(y+13,y+h-7,8):
+            line(dark,(x+3,yy),(x+w-3,yy))
+    def roof(x,y,w,height):
+        poly(edge,[(x-2,y+height),(x+w//2,y),(x+w+2,y+height)])
+        poly(mid,[(x,y+height-2),(x+w//2,y+2),(x+w,y+height-2)])
+        poly(light,[(x,y+height-2),(x+w//2,y+2),(x+w//2,y+height-2)])
+        line(glow,(x+w//2,y+3),(x+w//2,y+height-3))
+    if stage==1:
+        art.blit(pygame.transform.scale(base,(70,90)),(0,0))
+        masonry(2,81,66,7)
+        for x in (4,58):
+            poly(edge,[(x,81),(x+5,59),(x+9,81)])
+            poly(mid,[(x+1,79),(x+5,63),(x+7,79)])
+            line(light,(x+1,79),(x+5,63))
+        for x in (11,52):hexagon(x,73,4,light)
+    elif stage==2:
+        masonry(2,76,66,12)
+        for x in (2,53):tower(x,15,34)
+        chamfered(14,32,42,49)
+        roof(16,19,38,16)
+        for x in (17,29,41,51):rect(edge,x,32,4,5);rect(light,x,32,4,1)
+        for x in (23,47):arch(x-3,44,6,13)
+        arch(26,59,18,22)
+        hexagon(35,42,5,glow)
+        for x in (2,54):
+            masonry(x,68,14,12)
+            for dx in (0,5,10):rect(light,x+dx,65,3,4)
+    elif stage==3:
+        for x in (1,55):tower(x,14,20)
+        chamfered(15,35,40,47)
+        chamfered(21,17,28,34)
+        roof(21,6,28,14)
+        hexagon(35,30,8,glow)
+        arch(27,58,16,24)
+        for x in (16,47):arch(x,46,6,12)
         for x in (2,55):
-            masonry(x,69,13,13)
-            for dx in (0,5,10):rect(dark,x+dx,65,3,5);rect(light,x+dx,65,3,1)
-    if stage>=3:
-        for x in (2,57):
-            masonry(x,53,11,15)
-            rect(edge,x+3,55,5,8);rect(glow,x+4,56,2,5)
-            rect(light,x,52,11,2)
-        for x in (18,50):
-            line(dark,(x,80),(x,70));rect(glow,x-1,69,3,4)
-    if stage>=4:
-        # Distinct imperial crest, not a rescaled old sprite.
-        poly(edge,[(24,14),(22,5),(29,10),(35,1),(41,10),(48,5),(46,14)])
-        poly(light,[(25,13),(24,7),(30,12),(35,3),(40,12),(46,7),(45,13)])
-        poly(glow,[(35,6),(38,10),(35,13),(32,10)])
-        for x in (2,57):
-            rect(edge,x,32,11,16);rect(mid,x+1,33,9,14)
-            poly(light,[(x,33),(x+5,23),(x+10,33)])
-            rect(glow,x+4,37,2,7)
-        for x in (7,62):
-            rect(dark,x-2,74,5,7);rect(glow,x-1,75,3,4)
+            masonry(x,65,13,16);arch(x+3,65,6,10)
+        masonry(2,82,66,6)
+        for x in (9,60):hexagon(x,54,4,glow)
+    else:
+        for x in (1,55):tower(x,14,15)
+        chamfered(10,40,50,43)
+        chamfered(18,23,34,40)
+        roof(18,5,34,22)
+        poly(edge,[(26,18),(22,6),(29,10),(35,0),(41,10),(48,6),(44,18)])
+        poly(light,[(27,16),(25,9),(30,12),(35,3),(40,12),(45,9),(43,16)])
+        hexagon(35,36,11,light);hexagon(35,36,8,glow);hexagon(35,36,3,dark)
+        for x in (17,47):arch(x-3,50,7,14)
+        arch(25,57,20,26)
+        for x in (1,55):
+            masonry(x,61,14,21);arch(x+3,64,7,12)
+            poly(light,[(x,61),(x+7,48),(x+14,61)])
+        masonry(1,83,68,5)
+        for x in (9,61):hexagon(x,43,4,glow)
+    if stage>=2:
+        if skin=="tree":
+            for y in range(44,78,10):
+                for x in (15,54):poly(light,[(x,y),(x-3,y-3),(x-5,y),(x-2,y+3)])
+        elif skin in ("crystal","eternal","crypt"):
+            for x in (9,61):poly(glow,[(x,38),(x+3,44),(x,50),(x-3,44)])
+        elif skin=="mill":
+            for x in (8,62):
+                line(light,(x-4,46),(x+4,54));line(light,(x+4,46),(x-4,54))
+        elif skin in ("palace","castle"):
+            for x in (8,62):poly(glow,[(x-3,43),(x+3,43),(x+3,51),(x,48),(x-3,51)])
     result=pygame.transform.scale(art,base.get_size())
     _CACHE[key]=result
     return result
