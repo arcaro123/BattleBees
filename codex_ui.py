@@ -144,7 +144,7 @@ def detail(g,n):
         txt("Atac: "+n["STYLE_NAME"].get(d["style"],d["style"]),x,245,font,gold)
         txt("On apareix",x,281,font,gold)
         locations=[st["name"] for st in n["STAGES"] if key in n["stage_enemy_ids"](st)]
-        if key=="eternal_guardian":locations.append("Supervivència · a partir del minut 20")
+        if key=="eternal_guardian":locations.append("Supervivència · a partir del minut 30")
         elif any(key in g.survival_pool(t) or key in g.survival_minis(t) for t in range(0,1800,30)):locations.append("Supervivència")
         if key in ("royal_larva","royal_butterfly","royal_spawn") and not locations:locations.append("Final de la campanya")
         lines(" · ".join(locations) or "Aparició especial",x,306,rw,5)
