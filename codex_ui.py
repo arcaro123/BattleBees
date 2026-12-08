@@ -7,7 +7,8 @@ import evolution_art
 BEE_FILTERS=("Totes","Descobertes","Pendents","Atacant","Tanc","Tirador","Control","Suport")
 ENEMY_FILTERS=("Tots","Descoberts","Pendents","Terrestres","Voladors","Caps")
 MUTATIONS=(None,"fer","cui","vel")
-BOSS_IDS={"eternal_guardian","royal_larva","royal_butterfly","royal_spawn","scorpion_king","crab_king","mantis_king","tarantula","rhino","toad_king"}
+from survival_bosses import IDS as GUARDIAN_IDS,SPECS as GUARDIAN_SPECS
+BOSS_IDS={*GUARDIAN_IDS,"royal_larva","royal_butterfly","royal_spawn","scorpion_king","crab_king","mantis_king","tarantula","rhino","toad_king"}
 
 def known(g,key,tab):
     return key in g.sv["owned"] or key in g.sv.get("captured",{}) if tab=="bees" else key in g.sv["seen"]
@@ -62,7 +63,7 @@ def draw(g,n):
         if tab=="bees":
             image=evolution_art.icon(n["IMG"],g.sv,key) if seen else n["IMG"]["sil_"+key]
         else:
-            sk=key if key=="eternal_guardian" else d.get("sprite",key);image=n["IMG"]["enemy_"+sk][0] if seen else n["IMG"]["esil_"+sk]
+            sk=key if key in GUARDIAN_IDS else d.get("sprite",key);image=n["IMG"]["enemy_"+sk][0] if seen else n["IMG"]["esil_"+sk]
         ic=fit(image,112,68);screen.blit(ic,ic.get_rect(center=(r.x+61,r.y+55)))
         tf(d["name"] if seen else "???",r.x+8,r.y+6,r.w-28,(font,small),gold if seen else fg)
         if seen:
@@ -132,7 +133,7 @@ def detail(g,n):
         if mutation:lines(n["MUTATIONS"][mutation]["desc"],x,395,rw,2,gold)
         txt("Activa: "+evolution.BRANCHES.get(key,{}).get(actual_branch,{}).get("name","Sense branca"),x,448,small,fg)
     else:
-        sk=key if key=="eternal_guardian" else d.get("sprite",key);fr=n["IMG"]["enemy_"+sk];im=fit(n["anim_img"](fr,g.anim,7),330,230)
+        sk=key if key in GUARDIAN_IDS else d.get("sprite",key);fr=n["IMG"]["enemy_"+sk];im=fit(n["anim_img"](fr,g.anim,7),330,230)
         screen.blit(im,im.get_rect(center=(left.centerx,260)))
         txt("Volador" if d["hover"]>=30 else "Terrestre",left.centerx,420,font,gold,center=True)
         x=right.x+16;rw=right.w-32
@@ -144,7 +145,7 @@ def detail(g,n):
         txt("Atac: "+n["STYLE_NAME"].get(d["style"],d["style"]),x,245,font,gold)
         txt("On apareix",x,281,font,gold)
         locations=[st["name"] for st in n["STAGES"] if key in n["stage_enemy_ids"](st)]
-        if key=="eternal_guardian":locations.append("Supervivència · a partir del minut 30")
+        if key in GUARDIAN_IDS:locations.append(f"Supervivència · a partir del minut {GUARDIAN_SPECS[GUARDIAN_IDS[key]]['minute']}")
         elif any(key in g.survival_pool(t) or key in g.survival_minis(t) for t in range(0,1800,30)):locations.append("Supervivència")
         if key in ("royal_larva","royal_butterfly","royal_spawn") and not locations:locations.append("Final de la campanya")
         lines(" · ".join(locations) or "Aparició especial",x,306,rw,5)
