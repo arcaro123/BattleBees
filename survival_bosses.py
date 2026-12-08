@@ -97,6 +97,7 @@ def special(g,b,n):
     b.lunge_len=.8;b.lunge=.30
     g.puff(b.x,b.y-b.d["hover"]-60,s["color"],35)
     g.add_shake(.45)
+    n["sfx"]("impact_"+k)
 
 def tick(g,b,dt,n):
     if b.hp<=0:return
