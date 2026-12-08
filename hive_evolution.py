@@ -1,4 +1,4 @@
-"""Cosmetic hive progression derived from existing upgrades, no new save currency.
+"""Independent hive XP, visual stages and functional tower bonuses.
 Pixel architecture at 70x90, rendered at the original asset dimensions.
 The original centre, ground line and cannon attachment remain fixed.
 """
@@ -21,6 +21,41 @@ PALETTES={
     "eternal":((42,33,65),(97,67,133),(185,142,208),(113,240,214)),
 }
 _CACHE={}
+
+# Functional bonuses, separate from purchased permanent upgrades.
+# Original level-one benefits stay unchanged except the new classic benefit.
+BONUSES={
+    "classic":{"hp":.05},
+    "stone":{"hp":.15},
+    "crystal":{"cannon_cd":.10},
+    "castle":{"loot":.10},
+    "tree":{"regen":.0004},
+    "mill":{"income":.08},
+    "palace":{"bee_cd":.06},
+    "crypt":{"attack":.06},
+    "eternal":{"hp":.20,"attack":.10},
+}
+BONUS_LABELS={
+    "hp":"vida del rusc","cannon_cd":"recàrrega de la trompa",
+    "loot":"diners per enemic","regen":"vida del rusc/s",
+    "income":"ingressos","bee_cd":"recàrrega de les abelles","attack":"atac de les abelles",
+}
+def bonus_at(skin,stage,effect):
+    stage=integer(stage,0,4)
+    return BONUSES.get(skin,{}).get(effect,0.)*(1+stage*.25)
+
+def bonus(save,effect,skin=None):
+    skin=skin or save.get("skin","classic")
+    return bonus_at(skin,tier(save,skin=skin),effect)
+
+def bonus_text(skin,stage):
+    lines=[]
+    for effect in BONUSES.get(skin,{}):
+        v=bonus_at(skin,stage,effect)*100
+        value=("{:.3f}".format(v).rstrip("0").rstrip(".")).replace(".",",")
+        sign="-" if effect in ("cannon_cd","bee_cd") else "+"
+        lines.append(sign+value+"% "+BONUS_LABELS[effect])
+    return " · ".join(lines)
 
 def integer(value,lo,hi):
     try:return max(lo,min(hi,int(value)))
@@ -203,6 +238,8 @@ def draw(g,n):
         tf(STAGES[st][1],r.x+260,r.y+87,240,(medium,font,small),gold)
         for j,ln in enumerate(n["wrap_text"](STAGES[st][2],small,230)):txt(ln,r.x+260,r.y+125+j*17,small,fg)
         txt("Desbloquejat" if st<=current else f"Calen {STAGES[st][0]-p} XP més",r.x+260,r.y+181,small,(158,208,129) if st<=current else gold)
+        for j,ln in enumerate(n["wrap_text"](bonus_text(skin,st),small,232)[:3]):
+            txt(ln,r.x+260,r.y+207+j*17,small,(158,208,129))
     txt(f"{p} XP · Nivell {current+1} · "+("Màxim" if current==4 else f"Falten {STAGES[current+1][0]-p} XP"),W//2,350,font,gold,center=True)
     txt("XP en acabar la partida: 1/6 s, +2/enemic, +1/abella, +50/victòria, +120/Tità (amb límits).",W//2,367,small,fg,center=True)
     start=STAGES[current][0];target=STAGES[min(current+1,4)][0]
