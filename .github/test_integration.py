@@ -19,7 +19,7 @@ for u in g.cats:
     assert u.d["branch"]==bid and u.d["mutation"]=="cui"
     assert math.isclose(u.d["hp"],d["hp"]*1.1)
     assert math.isclose(u.d["atk"],d["atk"]*1.1)
-g.time=1200;g.surv15_done=True;g.update_level(B.STEP)
+g.time=1800;g.surv15_done=True;g.update_level(B.STEP)
 assert g.surv_guardian
 g.surv_guardian.hp=0;g.update(B.STEP)
 assert g.surv_guardians==1 and g.state=="play"
