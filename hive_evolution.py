@@ -203,11 +203,12 @@ def draw(g,n):
         tf(STAGES[st][1],r.x+260,r.y+87,240,(medium,font,small),gold)
         for j,ln in enumerate(n["wrap_text"](STAGES[st][2],small,230)):txt(ln,r.x+260,r.y+125+j*17,small,fg)
         txt("Desbloquejat" if st<=current else f"Calen {STAGES[st][0]-p} XP més",r.x+260,r.y+181,small,(158,208,129) if st<=current else gold)
-    txt(f"Experiència d’aquest estil: {p} XP · Nivell {current+1}",W//2,354,font,gold,center=True)
+    txt(f"{p} XP · Nivell {current+1} · "+("Màxim" if current==4 else f"Falten {STAGES[current+1][0]-p} XP"),W//2,350,font,gold,center=True)
+    txt("XP en acabar la partida: 1/6 s, +2/enemic, +1/abella, +50/victòria, +120/Tità (amb límits).",W//2,367,small,fg,center=True)
     start=STAGES[current][0];target=STAGES[min(current+1,4)][0]
     frac=1.0 if current==4 else min(1.0,max(0.,(p-start)/max(1,target-start)))
-    pygame.draw.rect(screen,(41,30,22),(W//2-230,374,460,9))
-    pygame.draw.rect(screen,gold,(W//2-230,374,int(460*frac),9))
+    pygame.draw.rect(screen,(41,30,22),(W//2-230,382,460,9))
+    pygame.draw.rect(screen,gold,(W//2-230,382,int(460*frac),9))
     for i,(threshold,name,desc) in enumerate(STAGES):
         r=pygame.Rect(18+i*211,390,202,78)
         g.card(r,hl=preview==i)
