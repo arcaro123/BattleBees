@@ -4046,7 +4046,7 @@ import json
 import shutil
 
 W, H = 1080, 540  # format panoràmic 2:1
-from battle_clock import STEP, advance_battle
+from battle_clock import STEP, advance_battle, active as battle_active
 screen = None
 clock = None
 FONT = FONT_S = FONT_M = FONT_B = None
@@ -10912,6 +10912,8 @@ async def _main_inner():
         except Exception:
             pass
     previous_frame = _time.perf_counter()
+    hidden_epoch = 0
+    background_debt = False
     try:
         while True:
             # Browser requestAnimationFrame already schedules the loop. Never
@@ -10921,7 +10923,26 @@ async def _main_inner():
             elapsed = max(0., now - previous_frame)
             previous_frame = now
             dt = min(elapsed, .1)
+            was_active = battle_active(g)
+            hidden = False
+            if WEB:
+                try:
+                    win = _ls_window()
+                    hidden = bool(win.document.hidden)
+                    epoch = int(win.beeBackground.epoch)
+                    if hidden or epoch != hidden_epoch:
+                        background_debt = True
+                    hidden_epoch = epoch
+                except Exception:
+                    pass
             g.tick_ui(dt)
+            # Apply elapsed time before new input after a background stall,
+            # so speed/pausing cannot retroactively affect earlier combat.
+            recovering = WEB and (hidden or background_debt or acc > .25 or elapsed > .5)
+            advanced = 0.
+            if recovering:
+                acc, advanced = advance_battle(g, elapsed if was_active else 0., acc,
+                                               catchup=True, auto_continue=background_debt)
             for ev in pygame.event.get():
                 if ev.type == pygame.QUIT:
                     return
@@ -11003,7 +11024,12 @@ async def _main_inner():
                                 g.tut_bg_click()
                     else:
                         g.click(ev.pos)
-            acc, advanced = advance_battle(g, elapsed, acc, catchup=WEB)
+            if not recovering:
+                acc, advanced = advance_battle(g, elapsed if was_active else 0., acc, catchup=WEB)
+            if not battle_active(g):
+                acc = 0.
+            if not hidden and acc < STEP:
+                background_debt = False
             if g.state == "play" and not g.paused and not g.modal and not g.trans:
                 g.anim += advanced
             else:
@@ -11014,8 +11040,12 @@ async def _main_inner():
                 music_play(g.story_music())
             else:
                 music_play(MUSIC_BY_BG.get(g.stage["bg"], "calm") if g.state in ("play", "win", "lose") else "calm")
-            g.draw()
-            pygame.display.flip()
+            # No invisible drawing: reserve hidden callbacks for simulation.
+            if not hidden:
+                g.draw()
+                if acc > 1. and battle_active(g):
+                    txt("Recuperant temps de combat...", W//2, 92, FONT_S, C_GOLD, center=True)
+                pygame.display.flip()
             await asyncio.sleep(0)               # cedeix el control al navegador (versió web)
     finally:
         g.save()
