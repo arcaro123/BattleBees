@@ -5361,13 +5361,16 @@ class Unit:
         self.kb_t = 0.35
         self.kb_v = 230
 
-    def damage(self, amt):
+    def damage(self, amt, allow_knock=True):
         self.hp -= amt
         self.hit_t = 0.1
         if self.hp > 0:
             n = self.d["kb"]
-            if (self.max - self.hp) / self.max * n >= self.kb_done + 1:
-                self.kb_done += 1
+            passed=(self.max-self.hp)/self.max*n
+            if not allow_knock:
+                self.kb_done=max(self.kb_done,int(passed))
+            elif passed>=self.kb_done+1:
+                self.kb_done+=1
                 self.knock()
 
     def update(self, g, dt):
@@ -9695,7 +9698,10 @@ class Game(GameUI):
             amt*=guardians.damage_factor(t,u)
         if not isinstance(t,Base) and t.side==0:
             amt*=1-self.relic_bonus("resist")
-        t.damage(amt)
+        if not isinstance(t,Base) and t.side==0 and u.d.get("id") in guardians.IDS:
+            t.damage(amt,allow_knock=False)
+        else:
+            t.damage(amt)
         if not self.headless and len(self.floats) < 36 and not isinstance(t, Base) and amt >= 1:
             tx_, ty_ = self.tpos(t)
             self.floats.append([tx_ + random.uniform(-12, 12), ty_ - 20, 0.55, str(int(amt)),
@@ -9776,7 +9782,6 @@ class Game(GameUI):
         for ally in tuple(self.cats):
             if ally is not t and ally.hp>0 and abs(ally.x-(u.x-65))<=105:
                 self.hurt(u,ally,u.d["atk"]*.58)
-                ally.knock()
         self.spawn_fx("fx_ring_big",u.x-65,GROUND+8,fps=16)
         self.puff(u.x-65,GROUND-2,(236,162,63),24)
         self.add_shake(.38)
@@ -9893,11 +9898,7 @@ class Game(GameUI):
         self.haz.clear()
         self.shots.clear()
         self.events.clear()
-        # Push the entire swarm back, preserving health.
-        for i,u in enumerate(living):
-            dest=CAT_BASE_X+28+(i%6)*8
-            u.entry_push=(u.x,min(u.x,dest),.90)
-            u.stun_t=0.;u.kb_t=0.;u.lunge=0.
+        # Arrival is visual only: the existing formation stays in place.
         for x in range(CAT_BASE_X+85,ENEMY_BASE_X,110):
             self.spawn_fx("fx_ring_big",x,GROUND+8,fps=15)
             self.puff(x,GROUND-5,(243,175,63),12)
@@ -9943,7 +9944,6 @@ class Game(GameUI):
                 nearby=[u for u in self.cats if u.hp>0 and abs(u.x-boss.x)<=radius]
                 for u in nearby:
                     self.hurt(boss,u,max(boss.d["atk"]*.80,u.max*(.26,.33,.40)[phase-1]))
-                    u.knock()
                 if abs(self.cat_base.x-boss.x)<=radius+self.cat_base.r:
                     self.hurt(boss,self.cat_base,boss.d["atk"]*1.25)
                 boss.lunge_len=.84
