@@ -32,3 +32,17 @@ g.set_battle_speed(99);assert g.speed==4
 g.toggle_speed();assert g.speed==1
 g.start(0);g.set_battle_speed(4);assert g.speed==2
 print("Speed controls and fixed-step simulation passed.")
+
+# Recover a throttled browser callback in bounded chunks without dropping
+# simulated time, and ensure the modal still prevents advancement.
+g=B.Game(headless=True);g.start(-1,g.survival_stage());g.set_battle_speed(4)
+acc,advanced=B.advance_battle(g,3.,0.,catchup=True)
+assert advanced<=3.01 and acc>0
+while acc>=B.STEP-1e-8:
+    acc,_=B.advance_battle(g,0.,acc,catchup=True)
+assert abs(g.time-12.)<.04,g.time
+g.paused=True
+before=g.time
+acc,adv=B.advance_battle(g,30.,acc,catchup=True)
+assert acc==adv==0 and g.time==before
+print("Background-tab catch-up preserves fixed-step speed and pause.")
