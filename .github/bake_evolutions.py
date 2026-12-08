@@ -8,8 +8,6 @@ from evolution import BRANCHES
 from evolution_render import render
 from PIL import Image,ImageDraw,ImageFont
 root=Path(__file__).resolve().parents[1]
-from titan_bake import bake_titan
-bake_titan(root)
 out=root/"assets/evolutions";out.mkdir(parents=True,exist_ok=True)
 preview=Path("/tmp/battlebees-evolution-preview");preview.mkdir(exist_ok=True)
 with (root/"assets/sprites.bin").open("rb") as f:original=pickle.load(f)["imgs"]
