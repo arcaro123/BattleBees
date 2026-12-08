@@ -4099,12 +4099,16 @@ import evolution_ui
 import codex_ui
 import hive_evolution
 import relics
+import survival_bosses
 import titan_art
 evolution_art.configure(globals())
 
 ENEMIES = {
     "eternal_guardian": dict(name="Tità de l'Ambre", sprite="royal_spawn", scale=1.0, hp=32000, atk=160, range=55, speed=64, atkcd=1.2,
                              kb=3, r=58, reward=1000, hover=0, ranged=False, style="bite"),
+    "obsidian_colossus": dict(name="Colós d’obsidiana",sprite="rhino",scale=2.1,hp=44000,atk=210,range=60,speed=45,atkcd=1.55,kb=3,r=67,reward=1400,hover=0,ranged=False,style="joust"),
+    "silk_matriarch": dict(name="Matriarca de seda",sprite="tarantula",scale=1.9,hp=52000,atk=230,range=155,speed=34,atkcd=1.65,kb=3,r=60,reward=1600,hover=0,ranged=True,style="webvenom",proj="proj_web"),
+    "storm_mantis": dict(name="Mantis de la tempesta",sprite="mantis_king",scale=2.0,hp=60000,atk=260,range=90,speed=88,atkcd=1.05,kb=3,r=60,reward=1800,hover=0,ranged=False,style="claw"),
     "royal_larva": dict(name="Larva Reina", sprite="royal_spawn", scale=1.5, hp=15000, atk=58, range=30, speed=28, atkcd=1.3,
                         kb=5, r=56, reward=600, hover=0, ranged=False, style="crunch"),
     "royal_butterfly": dict(name="Papallona Reial", hp=9000, atk=62, range=170, speed=40, atkcd=1.4, kb=5, r=48, reward=700,
@@ -4731,7 +4735,7 @@ def bestiary_order():
         for k in stage_enemy_ids(s):
             if k not in order:
                 order.append(k)
-    for _k in ("royal_spawn", "royal_larva", "royal_butterfly", "eternal_guardian"):
+    for _k in ("royal_spawn", "royal_larva", "royal_butterfly", *survival_bosses.ORDER):
         if _k not in order:
             order.append(_k)
     return order
@@ -5391,7 +5395,7 @@ class Unit:
                 g.spawn_fx(self.pfx_name, self.x, self.y - self.d["hover"] - 30)
         if self.slow_t > 0:
             self.slow_t -= dt
-        if self.d.get("id") == "eternal_guardian":
+        if self.d.get("id") in survival_bosses.ORDER:
             self.stun_t = min(self.stun_t, 0.20)
             self.kb_t = min(self.kb_t, 0.25)
             self.kb_v = min(self.kb_v, 160)
@@ -5405,7 +5409,7 @@ class Unit:
             self.kb_v *= 0.93
             return
         self.cd -= dt
-        if self.d.get("id")=="eternal_guardian" and (self.lunge>0 or g.surv_guardian_windup>0):
+        if self.d.get("id") in survival_bosses.ORDER and (self.lunge>0 or g.surv_guardian_windup>0):
             self.moving=False
             return
         foes = g.enemies if self.side == 0 else g.cats
@@ -6035,12 +6039,12 @@ class GameUI:
         if self.stage.get("survival"):
             if self.surv_guardian is not None:
                 boss = self.surv_guardian
-                txt(f"TITÀ {self.surv_guardians+1} · FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, FONT_S, C_GOLD, center=True)
+                txt_fit(f"{boss.d['name']} · FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, 380, (FONT_S,), C_GOLD, center=True)
                 bar(W // 2 + 45, 67, 380, 14, max(0, boss.hp) / boss.max, C_RED)
                 txt(f"{max(0, int(boss.hp)):,} / {int(boss.max):,}", W // 2 + 45, 74, FONT_S, C_TXT, center=True)
             else:
                 left = max(0,int(self.surv_next_guardian-self.time+0.999))
-                txt(f"Tità en {left//60}:{left%60:02d} · Derrotats: {self.surv_guardians}", W//2+45, 54, FONT_S, C_GOLD, center=True)
+                txt(f"Cap en {left//60}:{left%60:02d} · Derrotats: {self.surv_guardians}", W//2+45, 54, FONT_S, C_GOLD, center=True)
             for speed, r in enumerate(self.btn_surv_speeds, 1):
                 active = speed == self.speed
                 button(r, C_PRI if active else C_BTN)
@@ -6326,9 +6330,10 @@ class GameUI:
         if self.stage.get("survival") and self.surv_guardian is not None and self.surv_guardian_windup > 0:
             boss = self.surv_guardian
             pulse = 0.5 + 0.5 * math.sin(self.anim * 15)
-            radius=(185,205,225)[self.surv_guardian_phase-1]
-            pygame.draw.ellipse(screen, (255, 166, 65), (int(boss.x-radius), GROUND-5, radius*2, 45), 2+int(pulse*3))
-            txt("ONA D\'ENERGIA!", boss.x, GROUND - 120, FONT, C_GOLD, center=True)
+            spec=survival_bosses.SPECS[boss.d["id"]]
+            radius=spec["radius"][self.surv_guardian_phase-1]
+            pygame.draw.ellipse(screen, spec["color"], (int(boss.x-radius), GROUND-5, radius*2, 45), 2+int(pulse*3))
+            txt(spec["label"],max(150,min(W-150,boss.x)),GROUND-120,FONT,C_GOLD,center=True)
         if self.banner[1] > 0 and self.state == "play":
             a_ = min(1.0, self.banner[1] / 0.8)
             txt(self.banner[0], W // 2, 96, FONT_B if len(self.banner[0]) < 22 else FONT_M,
@@ -9867,7 +9872,9 @@ class Game(GameUI):
             self.puff(x,GROUND-5,(243,175,63),12)
         self.flash=.25
         self.add_shake(.85)
-        d = dict(ENEMIES["eternal_guardian"], id="eternal_guardian", hp=hp, atk=atk, base_atk=atk)
+        key=survival_bosses.key_for(self.surv_guardians)
+        hp=max(hp,int(ENEMIES[key]["hp"]*(1+.25*tier)))
+        d = dict(ENEMIES[key], id=key, hp=hp, atk=atk, base_atk=atk)
         boss = Unit(d, 1)
         boss.cd = 1.0
         self.enemies.append(boss)
@@ -9878,25 +9885,29 @@ class Game(GameUI):
         self.money = float(self.max_money)
         self.sv["surv_best"] = max(self.sv.get("surv_best", 0), self.time)
         self.save()
-        self.banner_say(f"MINUT {self.surv_guardian_minute}: TITÀ DE L’AMBRE!", "roar")
+        self.banner_say(f"MINUT {self.surv_guardian_minute}: {boss.d['name'].upper()}!", "roar")
 
     def update_survival_guardian(self, dt):
         boss = self.surv_guardian
         if boss.hp <= 0:
             return
+        spec=survival_bosses.SPECS[boss.d["id"]]
         frac = boss.hp / boss.max
         phase = 1 if frac > 0.70 else 2 if frac > 0.35 else 3
         if phase != self.surv_guardian_phase:
             self.surv_guardian_phase = phase
-            boss.d["atkcd"] = (1.20, 1.02, .87)[phase - 1]
+            boss.d["atkcd"] = spec["cd"][phase - 1]
             boss.d["atk"] = int(boss.d["base_atk"]*(1.,1.22,1.48)[phase-1])
-            boss.d["speed"] = (64,76,88)[phase-1]
-            self.puff(boss.x,boss.y-100,(255,179,65),45)
+            boss.d["speed"] = spec["speed"][phase-1]
+            self.puff(boss.x,boss.y-100,spec["color"],45)
             self.add_shake(.4)
             self.banner_say(("GUARDIÀ", "FASE 2: RUPTURA", "FASE 3: ÚLTIMA RESISTÈNCIA")[phase - 1], "roar")
         if self.surv_guardian_windup > 0:
             self.surv_guardian_windup -= dt
             if self.surv_guardian_windup <= 0:
+                if boss.d["id"]!="eternal_guardian":
+                    survival_bosses.special(self,boss,phase,globals())
+                    return
                 radius=(185,205,225)[phase-1]
                 nearby=[u for u in self.cats if u.hp>0 and abs(u.x-boss.x)<=radius]
                 for u in nearby:
@@ -9913,7 +9924,7 @@ class Game(GameUI):
         else:
             self.surv_guardian_timer -= dt
             if self.surv_guardian_timer <= 0 and boss.lunge<=0:
-                self.surv_guardian_windup = 1.30
+                self.surv_guardian_windup = spec["windup"]
                 self.puff(boss.x,boss.y-90,(250,167,47),24)
                 sfx("warn")
 
@@ -10041,10 +10052,10 @@ class Game(GameUI):
         return 600 if self.tame_elite(eid) else 180
 
     def tame_candidates(self):
-        return [k for k in bestiary_order() if k in self.sv["seen"] and k not in ("hornet_guard", "eternal_guardian")]
+        return [k for k in bestiary_order() if k in self.sv["seen"] and k not in ("hornet_guard", *survival_bosses.ORDER)]
 
     def start_tame(self, eid):
-        if self.sv["progress"] < MAIN_STAGES or self.sv.get("tame_job") or eid in self.sv["tamed"]:
+        if eid in survival_bosses.ORDER or self.sv["progress"] < MAIN_STAGES or self.sv.get("tame_job") or eid in self.sv["tamed"]:
             return
         mel, pol = self.tame_cost(eid)
         if self.sv["ess"].get(eid, 0) < self.tame_need(eid) or self.sv["mel"] < mel or self.sv["pollen"] < pol:
@@ -10403,7 +10414,7 @@ class Game(GameUI):
             # A minimum two-minute interval avoids back-to-back bosses after a long fight.
             self.surv_next_guardian = max((self.surv_guardian_minute+10)*60, (int(self.time//60)+3)*60)
             self.surv_t, self.surv_boss = 8.0, 100.0
-            self.banner_say(("RELÍQUIA: "+relics.CATALOG[unlocked[0]][0]) if unlocked else "TITÀ DERROTAT! L’eixam continua.", "levelup")
+            self.banner_say(("RELÍQUIA: "+relics.CATALOG[unlocked[0]][0]) if unlocked else "CAP DERROTAT! L’eixam continua.", "levelup")
             self.add_shake(.4)
         for u in self.cats:
             u.x = max(CAT_BASE_X, min(ENEMY_BASE_X - 50, u.x))
