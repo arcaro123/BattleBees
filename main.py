@@ -5393,6 +5393,9 @@ class Unit:
             self.kb_v *= 0.93
             return
         self.cd -= dt
+        if self.d.get("id")=="eternal_guardian" and (self.lunge>0 or g.surv_guardian_windup>0):
+            self.moving=False
+            return
         foes = g.enemies if self.side == 0 else g.cats
         rng = self.d["range"] * (g.weather_range() if self.d["range"] > 60 else 1.0)
         target, best = None, 1e9
@@ -5411,9 +5414,12 @@ class Unit:
         if target or base_in_range:
             if self.cd <= 0:
                 self.cd = self.d["atkcd"]
-                self.lunge_len = .64 if self.d.get("id")=="eternal_guardian" else (0.3 if self.d["style"] == "dash" else 0.24)
+                self.lunge_len = 1.05 if self.d.get("id")=="eternal_guardian" else (0.3 if self.d["style"] == "dash" else 0.24)
                 self.lunge = self.lunge_len
-                g.do_attack(self, target or base)
+                if self.d.get("id")=="eternal_guardian":
+                    # Wait for the claw to reach the ground (66% of the pose).
+                    g.after(.70,lambda u=self,t=target or base:g.titan_slam(u,t))
+                else:g.do_attack(self, target or base)
             self.moving = False
         else:
             self.moving = True
@@ -9688,6 +9694,14 @@ class Game(GameUI):
         self.shots.append(dict(x0=x0, y0=y0, x1=x1, y1=y1, t=0.0, dur=0.16 + abs(x1 - x0) / 900,
                                img=IMG[u.d["proj"]], cb=land))
 
+    def titan_slam(self,u,t):
+        if u.hp<=0 or u not in self.enemies:return
+        if t.hp>0 and abs(t.x-u.x)-u.r-t.r<=u.d["range"]+15:
+            self.do_attack(u,t)
+        self.spawn_fx("fx_ring_big",u.x-65,GROUND+8,fps=12)
+        self.puff(u.x-65,GROUND-2,(236,162,63),24)
+        self.add_shake(.38)
+
     def do_attack(self, u, t):
         unit = not isinstance(t, Base)
         tx, ty = self.tpos(t)
@@ -9833,12 +9847,15 @@ class Game(GameUI):
                 for u in nearby[:limit]:
                     u.damage(min(240, u.max * (0.12, 0.16, 0.20)[phase - 1]))
                     u.knock()
-                self.spawn_fx("fx_ring_big", boss.x, GROUND + 8, fps=12)
-                self.add_shake(0.25)
+                boss.lunge_len=1.05
+                boss.lunge=.35
+                self.spawn_fx("fx_ring_big", boss.x-65, GROUND + 8, fps=12)
+                self.puff(boss.x-65,GROUND-2,(255,183,71),36)
+                self.add_shake(0.40)
                 self.surv_guardian_timer = (10.0, 8.0, 6.5)[phase - 1]
         else:
             self.surv_guardian_timer -= dt
-            if self.surv_guardian_timer <= 0:
+            if self.surv_guardian_timer <= 0 and boss.lunge<=0:
                 self.surv_guardian_windup = 2.0
                 self.puff(boss.x,boss.y-90,(250,167,47),24)
                 sfx("warn")
@@ -10212,7 +10229,7 @@ class Game(GameUI):
             dd["y"] += dd["vy"] * dt
             dd["vy"] += 0 if dd.get("titan") else 620 * dt
             dd["rot"] += dd["rv"] * dt
-        self.dying = [dd for dd in self.dying if dd["t"] < (2.1 if dd.get("titan") else .75)]
+        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else .75)]
 
     def update_expl(self, dt):
         e = self.expl
@@ -10344,7 +10361,7 @@ class Game(GameUI):
             dd["y"] += dd["vy"] * dt
             dd["vy"] += 0 if dd.get("titan") else 620 * dt
             dd["rot"] += dd["rv"] * dt
-        self.dying = [dd for dd in self.dying if dd["t"] < (2.1 if dd.get("titan") else .75)]
+        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else .75)]
         keep = []
         for s in self.shots:
             s["t"] += dt
