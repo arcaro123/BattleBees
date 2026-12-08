@@ -62,7 +62,7 @@ def draw(g,n):
         if tab=="bees":
             image=evolution_art.icon(n["IMG"],g.sv,key) if seen else n["IMG"]["sil_"+key]
         else:
-            sk=key if key=="eternal_guardian" else d.get("sprite",key);image=n["IMG"]["enemy_"+sk][0] if seen else n["IMG"]["esil_"+sk]
+            sk=d.get("sprite",key);image=n["IMG"]["enemy_"+sk][0] if seen else n["IMG"]["esil_"+sk]
         ic=fit(image,112,68);screen.blit(ic,ic.get_rect(center=(r.x+61,r.y+55)))
         tf(d["name"] if seen else "???",r.x+8,r.y+6,r.w-28,(font,small),gold if seen else fg)
         if seen:
@@ -132,7 +132,7 @@ def detail(g,n):
         if mutation:lines(n["MUTATIONS"][mutation]["desc"],x,395,rw,2,gold)
         txt("Activa: "+evolution.BRANCHES.get(key,{}).get(actual_branch,{}).get("name","Sense branca"),x,448,small,fg)
     else:
-        sk=key if key=="eternal_guardian" else d.get("sprite",key);fr=n["IMG"]["enemy_"+sk];im=fit(n["anim_img"](fr,g.anim,7),330,230)
+        sk=d.get("sprite",key);fr=n["IMG"]["enemy_"+sk];im=fit(n["anim_img"](fr,g.anim,7),330,230)
         screen.blit(im,im.get_rect(center=(left.centerx,260)))
         txt("Volador" if d["hover"]>=30 else "Terrestre",left.centerx,420,font,gold,center=True)
         x=right.x+16;rw=right.w-32
