@@ -21,6 +21,12 @@ bg.quantize(colors=128).save(web/"loading-meadow.png",optimize=True)
 for key,name in (("ally_honey","bee"),("base_hive","hive")):
     v=data[key]
     im=unpack(v[0] if isinstance(v,list) else v)
+    # The splash must show the exact new base sprite, not the legacy design.
+    atlas=root/"assets/evolutions/honey__base.png"
+    if key=="ally_honey" and atlas.is_file():
+        with Image.open(atlas) as src:
+            assert src.width%8==0
+            im=src.crop((0,0,src.width//8,src.height)).convert("RGBA")
     assert im.getbbox()
     im=im.crop(im.getbbox())
     im.save(web/f"loading-{name}.png",optimize=True)
