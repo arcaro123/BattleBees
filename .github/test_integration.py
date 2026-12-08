@@ -8,6 +8,7 @@ B.IMG=B.HeadlessImg()
 g=B.Game(headless=True);key="honey";bid=next(iter(E.BRANCHES[key]))
 g.sv["owned"][key]=15;g.sv["evo"][key]=True;g.sv["branches"][key]=bid;g.sv["mut"][key]="cui";g.sv["deck"]=[key]
 g.sv["hive"]={k:10 for k in B.HIVE_BY_ID};g.sv["cannon"]=B.MAX_CANNON
+g.sv["hive_xp"]={"classic":6500}
 assert H.tier(g.sv,B.HIVE_BY_ID,B.HIVE_MAX,B.MAX_CANNON)==4
 g.start(-1,g.survival_stage())
 g.abil_cd[0]=0
