@@ -22,7 +22,7 @@ g.sv["owned"]={k:15 for k in deck};g.sv["deck"]=deck
 g.sv["evo"]={k:True for k in deck};g.sv["mut"]={k:"cui" for k in deck};g.sv["branches"]={k:next(iter(E.BRANCHES[k])) for k in deck}
 g.sv["hive"]={k:10 for k in B.HIVE_BY_ID}
 g.start(-1,g.survival_stage());g.headless=False;g.save=lambda:None
-g.time=1300;g.surv15_done=g.surv20_done=True;g.surv_next_guardian=1800
+g.time=1900;g.surv15_done=g.surv20_done=g.surv30_started=True;g.surv_next_guardian=2400
 # Synthetic stress scene, intentionally populate the full allowed battlefield.
 for i in range(30):
     d=E.permanent(B.BEE_BY_KEY[deck[i%6]],15,g.sv,B.MUTATIONS,B.EVO_MULT)
