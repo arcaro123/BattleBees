@@ -2,11 +2,11 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres]
+    branches: [dev/reliquies-bossos-audio]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -21,6 +21,9 @@ jobs:
           pip install pygame-ce Pillow
           python .github/test_classic_titan.py
           python .github/bake_evolutions.py
+          python .github/bake_new_audio.py
+          python .github/test_relics.py
+          python .github/test_new_bosses.py
           python .github/test_battle_speed.py
           python .github/test_background_clock.py
           node .github/test_background_clock.js
@@ -43,6 +46,9 @@ jobs:
             /tmp/battlebees-hive
             /tmp/battlebees-final
             /tmp/battlebees-titan-rig
+            /tmp/battlebees-relics
+            /tmp/battlebees-new-bosses
+            /tmp/battlebees-audio
       - name: Compilar a WebAssembly
         run: |
           pip install pygbag==0.9.3 Pillow
@@ -103,9 +109,3 @@ jobs:
             build/web
             /tmp/battlebees-release.json
           if-no-files-found: error
-      - name: Publicar a GitHub Pages (branca gh-pages)
-        if: github.ref == 'refs/heads/main'
-        uses: JamesIves/github-pages-deploy-action@v4
-        with:
-          folder: build/web
-          branch: gh-pages
