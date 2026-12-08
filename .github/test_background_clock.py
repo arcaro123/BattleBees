@@ -14,7 +14,7 @@ class Game:
     def update(self,dt):
         self.time+=dt
         if self.end is not None and self.time>=self.end:self.state="lose"
-        if self.milestone and self.time>=900 and self.continues==0:self.surv_prompt=True
+        if self.milestone and self.time>=1200 and self.continues==0:self.surv_prompt=True
     def surv_continue(self):self.surv_prompt=False;self.continues+=1
 def replay(g,elapsed,auto=False):
     acc,adv=advance_battle(g,elapsed,0.,catchup=True,auto_continue=auto)
@@ -30,8 +30,8 @@ for seconds in (61,300,1200,3600):
         print(f"{seconds}s hidden x{speed}: {g.time:.2f}s simulated")
 g=Game(4);g.paused=True;assert replay(g,3600)==0 and g.time==0
 g=Game(4);g.cont_prompt=True;assert replay(g,3600,True)==0 and g.time==0
-g=Game(4);g.milestone=True;replay(g,300,True);assert g.continues==1 and abs(g.time-1200)<.04
-g=Game(4);g.milestone=True;replay(g,300,False);assert g.surv_prompt and g.time<901
+g=Game(4);g.milestone=True;replay(g,450,True);assert g.continues==1 and abs(g.time-1800)<.04
+g=Game(4);g.milestone=True;replay(g,450,False);assert g.surv_prompt and g.time<1201
 g=Game(4);g.end=30;replay(g,1200,True);assert g.state=="lose" and g.time<30.1
 g=Game(1);g.stage["survival"]=False;g.hitstop=.2;replay(g,5);assert abs(g.time-4.8)<.04
 print("Background time, x1-x4, manual pause, milestone and defeat verified")
