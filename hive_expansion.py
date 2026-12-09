@@ -115,12 +115,34 @@ def fit_deck(sv,deck,cap):
     for k in deck:
         if k not in out and k in sv.get("owned",{}) and deck_used(sv,out)+weight(sv,k)<=cap:out.append(k)
     return out
+# Mythic forms are never in capsule pools. Each requires a distinct permanent feat.
+MYTHIC_TRIALS={
+ "giant":("amber","mine",3,80,120,"Derrota el Tità de l'Ambre","Defeat the Amber Titan"),
+ "killer":("void","volcano",3,100,150,"Derrota la Devoradora del Buit","Defeat the Void Devourer"),
+ "queen":("dragon","sanctuary",3,120,180,"Derrota el Drac de l'Eternitat","Defeat the Eternity Dragon"),
+}
+def mythic_requirements(sv,key,max_lv,cap):
+    boss,land,rank,pol,frag,ca,en=MYTHIC_TRIALS[key]
+    return [
+        (sv.get("owned",{}).get(key,0)>=max_lv,L("Abella original al nivell màxim","Original bee at max level")),
+        (boss in sv.get("relic_bosses",[]),L(ca,en)),
+        (sv.get("conquest",{}).get(land,0)>=rank,L(LAND[land][4],LAND[land][5])+" · "+L("control III","control III")),
+        (sv.get("pollen",0)>=pol and sv.get("frag",0)>=frag,str(pol)+L(" pol · "," pollen · ")+str(frag)+L(" fragments"," shards")),
+        (key not in sv.get("deck",[]) or deck_used(sv)+1<=cap,L("Una plaça extra lliure a l'equip","One extra free deck slot")),
+    ]
+def can_awaken(sv,key,max_lv,cap):
+    return key in MYTHIC_TRIALS and key not in sv.get("legend_awakened",[]) and all(ok for ok,_ in mythic_requirements(sv,key,max_lv,cap))
 def awaken(sv,key,max_lv,cap):
-    if key not in LEGENDS or key in sv.get("legend_awakened",[]) or sv["owned"].get(key,0)<max_lv or sv["pollen"]<40 or sv["frag"]<60:return False
-    if key in sv["deck"] and deck_used(sv)+1>cap:return False
-    sv["pollen"]-=40;sv["frag"]-=60;sv.setdefault("legend_awakened",[]).append(key)
+    if not can_awaken(sv,key,max_lv,cap):return False
+    _,_,_,pol,frag,_,_=MYTHIC_TRIALS[key]
+    sv["pollen"]-=pol;sv["frag"]-=frag
+    sv.setdefault("legend_awakened",[]).append(key)
     sv.setdefault("legend_levels",{})[key]=1
     return True
+def mythic_name(sv,key,normal):
+    return L(*LEGENDS[key][:2]) if key in sv.get("legend_awakened",[]) else normal
+def rarity(sv,key,normal):
+    return "mythic" if key in sv.get("legend_awakened",[]) else normal
 def gene(sv,key,gene):
     if key not in sv["owned"] or gene not in MUTATIONS or sv["owned"][key]<5 or sv["frag"]<12 or sv.get("lab_genes",{}).get(key)==gene:return False
     sv["frag"]-=12;sv.setdefault("lab_genes",{})[key]=gene
@@ -293,17 +315,17 @@ def draw_lab(g,n):
 def draw_legends(g,n):
     import pygame
     txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"];screen=n["screen"]
-    g.chrome(L("Ascensions llegendàries — mestratge","Legendary ascensions — mastery"),theme="upgrade")
+    g.chrome(L("Abelles mítiques — ascensió i mestratge","Mythic bees — ascension and mastery"),theme="upgrade")
     for i,(key,(ca,en,desc,descen,col)) in enumerate(LEGENDS.items()):
         if key not in n["BEE_BY_KEY"]:continue
-        r=pygame.Rect(18+i*348,72,336,400);active=key in g.sv.get("legend_awakened",[]);g.card(r,"legend",hl=active)
+        r=pygame.Rect(18+i*348,72,336,400);active=key in g.sv.get("legend_awakened",[]);g.card(r,"mythic",hl=active)
         tf(L(ca,en),r.centerx,r.y+24,r.w-18,(font,small),gold,center=True)
         raw=n["anim_img"](n["IMG"]["ally_"+key],g.anim,9)
         f=n["fit"](legend_art.frame(raw,key,g.sv.get("legend_paths",{}).get(key,-1)),220,126)
         pygame.draw.ellipse(screen,col,(r.x+50,r.y+83,r.w-100,93),2);screen.blit(f,f.get_rect(center=(r.centerx,r.y+112)))
         lv=legend_level(g.sv,key);p=g.sv.get("legend_paths",{}).get(key,-1)
         tf(L(desc,descen),r.centerx,r.y+188,r.w-18,(small,),fg,center=True)
-        txt(L("Dues places · Mestratge ","Two slots · Mastery ")+str(lv)+"/3",r.centerx,r.y+213,small,gold,center=True)
+        txt(L("Mítica · 2 places · Nv ","Mythic · 2 slots · Lv ")+str(lv)+"/3",r.centerx,r.y+213,small,gold,center=True)
         if active:
             for j,(pc,pe,dc,de) in enumerate(LEGEND_PATHS[key]):
                 yy=r.y+239+j*46
@@ -313,10 +335,12 @@ def draw_legends(g,n):
             pol,frag=legend_cost(g.sv,key)
             g.ui_button(pygame.Rect(r.x+16,r.bottom-42,r.w-32,32),L("Mestratge · ","Mastery · ")+str(pol)+"/"+str(frag) if lv<LEGEND_MAX else L("MÀXIM","MAX"),lambda key=key:g.train_legend(key),lv<LEGEND_MAX and g.sv["pollen"]>=pol and g.sv["frag"]>=frag,small)
         else:
-            txt(L("Desbloqueig al nivell màxim","Unlock at maximum level"),r.centerx,r.y+271,small,fg,center=True)
-            txt(L("40 pol · 60 fragments","40 pollen · 60 shards"),r.centerx,r.y+300,small,fg,center=True)
-            ready=g.sv["owned"].get(key,0)>=n["MAX_LV"] and g.sv["pollen"]>=40 and g.sv["frag"]>=60 and (key not in g.sv["deck"] or deck_used(g.sv)<g.deck_size)
-            g.ui_button(pygame.Rect(r.x+16,r.bottom-42,r.w-32,32),L("Despertar","Awaken"),lambda key=key:g.awaken_legend(key),ready,small)
+            for j,(ok,label) in enumerate(mythic_requirements(g.sv,key,n["MAX_LV"],g.deck_size)):
+                yy=r.y+235+j*22
+                pygame.draw.circle(screen,(119,208,132) if ok else (140,88,87),(r.x+17,yy+7),4)
+                tf(label,r.x+29,yy,r.w-40,(small,),fg if ok else (195,163,148))
+            ready=can_awaken(g.sv,key,n["MAX_LV"],g.deck_size)
+            g.ui_button(pygame.Rect(r.x+16,r.bottom-42,r.w-32,32),L("Ascendir a mítica","Ascend to mythic"),lambda key=key:g.awaken_legend(key),ready,small)
 # The original introduction remains unchanged. These chapters tell the reconstruction story.
 CHAPTERS={
  "meadow":(("Flor","El retorn al prat","Return to the meadow"),[
