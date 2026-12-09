@@ -21,6 +21,31 @@ IDS={r["id"]:k for k,r in SPECS.items()}
 def next_key(defeated):
     return ORDER[max(0,int(defeated))%len(ORDER)]
 
+def boss_power(tier):
+    """Fixed, cumulative ladder; never resets on the second cycle."""
+    tier=max(0,int(tier))
+    hp=(1.,1.45,2.05,2.85,3.8)
+    atk=(1.,1.28,1.62,2.02,2.50)
+    if tier<5:return hp[tier],atk[tier]
+    n=tier-4
+    return hp[-1]+.95*n+.12*n*n,atk[-1]+.48*n+.045*n*n
+
+def solid_front(u):
+    return u.d.get("id") in ("rhino","obsidian_guardian")
+
+def blocked_advance(u,foes,dest):
+    """Swept contact: rhino/colossus and opponents cannot cross while moving forward."""
+    if (dest-u.x)*u.dir<=0:return dest
+    solid=solid_front(u)
+    for f in foes:
+        if f.hp<=0 or not (solid or solid_front(f)):continue
+        ahead=(f.x-u.x)*u.dir
+        if ahead<0:continue
+        # Preserve a small gap between the collision bodies; allow existing overlaps to separate.
+        gap=max(0.,ahead-u.r-f.r)
+        if (dest-u.x)*u.dir>gap:dest=u.x+u.dir*gap
+    return dest
+
 def definitions():
     out={}
     for k in ORDER[1:]:
@@ -57,7 +82,7 @@ def special(g,b,n):
     k=b.guardian_key;s=SPECS[k];phase=b.guardian_phase
     near=lambda r:[u for u in g.cats if u.hp>0 and abs(u.x-b.x)<=r]
     if k=="obsidian":
-        start=b.x;end=max(n["CAT_BASE_X"]+110,start-(180+phase*35))
+        start=b.x;end=min(start,max(g.cat_base.x+g.cat_base.r+b.r,start-(180+phase*35)))
         b.guardian_charge=(start,end,.60,set())
         b.guardian_exposed=3.0
         g.banner_say("CUIRASSA OBERTA!", "warn")
@@ -121,11 +146,19 @@ def tick(g,b,dt,n):
         for u in b.guardian_summons[:-8]:u.hp=0
     if b.guardian_charge:
         start,end,left,hit=b.guardian_charge
-        left=max(0.,left-dt);old=b.x;b.x=start+(end-start)*(1-left/.60)
-        for u in g.cats:
-            if u.hp>0 and u not in hit and b.x-65<=u.x<=old+65:
-                g.hurt(b,u,b.d["atk"]*1.55);hit.add(u)
-        if left<=0:
+        left=max(0.,left-dt);old=b.x
+        dest=start+(end-start)*(1-left/.60)
+        b.x=blocked_advance(b,g.cats,dest)
+        blocked=abs(b.x-dest)>1e-6
+        # Only the first live contact absorbs the impact. A surviving front
+        # line always ends the charge; even a lethal hit cannot resume it.
+        contacts=sorted((u for u in g.cats if u.hp>0 and u not in hit
+                         and b.x-u.r-b.r-8<=u.x<=old
+                         and u.x<=b.x+1e-6),key=lambda u:old-u.x-u.r)
+        if contacts:
+            u=contacts[0];g.hurt(b,u,b.d["atk"]*1.55);hit.add(u)
+            blocked=True
+        if left<=0 or blocked:
             b.guardian_charge=None
         else:b.guardian_charge=(start,end,left,hit)
         return

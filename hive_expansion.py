@@ -163,6 +163,17 @@ def enhance(sv,d,legend=True):
         if k=="giant" and path==0:d["legend_resist"]=.12
         if k=="killer" and path==1:d["speed"]*=1.20;d["atkcd"]*=.88
     return d
+def royal_targets(g,u,radius):
+    """Select at most two living wounded allies by lowest remaining HP fraction."""
+    return sorted((a for a in g.allies_of(u)
+                   if a is not u and 0<a.hp<a.max and abs(a.x-u.x)<radius),
+                  key=lambda a:a.hp/a.max)[:2]
+
+def royal_radius(u):
+    if u.d.get("legend_power")=="queen" and (getattr(u,"legend_hits",0)+1)%3==0:
+        return 230 if u.d.get("legend_path")==1 else 160
+    return 130
+
 def after_attack(g,u,t):
     if u.side!=0:return
     if u.d.get("lab_nectar"):u.hp=min(u.max,u.hp+u.max*u.d["lab_nectar"])
@@ -179,8 +190,11 @@ def after_attack(g,u,t):
         if t.hp>0:g.hurt(u,t,u.d["atk"]*(.65+.15*(lv-1)+(.35 if path==0 else 0)))
         g.spawn_fx("fx_slash_g",t.x,u.y-u.d["hover"],fps=14)
     elif k=="queen":
-        for ally in g.cats:
-            if abs(ally.x-u.x)<(230 if path==1 else 160):ally.hp=min(ally.max,ally.hp+ally.max*(.07+.025*(lv-1)))
+        # Reuse the same two targets as the normal royal pulse, not a second selection.
+        for ally in getattr(u,"royal_heal_targets",()):
+            if ally.hp>0:
+                ally.hp=min(ally.max,ally.hp+ally.max*(.07+.025*(lv-1)))
+        u.royal_heal_targets=()
         if path==0:g.cat_base.hp=min(g.cat_base.max,g.cat_base.hp+g.cat_base.max*.012)
         g.spawn_fx("fx_royal",u.x,u.y-u.d["hover"]-20,fps=11)
 def unlocked(sv,k):

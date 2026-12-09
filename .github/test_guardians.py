@@ -58,6 +58,19 @@ for i in range(10):
     assert key in g.sv["relic_bosses"]
     assert g.surv_next_guardian==(40+10*i)*60
     g.cats=[]
+# A high-health front line blocks the Obsidian charge even at a large timestep.
+g.start(-1,g.survival_stage());g.surv_guardians=1;g.surv_guardian_minute=40
+g.start_survival_guardian();b=g.surv_guardian;b.x=700
+front=B.Unit(g.deck[0],0);front.x=555;front.hp=front.max=1000000
+rear=B.Unit(g.deck[0],0);rear.x=420;rear.hp=rear.max=1000000
+g.cats=[rear,front];tower_hp=g.cat_base.hp
+S.special(g,b,vars(B));S.tick(g,b,.6,vars(B))
+assert b.guardian_charge is None and b.x>=front.x+front.r+b.r-1e-6
+assert front.hp<front.max and rear.hp==rear.max and g.cat_base.hp==tower_hp
+# Killing the blocking bee still ends the same charge.
+b.x=700;front.hp=1;S.special(g,b,vars(B));S.tick(g,b,.6,vars(B))
+assert front.hp<=0 and b.guardian_charge is None and b.x>=front.x+front.r+b.r-1e-6
+assert rear.hp==rear.max and g.cat_base.hp==tower_hp
 assert "eternity" in g.sv["relic_bosses"]
 assert len(g.sv["relics"])>0 and len(set(g.sv["relics"]))==len(g.sv["relics"])
 pygame.quit()

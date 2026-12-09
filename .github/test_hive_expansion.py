@@ -111,6 +111,49 @@ for key,(boss,land,rank,pol,frag,_,_) in X.MYTHIC_TRIALS.items():
     assert X.rarity(save,key,"legend")=="mythic" and X.weight(save,key)==2
     assert not X.awaken(save,key,B.MAX_LV,5)
     assert B.BEE_BY_KEY[key]["rarity"]=="legend"
+# Royal healing: exactly two lowest HP percentages, no self, dead or full targets.
+from types import SimpleNamespace as NS
+def bee(hp,maximum,x=0):
+    return NS(hp=hp,max=maximum,x=x,y=200,side=0,d={"hover":20})
+class HealProbe:
+    def __init__(self,cats):self.cats=cats;self.cat_base=NS(hp=50,max=100)
+    def allies_of(self,u):return self.cats
+    def deal(self,*a,**kw):pass
+    def splash(self,*a,**kw):pass
+    def spawn_fx(self,*a,**kw):pass
+queen=bee(10,100);low=bee(100,1000);second=bee(20,100);third=bee(30,100);full=bee(100,100);dead=bee(0,100);far=bee(1,100,150)
+probe=HealProbe([queen,third,full,dead,second,low,far])
+B._a_royal(probe,queen,third,True,0,200)
+assert (low.hp,second.hp,third.hp,queen.hp,full.hp,dead.hp,far.hp)==(160,26,30,10,100,0,1)
+# The mythic third strike may reach farther, but must never heal a third ally.
+queen.d.update(legend_power="queen",legend_level=1,legend_path=1)
+queen.legend_hits=2
+low.hp=100;second.hp=20
+B._a_royal(probe,queen,third,True,0,200)
+X.after_attack(probe,queen,third)
+assert math.isclose(low.hp,230) and math.isclose(far.hp,8)
+assert (second.hp,third.hp,queen.hp,dead.hp)==(20,30,10,0)
+# Catalogues and quests must be translated before rendering and wrapping.
+L.set_language("en")
+for bee in B.BEE_UNITS:
+    assert L.tr(bee["name"])!=bee["name"],bee["name"]
+    assert L.tr(bee["desc"])!=bee["desc"],bee["desc"]
+for mission in B.MISSIONS+B.DAILY_POOL+B.WEEKLY_POOL:
+    assert L.tr(mission["text"])!=mission["text"],mission["text"]
+for stage in B.STAGES:
+    assert L.tr(stage["name"])!=stage["name"],stage["name"]
+for bee,branches in B.evolution.BRANCHES.items():
+    for spec in branches.values():
+        for field in ("skill","limit"):
+            assert L.tr(spec[field])!=spec[field],(bee,field,spec[field])
+for event in B.EVENT_GOALS.values():
+    assert L.tr(event[0])!=event[0],event
+assert L.tr("Premi: 300 mel + 5 pol·len")=="Reward: 300 honey + 5 pollen"
+assert L.tr("Llegendària · Suport")=="Legendary · Support"
+assert L.tr("Diàries (3)")=="Daily (3)"
+L.set_language("ca")
+assert L.tr("Derrota 60 enemics")=="Derrota 60 enemics"
+
 # Render the menus and intro using the real assets and UI functions.
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 out=Path("/tmp/battlebees-expansion");out.mkdir(exist_ok=True)
@@ -122,12 +165,37 @@ g.sv["relics"]=["wax","shell","root"];g.sv["relic_equip"]=["wax","shell","root"]
 g.sv["conquest"]={"meadow":1};g.sv["chronicles"]=["meadow"];g.sv["progress"]=24
 for lang in ("ca","en"):
     L.set_language(lang)
-    for state in ("language","title","options","conquest","living_hive","laboratory","legends","equip","upgrade","chronicles","relics","tutorial"):
+    for state in ("language","title","options","stages","conquest","living_hive","laboratory","legends","equip","upgrade","chronicles","relics","missions","bestiary","shop","news","hive","tutorial"):
         g._go(state);g.draw();pygame.image.save(B.screen,str(out/(lang+"-"+state+".png")))
+    for tab in ("daily","weekly","hist"):
+        g._go("missions");g.mtab=tab;g.draw()
+        pygame.image.save(B.screen,str(out/(lang+"-missions-"+tab+".png")))
+    g._go("bestiary");g.btab="bees";g.codex_detail="honey";g.codex_form=0;g.codex_mutation=0;g.draw()
+    pygame.image.save(B.screen,str(out/(lang+"-bee-description.png")))
     g.open_relic_detail("wax");g.draw();pygame.image.save(B.screen,str(out/(lang+"-relic-detail.png")))
     g.start_chapter("meadow");g.dlg["i"]=1;g.dlg["full"]=True;g.draw();pygame.image.save(B.screen,str(out/(lang+"-chapter.png")))
     g.story_kind="intro";g.intro_i=0;g.intro_t=6.;g.intro_full=True;g._go("intro");g.draw()
     pygame.image.save(B.screen,str(out/(lang+"-story.png")))
+# Both capsules record the exact shard award without changing the loot rolls.
+g.sv["owned"]={b["key"]:B.MAX_LV for b in B.BEE_UNITS}
+g.sv["mel"]=100000;g.sv["pollen"]=10000
+for lang in ("ca","en"):
+    L.set_language(lang)
+    for ci in (0,1):
+        for weekend in (False,True):
+            g.event_on=lambda eid,weekend=weekend: eid=="weekend" and weekend
+            for n in (1,10):
+                before=g.sv["frag"];g.open_capsules(ci,n);c=g.cap
+                results=c["results"] if n>1 else [(c["key"],c["res"])]
+                expected=[B.FRAG_GAIN[B.BEE_BY_KEY[k]["rarity"]]*(2 if weekend else 1) for k,res in results]
+                assert c["fragment_gains"]==expected and g.sv["frag"]-before==sum(expected)
+                if n==1:c["bt"]=.5
+                else:c["it"]=.8
+                g.draw()
+                if n==10:g.cap_skip_all();g.draw()
+                pygame.image.save(B.screen,str(out/(f"{lang}-amber-{ci}-{n}-{weekend}.png")))
+    g._go("base");g.draw()
+    pygame.image.save(B.screen,str(out/(lang+"-fragment-counter.png")))
 L.set_language("ca")
 import legend_art
 for key in X.LEGENDS:
