@@ -8840,10 +8840,12 @@ def _a_royal(g, u, t, unit, tx, ty):
     g.deal(u, t, 1.0, "fx_hit")
     g.spawn_fx("fx_royal", tx, u.y + 6, fps=11)
     g.splash(u, tx, 110, 0.7, exclude=t)
-    for a in g.allies_of(u):
-        if a is not u and abs(a.x - u.x) < 130 and a.hp > 0:
-            a.hp = min(a.max, a.hp + a.max * 0.06)
-            g.spawn_fx("fx_heal", a.x, a.y - a.d["hover"] - 40)
+    targets=expansion.royal_targets(g,u,expansion.royal_radius(u))
+    u.royal_heal_targets=tuple(targets) if u.d.get("legend_power")=="queen" else ()
+    for a in targets:
+        if abs(a.x-u.x)<130:
+            a.hp=min(a.max,a.hp+a.max*.06)
+            g.spawn_fx("fx_heal",a.x,a.y-a.d["hover"]-40)
 
 
 def _a_claw(g, u, t, unit, tx, ty):
