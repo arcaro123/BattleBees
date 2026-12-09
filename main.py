@@ -4083,6 +4083,8 @@ import relics
 import localization as loc
 import hive_expansion as expansion
 import legend_art
+import hive_ui
+import admin_lab
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -5982,7 +5984,9 @@ class GameUI:
             a = min(1.0, f[1] / 0.6)
             txt(f[0], W - 12, 52 + (1 - a) * -6 + k * 22, FONT, (min(255, int(250 * a + 40)), min(255, int(236 * a + 30)), min(255, int(150 * a + 20))), right=True)
         if back:
-            self.ui_button(pygame.Rect(10, H - 42, 70, 36), "<", lambda: self.go(back_to), font=FONT_B)
+            target=hive_ui.PARENT.get(self.state,back_to) if back_to=="base" else back_to
+            if admin_lab.active(self) and self.state not in ("admin","play"):target="admin"
+            self.ui_button(pygame.Rect(8,H-45,80,42),"<",lambda:self.go(target),font=FONT_B)
         if self.toast[1] > 0:
             txt(self.toast[0], W // 2, H - 24, FONT, (250, 236, 180), center=True)
 
@@ -6525,6 +6529,7 @@ class GameUI:
         self.dlg_finish()
 
     def draw_pause(self):
+        if admin_lab.active(self):return admin_lab.pause(self,globals())
         veil = pygame.Surface((W, H), pygame.SRCALPHA)
         veil.fill((0, 0, 0, 170))
         screen.blit(veil, (0, 0))
@@ -6635,7 +6640,7 @@ class GameUI:
             txt(self.toast[0], W // 2, H - 24, FONT, (250, 236, 180), center=True)
 
     def draw_conquest(self):expansion.draw_conquest(self,globals())
-    def draw_living_hive(self):expansion.draw_hive(self,globals())
+    def draw_living_hive(self):hive_ui.draw_living(self,globals())
     def draw_laboratory(self):expansion.draw_lab(self,globals())
     def draw_legends(self):expansion.draw_legends(self,globals())
     def draw_chronicles(self):expansion.draw_chronicles(self,globals())
@@ -6710,72 +6715,15 @@ class GameUI:
         if self.state in ("relics","relic_detail") and relics.toggle(self.sv,key):
             sfx("click");self.save()
 
-    def draw_base(self):
-        self.chrome("Base del Rusc", back=True, theme="base", back_to="title")
-        for i, (label, st) in enumerate((("Comença!!", "stages"), ("Millora", "upgrade"), ("Equipa", "equip"), ("Rusc", "hive"))):
-            self.ui_button(pygame.Rect(24, 60 + i * 60, 350, 52), label, lambda s=st: self.go(s), font=FONT_M,
-                           kind="primary" if st == "stages" else "normal")
-        for j,(ca,en,st) in enumerate((("Relíquies","Relics","relics"),("Conquesta","Conquest","conquest"),("Rusc viu","Living hive","living_hive"),("Laboratori","Laboratory","laboratory"),("Mítiques","Mythics","legends"),("Cròniques","Chronicles","chronicles"))):
-            self.ui_button(pygame.Rect(400,60+j*57,145,48),expansion.L(ca,en),lambda st=st:self.go(st),True,FONT_S)
-        tray = pygame.Rect(24, 306, 360, 146)
-        pygame.draw.rect(screen, C_BORDER, tray.inflate(4, 4))
-        pygame.draw.rect(screen, C_WOOD, tray)
-        pygame.draw.rect(screen, C_WOOD_L, (tray.x, tray.y, tray.w, 3))
-        # missions
-        r = pygame.Rect(32, 316, 82, 126)
-        self.card(r)
-        pygame.draw.rect(screen, (214, 204, 170), (r.x + 22, r.y + 14, 38, 48))
-        pygame.draw.rect(screen, C_BORDER, (r.x + 22, r.y + 14, 38, 48), 2)
-        for k in range(4):
-            pygame.draw.rect(screen, (150, 70, 60), (r.x + 27, r.y + 23 + k * 10, 5, 4))
-            pygame.draw.rect(screen, (90, 84, 76), (r.x + 36, r.y + 24 + k * 10, 18, 3))
-        txt("Missions", r.centerx, r.bottom - 22, FONT_S, C_TXT, center=True)
-        self.btn(r, lambda: self.go("missions"))
-        n = self.claimable() + self.daily_claimable()
-        if n:
-            pygame.draw.circle(screen, C_RED, (r.right - 8, r.y + 10), 12)
-            txt(str(n), r.right - 8, r.y + 10, FONT_S, (255, 255, 255), center=True, shadow=False)
-        for i, cap in enumerate(CAPSULES):
-            r = pygame.Rect(120 + i * 86, 316, 82, 126)
-            self.card(r, "rare" if i else "common")
-            draw_amber(r.centerx, r.y + 50, 26, cap["top"])
-            cur, cost = cap["cost"]
-            txt("Càpsula" if i == 0 else "Reial", r.centerx, r.bottom - 36, FONT_S, C_TXT, center=True)
-            txt(f"{cost} {'mel' if cur == 'mel' else 'pol'}", r.centerx, r.bottom - 16, FONT_S, C_GOLD, center=True)
-            self.btn(r, lambda: self.go("capsules"))
-        r = pygame.Rect(292, 316, 82, 126)
-        self.card(r)
-        draw_stall(r.centerx, r.y + 50, 26)
-        txt("Botiga", r.centerx, r.bottom - 22, FONT_S, C_TXT, center=True)
-        self.btn(r, lambda: self.go("shop"))
-        nev = len(self.active_events())
-        nb = pygame.Rect(560, 56, 400, 40)
-        self.ui_button(nb, "NOTÍCIES I ESDEVENIMENTS (%d)" % nev, lambda: self.go("news"), True, FONT)
-        if nev:
-            pygame.draw.circle(screen, C_RED, (nb.right - 6, nb.y + 4), 11)
-            txt(str(nev), nb.right - 6, nb.y + 4, FONT_S, (255, 255, 255), center=True, shadow=False)
-        bub = pygame.Rect(560, 108, 400, 130)
-        pygame.draw.rect(screen, C_BORDER, bub.inflate(6, 6))
-        pygame.draw.rect(screen, (66, 80, 76), bub)
-        pygame.draw.rect(screen, (150, 170, 160), bub, 2)
-        pygame.draw.polygon(screen, (66, 80, 76), [(700, 238), (760, 238), (750, 274)])
-        pygame.draw.lines(screen, (150, 170, 160), False, [(700, 238), (750, 274), (760, 238)], 2)
-        for i, line in enumerate(TIPS[self.tip]):
-            txt(line, bub.centerx, bub.y + 28 + i * 32, FONT, C_TXT, center=True)
-        key = "queen" if "queen" in self.sv["owned"] else "honey"
-        frames = evolution_art.frames(IMG,key,evolution.active(self.sv,key),self.sv.get("mut",{}).get(key))
-        big = fit(anim_img(frames, self.anim, 6), 560, 330)
-        screen.blit(big, big.get_rect(center=(770, 372 + math.sin(self.anim * 2) * 6)))
-        bx = 92
-        extra = [(lambda x, y: draw_house(x, y, 13), lambda: self.go("skins"), 0)]
-        if self.sv["captured"]:
-            extra.append((lambda x, y: draw_cage(x, y, 13), lambda: self.go("rescue"), len(self.sv["captured"])))
-        if self.sv["progress"] >= MAIN_STAGES:
-            extra.append((lambda x, y: draw_paw(x, y, 13), lambda: self.go("tame"), 0))
-        for fn, act, bd in ((lambda x, y: draw_book(x, y, 13, C_DARK), lambda: self.go("bestiary"), 0),
-                            (lambda x, y: draw_gift(x, y, 12), self.claim_gift, 1 if self.gift_ready() else 0)) + tuple(extra):
-            self.icon_button(pygame.Rect(bx, H - 42, 50, 36), fn, act, bd)
-            bx += 58
+    def draw_base(self):hive_ui.draw_base(self,globals())
+    def draw_battle_menu(self):hive_ui.draw_group(self,globals(),"battle_menu")
+    def draw_army_menu(self):hive_ui.draw_group(self,globals(),"army_menu")
+    def draw_hive_menu(self):hive_ui.draw_group(self,globals(),"hive_menu")
+    def draw_market_menu(self):hive_ui.draw_group(self,globals(),"market_menu")
+
+    def draw_admin(self):admin_lab.draw(self,globals())
+    def enter_admin(self):admin_lab.enter(self,globals())
+    def exit_admin(self):admin_lab.exit(self,globals())
 
     def draw_stages(self):
         self.chrome("Comença: tria nivell", theme="stages")
@@ -7337,6 +7285,8 @@ class GameUI:
 
     def draw_options(self):
         self.chrome("Opcions", theme="options", back_to="title")
+        self.ui_button(pygame.Rect(22,76,200,48),"Mode admin",self.enter_admin,not admin_lab.active(self),FONT)
+        txt("Banc de proves local",122,133,FONT_S,C_TXT,center=True)
         o = self.sv["opts"]
         txt("Idioma",870,84,FONT,C_GOLD,center=True)
         self.ui_button(pygame.Rect(784,114,172,46),"Català",lambda:self.choose_language("ca"),o.get("language")!="ca",FONT)
@@ -8976,7 +8926,7 @@ class Game(GameUI):
 
     # --- utilitats generals
     def save(self):
-        if not self.headless:
+        if not self.headless and not admin_lab.active(self):
             write_save(self.sv)
 
     def go(self, state):
@@ -9605,6 +9555,7 @@ class Game(GameUI):
         return False
 
     def abandon(self):
+        if admin_lab.active(self):self._go("admin");return
         if self.stage.get("conquest"):
             self.paused=False;return self.finish(False)
         if self.stage.get("survival") or (self.stage.get("boss") and not self.headless):
@@ -9875,6 +9826,7 @@ class Game(GameUI):
             self.money -= cost
             self.relic_deployments=0 if cost==0 else self.relic_deployments+1
             d = expansion.enhance(self.sv,evolution.permanent(d0,self.sv["owned"].get(d0["key"],1),self.sv,MUTATIONS,EVO_MULT))
+            d=admin_lab.adjust(d,self)
             self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd")) * (1-self.relic_bonus("cd"))
             spotlight = 1.25 if d["key"] in self.spot else 1.0
             d["hp"] *= spotlight * (1.08 if self.synergy() else 1.0) * (1+self.relic_bonus("hp"))
@@ -10221,6 +10173,10 @@ class Game(GameUI):
 
     def update_level(self, dt):
         st = self.stage
+        if st.get("admin_arena"):
+            if self.surv_guardian is not None:self.update_survival_guardian(dt)
+            self.banner[1]=max(0.,self.banner[1]-dt);self.flash=max(0.,self.flash-dt)
+            return
         if st.get("defense"):
             self.defense_wave-=dt
             if self.defense_wave<=0 and len(self.enemies)<st["cap"]:
@@ -10485,6 +10441,9 @@ class Game(GameUI):
         self.dmg_by, self.spawned_by = {}, {}
 
     def finish(self, win):
+        if admin_lab.active(self):
+            self._battle_finished=True;self._go("admin")
+            self.say("Prova completada: victòria" if win else "Prova completada: derrota");return
         if getattr(self,"_battle_finished",False):
             return
         self._battle_finished = True
@@ -10791,7 +10750,7 @@ class Game(GameUI):
         elif self.enemy_base.hp <= 0 and not self.stage.get("survival") and not self.stage.get("defense"):
             self.finish(True)
         elif self.cat_base.hp <= 0:
-            if not self.headless and self.continues < CONT_MAX:
+            if not self.headless and not admin_lab.active(self) and self.continues < CONT_MAX:
                 self.cont_prompt = True
                 sfx("lose")
             else:
@@ -11353,6 +11312,8 @@ async def _main_inner():
                         g.toggle_opt("fullscreen")
                     elif g.trans:
                         pass                     # com amb el ratolí: res durant les transicions
+                    elif ev.key==pygame.K_F8 and admin_lab.active(g):
+                        g._go("admin")
                     elif g.state in ("intro", "tutorial"):
                         g.story_key(ev.key)
                     elif g.state == "dialogue" and ev.key == pygame.K_ESCAPE:
@@ -11365,14 +11326,17 @@ async def _main_inner():
                         if g.state == "play":
                             g.toggle_pause()
                         elif ev.key == pygame.K_ESCAPE:
-                            if g.state in ("capsule_open", "capsule_multi"):
+                            if admin_lab.active(g):
+                                if g.state=="admin":g.exit_admin()
+                                else:g._go("admin")
+                            elif g.state in ("capsule_open", "capsule_multi"):
                                 g.go("capsules")
                             elif g.state == "base" or g.state in ("stats", "options", "help"):
                                 g.go("title")
                             elif g.state == "newbee":
                                 g.go(g.newbee[1])
                             elif g.state not in ("title", "win", "lose", "language"):
-                                g.go("base")
+                                g.go(hive_ui.PARENT.get(g.state,"base"))
                     elif g.state == "dialogue" and ev.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_RIGHT):
                         g.dlg_advance()
                     elif g.state == "play" and not g.paused and not g.modal:
