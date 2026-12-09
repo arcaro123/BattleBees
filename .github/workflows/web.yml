@@ -19,9 +19,10 @@ jobs:
       - name: Validar el motor, la progressió i les pantalles
         run: |
           pip install pygame-ce Pillow
+          python .github/bake_evolutions.py
+          # Evolution baking also generates a legacy Titan atlas; install approved art last.
           python .github/install_approved_bosses.py
           python .github/test_classic_titan.py
-          python .github/bake_evolutions.py
           python .github/test_battle_speed.py
           python .github/test_background_clock.py
           node .github/test_background_clock.js
