@@ -89,6 +89,11 @@ def make_stage(sv,key,stages):
     s["conquest"]=key;s["name"]=L(row[4],row[5])
     s["base_hp"]=int(s["base_hp"]*(1+.18*rank))
     s["mult"]*=1+.12*rank;s["amult"]=s.get("amult",1.)*(1+.10*rank)
+    if rank:
+        s["defense"]=90+30*(rank-1)
+        s["defense_pool"]=tuple(dict.fromkeys(e[0] for e in s["spawns"])) or ("ant","spider")
+        s["base_hp"]=10**9
+        s["spawns"]=[];s["events"]=[]
     return i,s
 def conquest_win(sv,key):
     ranks=sv.setdefault("conquest",{});old=ranks.get(key,0)
