@@ -4082,6 +4082,7 @@ from battle_clock import STEP, advance_battle, active as battle_active
 import relics
 import localization as loc
 import hive_expansion as expansion
+import legend_art
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -5597,6 +5598,8 @@ class Unit:
                 g.puff(x - 6, self.y, (196, 178, 140), 6)
                 g.add_shake(0.05)
             self.last_fr = fr
+        if self.d.get("legend_power"):
+            img=legend_art.frame(img,self.d["legend_power"],self.d.get("legend_path",-1))
         rect = img.get_rect(midbottom=(x, yb))
         screen.blit(img, rect)
         if self.d.get("legend_power"):
