@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc]
+    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin]
   workflow_dispatch:
 
 concurrency:
@@ -41,6 +41,7 @@ jobs:
           python .github/test_guardians.py
           python .github/bake_adaptive_audio.py
           python .github/test_hive_expansion.py
+          python .github/test_admin_lab.py
           python .github/test_render_performance.py
           set -o pipefail
           python .github/test_evolution.py | tee /tmp/battlebees-evolution-preview.log
@@ -57,6 +58,7 @@ jobs:
             /tmp/battlebees-new-bosses
             /tmp/battlebees-approved-bosses
             /tmp/battlebees-expansion
+            /tmp/battlebees-admin
             /tmp/battlebees-audio
       - name: Compilar a WebAssembly
         run: |
