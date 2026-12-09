@@ -15,7 +15,7 @@ def enter(g,n):
     loc.set_language("ca")
     g.admin_tab="abelles";g.admin_bee=0;g.admin_enemy=0;g.admin_boss=0;g.admin_stage=0
     g.admin_level=n["MAX_LV"];g.admin_hp=1.;g.admin_atk=1.;g.admin_enemy_hp=1.;g.admin_enemy_atk=1.
-    g.admin_return=False
+    g.admin_target_bee=None
     g._go("admin")
 def exit(g,n):
     if getattr(g,"admin_original",None) is None:return
@@ -42,7 +42,7 @@ def max_profile(g,n):
     g.sv["chronicles"]=list(X.LAND);g.sv["deck"]=X.fit_deck(g.sv,list(n["BEE_BY_KEY"])[:6],6)
     g.say("Perfil de proves complet.")
 def set_bee(g,n):
-    key=selected(g,n);g.sv["owned"][key]=g.admin_level
+    key=selected(g,n);g.admin_target_bee=key;g.sv["owned"][key]=g.admin_level
     g.sv["deck"]=X.fit_deck(g.sv,[key]+[k for k in g.sv["deck"] if k!=key],g.deck_size)
 def launch(g,n,mode):
     if not active(g):return
@@ -63,7 +63,6 @@ def launch(g,n,mode):
             g.start_survival_guardian()
         elif mode=="enemic":g.spawn_enemy(enemy(g,n))
     g.wallet=n["WALLET_MAX"];g.money=g.max_money
-    g.admin_return=True
 def live(g,n,action):
     if not active(g) or g.state!="play":return
     if action=="diners":g.wallet=n["WALLET_MAX"];g.money=g.max_money
@@ -81,7 +80,7 @@ def live(g,n,action):
         for u in g.enemies:u.hp=0
     elif action=="victoria":g.finish(True)
 def adjust(d,g,enemy=False):
-    if active(g):
+    if active(g) and (enemy or d.get("key")==g.admin_target_bee):
         d["hp"]*=g.admin_enemy_hp if enemy else g.admin_hp
         d["atk"]*=g.admin_enemy_atk if enemy else g.admin_atk
     return d
