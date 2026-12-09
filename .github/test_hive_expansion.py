@@ -119,7 +119,7 @@ g.sv["relic_bosses"]=["amber"];g.sv["conquest"]={"mine":3}
 assert X.awaken(g.sv,"giant",B.MAX_LV,g.deck_size);assert X.train_legend(g.sv,"giant");assert X.choose_path(g.sv,"giant",0)
 assert X.upgrade_room(g.sv,"study");assert X.research_gene(g.sv,"shell")
 g.sv["relics"]=["wax","shell","root"];g.sv["relic_equip"]=["wax","shell","root"];g.sv["relic_levels"]={"wax":3,"shell":1,"root":1}
-g.sv["conquest"]={"meadow":1};g.sv["chronicles"]=["meadow"]
+g.sv["conquest"]={"meadow":1};g.sv["chronicles"]=["meadow"];g.sv["progress"]=24
 for lang in ("ca","en"):
     L.set_language(lang)
     for state in ("language","title","options","conquest","living_hive","laboratory","legends","equip","upgrade","chronicles","relics","tutorial"):
