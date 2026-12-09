@@ -1,15 +1,25 @@
 """Survival boss atlas playback; no image processing during battles."""
-import math,pygame
+import math,pygame,hashlib
+from render_cache import BoundedCache
+_VEIL=BoundedCache(24)
 from survival_bosses import SPECS,ORDER
 W,H,N=260,210,16
 ROWS=("idle","walk","attack","charge","death")
 def load(asset_path):
     result={}
+    _VEIL.clear()
     for k in ORDER[1:]:
         a=pygame.image.load(asset_path("guardian_"+k+".png")).convert_alpha()
         assert a.get_size()==(W*N,H*len(ROWS))
+        unique={}
         for j,row in enumerate(ROWS):
-            result["guardian_"+k+"_"+row]=[a.subsurface((i*W,j*H,W,H)).copy() for i in range(N)]
+            frames=[]
+            for i in range(N):
+                f=a.subsurface((i*W,j*H,W,H))
+                digest=hashlib.sha256(pygame.image.tobytes(f,"RGBA")).digest()
+                if digest not in unique:unique[digest]=f.copy()
+                frames.append(unique[digest])
+            result["guardian_"+k+"_"+row]=frames
         frames=result["guardian_"+k+"_idle"];eid=SPECS[k]["id"]
         result["enemy_"+eid]=frames
         result["esil_"+eid]=pygame.mask.from_surface(frames[0]).to_surface(setcolor=(18,14,12,255),unsetcolor=(0,0,0,0))
@@ -29,7 +39,9 @@ def draw(u,g,n):
     i=max(0,min(N-1,i))
     frame=im["guardian_"+k+"_"+row][i]
     if u.guardian_veil>0:
-        frame=frame.copy();frame.set_alpha(66)
+        if frame not in _VEIL:
+            faded=frame.copy();faded.set_alpha(66);_VEIL[frame]=faded
+        frame=_VEIL[frame]
     sh=n["shadow_img"](130);screen.blit(sh,sh.get_rect(center=(u.x,u.y)))
     rect=frame.get_rect(midbottom=(u.x,u.y-u.d["hover"]+3))
     screen.blit(frame,rect);u.last_img,u.last_c=frame,rect.center

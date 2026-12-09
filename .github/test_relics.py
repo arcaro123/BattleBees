@@ -6,9 +6,18 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import pygame,main as B,relics as R
 sv=B.default_save();assert len(R.CAT)==20 and R.effects(sv).get("attack",0)==0
 sv["progress"]=24;sv["surv_best"]=1200;sv["stats"]["kills"]=2500
-R.migrate(sv);assert len(sv["relics"])==14
-for k in R.BOSS_NAMES:R.record_boss(sv,k)
-assert len(sv["relics"])==20 and not R.record_boss(sv,"amber")
+R.migrate(sv);assert not sv["relics"]
+import random
+rng=random.Random(137)
+for _ in range(500):R.roll(sv,"boss",rng)
+assert len(sv["relics"])==20 and len(set(sv["relics"]))==20 and sv["relic_dust"]>0
+assert not R.record_boss(sv,"amber",rng)
+assert "amber" in sv["relic_bosses"]
+before=sv["relic_dust"];cost=R.upgrade_cost(sv,"wax")
+assert R.upgrade(sv,"wax") and sv["relic_dust"]==before-cost and sv["relic_levels"]["wax"]==2
+for _ in range(3):assert R.upgrade(sv,"wax")
+assert not R.upgrade(sv,"wax")
+assert not R.upgrade(sv,"invalid")
 for k in ("amber","eternity","void"):assert R.toggle(sv,k)
 assert not R.toggle(sv,"armor")
 assert math.isclose(R.effects(sv)["hp"],.60)
