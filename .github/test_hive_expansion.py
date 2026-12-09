@@ -196,6 +196,17 @@ for lang in ("ca","en"):
                 pygame.image.save(B.screen,str(out/(f"{lang}-amber-{ci}-{n}-{weekend}.png")))
     g._go("base");g.draw()
     pygame.image.save(B.screen,str(out/(lang+"-fragment-counter.png")))
+# The visible study-room example matches the actual reward thresholds.
+g.sv["hive_rooms"]={"harvest":3,"study":3,"guard":2}
+g.sv["hive_jobs"]={"harvest":0,"study":9,"guard":0}
+g.sv["hive_active"]=True
+for kills,wins,reward in [(34,True,0),(35,True,27),(70,True,54),(105,True,81),(140,True,108),(210,True,108),(140,False,0)]:
+    before=g.sv["frag"]
+    assert X.research_reward(g.sv,kills,wins)==reward
+    assert g.sv["frag"]-before==reward
+for lang in ("ca","en"):
+    L.set_language(lang);g._go("living_hive");g.draw()
+    pygame.image.save(B.screen,str(out/(lang+"-living-hive-rules.png")))
 L.set_language("ca")
 import legend_art
 for key in X.LEGENDS:
