@@ -6187,13 +6187,18 @@ class GameUI:
         for i, d in enumerate(self.deck):
             r = self.btn_units[i]
             hov = r.collidepoint(mp)
-            bd = evolution.permanent(d,self.sv["owned"].get(d["key"],1),self.sv,MUTATIONS,EVO_MULT)
+            bd = expansion.enhance(self.sv,evolution.permanent(d,self.sv["owned"].get(d["key"],1),self.sv,MUTATIONS,EVO_MULT))
             total_cd = bd["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd")) * (1-self.relic_bonus("cd"))
-            self.unit_slot(r, fit(evolution_art.icon(IMG,self.sv,d["key"]), 72, 40), str(i + 1), self.bee_price(d), self.cds[i],
+            icon=evolution_art.icon(IMG,self.sv,d["key"])
+            if bd.get("legend_power"):icon=legend_art.frame(icon,d["key"],bd.get("legend_path",-1))
+            self.unit_slot(r, fit(icon, 72, 40), str(i + 1), self.bee_price(d), self.cds[i],
                            self.cds[i] / max(0.01, total_cd), hov)
             if bd.get("branch"):
                 col=evolution.BRANCHES[d["key"]][bd["branch"]]["color"]
                 pygame.draw.line(screen,col,(r.x+24,r.y+4),(r.right-8,r.y+4),3)
+            if bd.get("legend_power"):
+                pygame.draw.rect(screen,RAR_COL["mythic"],r,2,border_radius=5)
+                rar_icon(r.right-12,r.y+12,"mythic",5)
             if hov:
                 tip = (d, r)
         wd = self.wild
