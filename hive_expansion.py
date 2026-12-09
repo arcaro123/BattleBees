@@ -26,7 +26,7 @@ MUTATIONS={
 JOBS=("harvest","study","guard")
 def L(ca,en):return en if loc.LANG=="en" else ca
 def defaults():
-    return dict(conquest={},legend_awakened=[],lab_genes={},hive_jobs={"harvest":2,"study":1,"guard":1},chronicles=[])
+    return dict(conquest={},legend_awakened=[],lab_genes={},hive_jobs={"harvest":2,"study":1,"guard":1},hive_active=False,chronicles=[])
 def migrate(sv,catalog,cap):
     raw=sv.get("conquest",{})
     sv["conquest"]={k:max(0,min(3,v)) for k,v in raw.items() if k in LAND and isinstance(v,int) and v>0} if isinstance(raw,dict) else {}
@@ -63,7 +63,7 @@ def enhance(sv,d,legend=True):
     elif gene=="swift":d["speed"]*=1.15
     elif gene=="nectar":d["lab_nectar"]=True
     if legend and k in sv.get("legend_awakened",[]):
-        d["legend_power"]=k;d["hp"]*=1.25;d["atk"]*=1.15;d["scale"]=max(1.15,d.get("scale",1.0));d["cd"]*=1.35
+        d["legend_power"]=k;d["hp"]*=1.25;d["atk"]*=1.15;d["scale"]=max(1.15,d.get("scale") or 1.0);d["cd"]*=1.35
     return d
 def after_attack(g,u,t):
     if u.side!=0:return
@@ -99,12 +99,13 @@ def bonuses(sv):
     out=defaultdict(float)
     for k,rank in sv.get("conquest",{}).items():
         if k in LAND:out[LAND[k][6]]+=LAND[k][7]*rank
-    out["income"]+=sv.get("hive_jobs",{}).get("harvest",0)*.01
-    out["base_hp"]+=sv.get("hive_jobs",{}).get("guard",0)*.015
+    if sv.get("hive_active"):
+        out["income"]+=sv.get("hive_jobs",{}).get("harvest",0)*.01
+        out["base_hp"]+=sv.get("hive_jobs",{}).get("guard",0)*.015
     return dict(out)
 def job_move(sv,job):
     jobs=sv["hive_jobs"];other=JOBS[(JOBS.index(job)+1)%3]
-    if jobs[job]>0:jobs[job]-=1;jobs[other]+=1;return True
+    if jobs[job]>0:jobs[job]-=1;jobs[other]+=1;sv["hive_active"]=True;return True
     return False
 def research_reward(sv,kills,win):
     # Materials come from completed battles, never from an unattended timer.
@@ -147,7 +148,7 @@ def draw_hive(g,n):
         txt(str(g.sv["hive_jobs"][job])+"/4",r.centerx,r.y+258,font,gold,center=True)
         n["txt_fit"](L(desc,descen),r.centerx,r.y+288,r.w-20,(small,),fg,center=True)
         g.ui_button(pygame.Rect(r.x+20,r.bottom-42,r.w-40,30),L("Mou una al següent grup","Move one to next group"),lambda job=job:g.move_worker(job),g.sv["hive_jobs"][job]>0,small)
-    txt(L("Assigna les quatre obreres. No cal deixar el joc obert.","Assign all four workers. No need to leave the game open."),W//2,460,small,fg,center=True)
+    txt(L("Mou una obrera per activar els avantatges. No cal deixar el joc obert.","Move a worker to activate bonuses. No need to leave the game open."),W//2,460,small,fg,center=True)
 def draw_lab(g,n):
     import pygame
     screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"];W=n["W"]
