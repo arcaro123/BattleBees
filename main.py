@@ -5517,6 +5517,7 @@ class Unit:
         target, best = None, 1e9
         tank_t, tank_best = None, 1e9
         for f in foes:
+            if f.hp<=0:continue
             dist = abs(f.x - self.x) - f.r - self.r
             if dist <= rng:
                 if dist < best:
@@ -5541,7 +5542,9 @@ class Unit:
             self.moving = False
         else:
             self.moving = True
-            self.x += self.dir * self.d["speed"] * dt * (0.55 if self.slow_t > 0 else 1.0) * g.weather_speed(self.side)
+            dest=self.x+self.dir*self.d["speed"]*dt*(0.55 if self.slow_t>0 else 1.0)*g.weather_speed(self.side)
+            self.x=guardians.blocked_advance(self,foes,dest)
+            self.moving=abs(self.x-dest)<1e-6
 
     def draw(self, g):
         if self.d.get("id")=="eternal_guardian":
@@ -5571,6 +5574,8 @@ class Unit:
         if self.lunge > 0:
             off = self.dir * amp * math.sin(math.pi * (1 - self.lunge / self.lunge_len))
         x = self.x + off
+        if guardians.solid_front(self):
+            x=guardians.blocked_advance(self,g.foes_of(self),x)
         sh = shadow_img(int(self.r * 2.4))
         screen.blit(sh, sh.get_rect(center=(x, self.y)))
         img = frames[fr]
@@ -6162,6 +6167,7 @@ class GameUI:
             else:
                 left = max(0,int(self.surv_next_guardian-self.time+0.999))
                 txt_fit(f"{guardians.SPECS[guardians.next_key(self.surv_guardians)]['name']} en {left//60}:{left%60:02d}",W//2+45,54,390,(FONT_S,),C_GOLD,center=True)
+                if self.surv_guardians:txt(expansion.L("Nivell d’amenaça ","Threat level ")+str(self.surv_guardians+1),W//2+45,72,FONT_S,C_RED,center=True)
             for speed, r in enumerate(self.btn_surv_speeds, 1):
                 active = speed == self.speed
                 button(r, C_PRI if active else C_BTN)
@@ -8936,6 +8942,7 @@ class Game(GameUI):
         self.surv_guardian_windup = 0.0
         self.surv_guardian_won = False
         self.surv_guardians = 0
+        self.surv_boss_baseline=None
         self.surv_next_guardian = 1800
         self.surv_guardian_minute = 30
         self.surv_record_start = self.sv.get("surv_best", 0)
@@ -9041,7 +9048,7 @@ class Game(GameUI):
                     base_off=base["base_off"], amb=base["amb"], clouds=base["clouds"], spawns=[], events=[])
 
     @staticmethod
-    def survival_curve(t):
+    def survival_curve(t,defeated=0):
         # Seconds, enemy HP, enemy attack, spawn interval, simultaneous cap.
         # Gentle first minutes; the first Titan arrives at minute 30.
         points = ((0, .65, .58, 7.0, 5),
@@ -9058,10 +9065,15 @@ class Game(GameUI):
                 return tuple(a[i]+(b[i]-a[i])*u for i in range(1,5))
         extra=(t-1200)/60.
         build=min(10.,extra);late=max(0.,extra-10.)
-        return (3.+.075*build+.16*late,1.75+.035*build+.065*late,max(1.0,2.1-.035*build-.045*late),min(20.,14.+extra*.35))
+        # The opening is unchanged. Past minute 30, ramp both time and cleared guardians.
+        cleared=max(0,int(defeated))
+        hp=(3.+.075*build+.28*late+.004*late*late)*(1+.18*cleared)
+        atk=(1.75+.035*build+.10*late+.0015*late*late)*(1+.14*cleared)
+        interval=max(.70,2.1-.035*build-.045*late-.09*cleared)
+        return hp,atk,interval,min(20.,14.+extra*.35+cleared*.5)
 
     @staticmethod
-    def survival_pool(t):
+    def survival_pool(t,defeated=0):
         # The opening is intentionally restricted to inexpensive ground units.
         # Later bands add more demanding opponents regardless of campaign progress.
         if t < 120:
@@ -9076,6 +9088,14 @@ class Game(GameUI):
             return ("mantis","hornet","centipede","scorpion","stag","moth","widow")
         if t < 1200:
             return ("hornet","centipede","mantis","stag","frostbeetle","ghost_wasp","scorpion","alien")
+        if defeated>=4:
+            return ("hornet_guard","stag","frostbeetle","ghost_wasp","alien","swallow","mantis_king","rhino")
+        if defeated>=3:
+            return ("hornet_guard","stag","frostbeetle","alien","swallow","centipede","ghost_wasp")
+        if defeated>=2:
+            return ("hornet_guard","stag","frostbeetle","alien","centipede","ghost_wasp","widow")
+        if defeated>=1:
+            return ("hornet_guard","stag","frostbeetle","alien","centipede","hornet","ghost_wasp")
         pools = (("stag","hornet","frostbeetle","scorpion","widow","alien"),
                  ("ghost_wasp","dragonfly","moth","hornet","alien","mantis"),
                  ("centipede","stag","scorpion","tarantula","frostbeetle","alien"),
@@ -9083,7 +9103,7 @@ class Game(GameUI):
         return pools[int((t-1200)//150)%len(pools)]
 
     @staticmethod
-    def survival_minis(t):
+    def survival_minis(t,defeated=0):
         if t < 480:
             return ("beetle","mantis")
         if t < 720:
@@ -9092,6 +9112,8 @@ class Game(GameUI):
             return ("hornet_guard","stag","scorpion")
         if t < 1200:
             return ("scorpion_king","crab_king","tarantula")
+        if defeated>=3:return ("mantis_king","rhino","tarantula","toad_king","scorpion_king")
+        if defeated>=1:return ("rhino","crab_king","tarantula","mantis_king")
         return (("scorpion_king","crab_king","tarantula"),("hornet_guard","mantis_king","stag"))[int((t-1200)//150)%2]
 
     def begin_survival(self):
@@ -9735,6 +9757,7 @@ class Game(GameUI):
         self.surv_guardian_windup = 0.0
         self.surv_guardian_won = False
         self.surv_guardians = 0
+        self.surv_boss_baseline=None
         self.surv_next_guardian = 1800
         self.surv_guardian_minute = 30
         self.surv_record_start = self.sv.get("surv_best", 0)
@@ -10088,6 +10111,10 @@ class Game(GameUI):
         d = dict(ENEMIES[eid])
         d["id"] = eid
         d["atk"] = d["atk"] * self.stage.get("amult", 1.0)
+        if self.stage.get("survival") and not self.stage.get("admin_arena"):
+            cleared=self.surv_guardians
+            d["speed"]*=1+min(.25,.055*cleared)
+            d["atkcd"]*=1-min(.25,.05*cleared)
         d=admin_lab.adjust(d,self,enemy=True)
         self.enemies.append(Unit(d, 1, self.stage["mult"]))
         if d["hover"] >= 30:
@@ -10173,12 +10200,16 @@ class Game(GameUI):
         factors = {"flurry": 2.4, "crit": 1.3, "crush": 1.8, "royal": 1.3, "poison": 1.3}
         dps = sum(u.d["atk"] * factors.get(u.d["style"], 1.0) / max(0.5, u.d["atkcd"]) for u in living)
         deck_dps=sum(d["atk"]*factors.get(d["style"],1.)/max(.5,d["atkcd"]) for d in self.deck)
-        tier = max(0,(self.surv_guardian_minute-30)//10)
-        hp = int(max(32000, min(550000, 95 * max(dps,deck_dps*2.6))) * (1 + .25*tier))
+        tier = self.surv_guardians
+        hp = int(max(32000, min(550000, 95 * max(dps,deck_dps*2.6))))
         health = sorted(u.max for u in living)
         deck_health=sorted(d["hp"] for d in self.deck)
         median = max(health[len(health)//2] if health else 0,deck_health[len(deck_health)//2] if deck_health else 350)
-        atk = int(max(145, min(900, int(median * .43))) * (1 + .15*tier))
+        atk = int(max(145, min(900, int(median * .43))))
+        if self.surv_boss_baseline is None:self.surv_boss_baseline=(hp,atk)
+        hp,atk=self.surv_boss_baseline
+        power_hp,power_atk=guardians.boss_power(tier)
+        hp=int(hp*power_hp);atk=int(atk*power_atk)
         for e in self.enemies:
             self.puff(e.x, e.y - 20, (150, 100, 185), 4)
         self.enemies.clear()
@@ -10193,7 +10224,7 @@ class Game(GameUI):
         self.add_shake(.85)
         key=guardians.next_key(self.surv_guardians)
         spec=guardians.SPECS[key];eid=spec["id"]
-        hp=int(hp*spec.get("hp",1.));atk=int(atk*spec.get("atk",1.))
+        # The cumulative ladder already incorporates each guardian tier.
         d = dict(ENEMIES[eid], id=eid, hp=hp, atk=atk, base_atk=atk,relic_boss=key)
         d=admin_lab.adjust(d,self,enemy=True);d["base_atk"]=d["atk"]
         boss = Unit(d, 1)
@@ -10261,7 +10292,7 @@ class Game(GameUI):
                 self.spawn_enemy(random.choice(st["defense_pool"]))
         if st.get("survival"):
             t = self.time
-            hp, atk, interval, cap = self.survival_curve(t)
+            hp, atk, interval, cap = self.survival_curve(t,self.surv_guardians)
             st["mult"], st["amult"], st["cap"] = hp, atk, int(cap)
             if t >= 1200 and not self.surv15_done:
                 self.surv15_done = True
@@ -10298,11 +10329,11 @@ class Game(GameUI):
             self.surv_t -= dt
             if self.surv_t <= 0 and len(self.enemies) < st["cap"]:
                 self.surv_t = interval
-                self.spawn_enemy(random.choice(self.survival_pool(t)))
+                self.spawn_enemy(random.choice(self.survival_pool(t,self.surv_guardians)))
             self.surv_boss -= dt
             if self.surv_boss <= 0 and len(self.enemies) < st["cap"]:
-                self.surv_boss = 125.0
-                eid = random.choice(self.survival_minis(t))
+                self.surv_boss = max(50.,125.-18.*self.surv_guardians)
+                eid = random.choice(self.survival_minis(t,self.surv_guardians))
                 self.banner_say("ALERTA: " + ENEMIES[eid]["name"] + "!")
                 self.spawn_enemy(eid)
         for i, ev in enumerate(st.get("events", [])):
@@ -10767,7 +10798,7 @@ class Game(GameUI):
             self.surv_guardian_windup = 0.0
             # A minimum two-minute interval avoids back-to-back bosses after a long fight.
             self.surv_next_guardian = max((self.surv_guardian_minute+10)*60, (int(self.time//60)+3)*60)
-            self.surv_t, self.surv_boss = 8.0, 100.0
+            self.surv_t, self.surv_boss = 8.0, max(35.,100.-12.*self.surv_guardians)
             self.banner_say("RELÍQUIA: "+relics.CAT[found[0]]["name"] if found else "GUARDIÀ DERROTAT! L’eixam continua.", relic_sound(found))
             self.add_shake(.4)
         for u in self.cats:
