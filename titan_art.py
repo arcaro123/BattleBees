@@ -1,10 +1,18 @@
 """Survival boss animation and visual telegraph; all art is pre-baked."""
-import math,pygame
+import math,pygame,hashlib
 W,H,N=300,220,24
 def load(path):
     atlas=pygame.image.load(path).convert_alpha()
     assert atlas.get_size()==(W*N,H*5)
-    rows=[[atlas.subsurface((i*W,j*H,W,H)).copy() for i in range(N)] for j in range(5)]
+    rows=[];unique={}
+    for j in range(5):
+        row=[]
+        for i in range(N):
+            f=atlas.subsurface((i*W,j*H,W,H))
+            digest=hashlib.sha256(pygame.image.tobytes(f,"RGBA")).digest()
+            if digest not in unique:unique[digest]=f.copy()
+            row.append(unique[digest])
+        rows.append(row)
     return dict(enemy_eternal_guardian=rows[0],titan_walk=rows[1],titan_attack=rows[2],titan_charge=rows[3],titan_death=rows[4])
 def draw(u,g,n):
     screen=n["screen"];im=n["IMG"];x=u.x;y=u.y
