@@ -1,6 +1,4 @@
-"""Relíquies persistents, recompenses deterministes i efectes de partida.
-Els efectes de les peces llegendàries són deliberadament molt més potents.
-"""
+"""Persistent random relic drops and upgrades, with legacy inventory preservation."""
 from collections import defaultdict
 import random
 
@@ -104,6 +102,9 @@ def effects(sv):
             for e,v in CAT[k]["effects"].items():
                 lv=sv.get("relic_levels",{}).get(k,1)
                 out[e]+=v*(1+.10*(lv-1)) if e!="free" else v
+            # Milestone upgrades unlock secondary traits; the main effect remains capped.
+            if lv>=3:out["income"]+=.025
+            if lv>=5:out["hp"]+=.05
     # Generous limits still prevent zero cooldowns or immortality.
     out["cd"]=min(.75,out["cd"]);out["resist"]=min(.80,out["resist"])
     return dict(out)
