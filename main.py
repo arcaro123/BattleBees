@@ -5972,7 +5972,8 @@ class GameUI:
         pygame.draw.rect(screen, lt, (0, 0, W, 3))
         pygame.draw.rect(screen, dk, (0, 45, W, 3))
         pygame.draw.rect(screen, lt, (0, H - 48, W, 3))
-        txt(title, 16, 9, FONT_M, C_TXT)
+        title=hive_ui.header(self,globals(),title)
+        txt_fit(title,16,9,310,(FONT_M,FONT),C_TXT)
         # les dues divises, juntes a dalt
         pygame.draw.rect(screen, dk, (W - 134, 8, 124, 32))
         screen.blit(fit(IMG["proj_pollen"], 32, 32), (W - 132, 8))
@@ -6003,9 +6004,9 @@ class GameUI:
         cur = max(0, min(getattr(self, attr), pages - 1))
         setattr(self, attr, cur)
         if pages > 1:
-            self.ui_button(pygame.Rect(92, H - 42, 52, 36), "<", lambda: setattr(self, attr, cur - 1), cur > 0, FONT_B)
+            self.ui_button(pygame.Rect(96, H - 45, 58, 42), "<", lambda: setattr(self, attr, cur - 1), cur > 0, FONT_B)
             txt(f"{cur + 1}/{pages}", 172, H - 24, FONT, C_TXT, center=True)
-            self.ui_button(pygame.Rect(200, H - 42, 52, 36), ">", lambda: setattr(self, attr, cur + 1), cur < pages - 1,
+            self.ui_button(pygame.Rect(200, H - 45, 58, 42), ">", lambda: setattr(self, attr, cur + 1), cur < pages - 1,
                            FONT_B)
         return cur
 
@@ -6716,7 +6717,76 @@ class GameUI:
         if self.state in ("relics","relic_detail") and relics.toggle(self.sv,key):
             sfx("click");self.save()
 
-    def draw_base(self):hive_ui.draw_base(self,globals())
+    def draw_base(self):
+        self.chrome("Base del Rusc", back=True, theme="base", back_to="title")
+        for i, (label, st) in enumerate(((expansion.L("Jugar","Play"), "stages"), ("Millora", "upgrade"), ("Equipa", "equip"), ("Rusc", "hive"), (expansion.L("Laboratori","Laboratory"),"laboratory"))):
+            self.ui_button(pygame.Rect(24, 56 + i * 53, 350, 46), label, lambda s=st: self.go(s), font=FONT_M,
+                           kind="primary" if st == "stages" else "normal")
+        tray = pygame.Rect(24, 326, 360, 146)
+        pygame.draw.rect(screen, C_BORDER, tray.inflate(4, 4))
+        pygame.draw.rect(screen, C_WOOD, tray)
+        pygame.draw.rect(screen, C_WOOD_L, (tray.x, tray.y, tray.w, 3))
+        # missions
+        r = pygame.Rect(32, 336, 82, 126)
+        self.card(r)
+        pygame.draw.rect(screen, (214, 204, 170), (r.x + 22, r.y + 14, 38, 48))
+        pygame.draw.rect(screen, C_BORDER, (r.x + 22, r.y + 14, 38, 48), 2)
+        for k in range(4):
+            pygame.draw.rect(screen, (150, 70, 60), (r.x + 27, r.y + 23 + k * 10, 5, 4))
+            pygame.draw.rect(screen, (90, 84, 76), (r.x + 36, r.y + 24 + k * 10, 18, 3))
+        txt("Missions", r.centerx, r.bottom - 22, FONT_S, C_TXT, center=True)
+        self.btn(r, lambda: self.go("missions"))
+        n = self.claimable() + self.daily_claimable()
+        if n:
+            pygame.draw.circle(screen, C_RED, (r.right - 8, r.y + 10), 12)
+            txt(str(n), r.right - 8, r.y + 10, FONT_S, (255, 255, 255), center=True, shadow=False)
+        for i, cap in enumerate(CAPSULES):
+            r = pygame.Rect(120 + i * 86, 336, 82, 126)
+            self.card(r, "rare" if i else "common")
+            draw_amber(r.centerx, r.y + 50, 26, cap["top"])
+            cur, cost = cap["cost"]
+            txt("Càpsula" if i == 0 else "Reial", r.centerx, r.bottom - 36, FONT_S, C_TXT, center=True)
+            txt(f"{cost} {'mel' if cur == 'mel' else 'pol'}", r.centerx, r.bottom - 16, FONT_S, C_GOLD, center=True)
+            self.btn(r, lambda: self.go("capsules"))
+        r = pygame.Rect(292, 336, 82, 126)
+        self.card(r)
+        draw_stall(r.centerx, r.y + 50, 26)
+        txt("Botiga", r.centerx, r.bottom - 22, FONT_S, C_TXT, center=True)
+        self.btn(r, lambda: self.go("shop"))
+        nev = len(self.active_events())
+        nb = pygame.Rect(560, 56, 400, 40)
+        self.ui_button(nb, "NOTÍCIES I ESDEVENIMENTS (%d)" % nev, lambda: self.go("news"), True, FONT)
+        if nev:
+            pygame.draw.circle(screen, C_RED, (nb.right - 6, nb.y + 4), 11)
+            txt(str(nev), nb.right - 6, nb.y + 4, FONT_S, (255, 255, 255), center=True, shadow=False)
+        bub = pygame.Rect(560, 108, 400, 130)
+        pygame.draw.rect(screen, C_BORDER, bub.inflate(6, 6))
+        pygame.draw.rect(screen, (66, 80, 76), bub)
+        pygame.draw.rect(screen, (150, 170, 160), bub, 2)
+        pygame.draw.polygon(screen, (66, 80, 76), [(700, 238), (760, 238), (750, 274)])
+        pygame.draw.lines(screen, (150, 170, 160), False, [(700, 238), (750, 274), (760, 238)], 2)
+        for i, line in enumerate(TIPS[self.tip]):
+            txt(line, bub.centerx, bub.y + 28 + i * 32, FONT, C_TXT, center=True)
+        key = "queen" if "queen" in self.sv["owned"] else "honey"
+        frames = evolution_art.frames(IMG,key,evolution.active(self.sv,key),self.sv.get("mut",{}).get(key))
+        big = fit(anim_img(frames, self.anim, 6), 560, 330)
+        queen_rect=big.get_rect(center=(770, 365 + math.sin(self.anim * 2) * 6))
+        screen.blit(big,queen_rect)
+        self.btn(queen_rect.clip(pygame.Rect(400,270,680,214)),lambda:self.go("living_hive"))
+        self.ui_button(pygame.Rect(650,450,240,33),expansion.L("Rusc viu","Living hive"),lambda:self.go("living_hive"),True,FONT_S)
+        bx = 98
+        extra = [(lambda x, y: draw_house(x, y, 13), lambda: self.go("skins"), 0)]
+        if self.sv["captured"]:
+            extra.append((lambda x, y: draw_cage(x, y, 13), lambda: self.go("rescue"), len(self.sv["captured"])))
+        if self.sv["progress"] >= MAIN_STAGES:
+            extra.append((lambda x, y: draw_paw(x, y, 13), lambda: self.go("tame"), 0))
+        if self.sv["progress"] >= 24:
+            extra.append((lambda x,y:draw_star(x,y,18,True),lambda:self.go("legends"),0))
+        for fn, act, bd in ((lambda x, y: draw_book(x, y, 13, C_DARK), lambda: self.go("bestiary"), 0),
+                            (lambda x, y: draw_gift(x, y, 12), self.claim_gift, 1 if self.gift_ready() else 0)) + tuple(extra):
+            self.icon_button(pygame.Rect(bx,H-45,80,42), fn, act, bd)
+            bx += 88
+
     def draw_battle_menu(self):hive_ui.draw_group(self,globals(),"battle_menu")
     def draw_army_menu(self):hive_ui.draw_group(self,globals(),"army_menu")
     def draw_hive_menu(self):hive_ui.draw_group(self,globals(),"hive_menu")
@@ -6807,23 +6877,23 @@ class GameUI:
     def draw_upgrade(self):
         self.chrome("Taller: millora les abelles", theme="upgrade")
         own = self.owned_bees()
-        pg_ = self.page_ctl("upage", (len(own) + 11) // 12)
-        for idx, b in enumerate(own[pg_ * 12:(pg_ + 1) * 12]):
+        pg_ = self.page_ctl("upage", (len(own) + 8) // 9)
+        for idx, b in enumerate(own[pg_ * 9:(pg_ + 1) * 9]):
             k = b["key"]
-            col, row = idx % 4, idx // 4
-            r = pygame.Rect(12 + col * 247, 58 + row * 143, 237, 136)
+            col, row = idx % 3, idx // 3
+            r = pygame.Rect(16 + col * 350, 58 + row * 143, 338, 136)
             self.card(r, expansion.rarity(self.sv,k,b["rarity"]))
             lv = self.sv["owned"][k]
             branch = evolution.active(self.sv,k)
             frames = evolution_art.frames(IMG,k,branch,self.sv.get("mut",{}).get(k))
-            ic = fit(frames[0], 96, 58)
-            screen.blit(ic, ic.get_rect(center=(r.x + 54, r.y + 42)))
+            ic = fit(frames[0], 132, 65)
+            screen.blit(ic, ic.get_rect(center=(r.x + 73, r.y + 46)))
             if k in evolution.BRANCHES:
                 txt_fit(expansion.mythic_name(self.sv,k,b["name"]),r.x+8,r.y+6,r.w-73,(FONT_S,),C_TXT)
                 self.ui_button(pygame.Rect(r.right-61,r.y+3,56,22),"Arbre",lambda k=k:evolution_ui.open_tree(self,k),True,FONT_S)
             else:
                 txt(expansion.mythic_name(self.sv,k,b["name"]), r.x + 8, r.y + 6, FONT_S, C_TXT)
-            txt(f"Nv {lv}/{MAX_LV}", r.x + 110, r.y + 26, FONT, C_GOLD)
+            txt(f"Nv {lv}/{MAX_LV}", r.x + 150, r.y + 26, FONT, C_GOLD)
             txt(b["role"] + (" - antiaèria" if b["air"] else ""), r.x + 8, r.y + 70, FONT_S, C_GOLD)
             spec = evolution.BRANCHES.get(k,{}).get(branch,{})
             txt_fit(spec.get("name",STYLE_NAME[b["style"]]),r.x+8,r.y+84,r.w-16,(FONT_S,),spec.get("color",(176,166,140)))
@@ -6831,9 +6901,9 @@ class GameUI:
             nhp, natk = self.bee_stats(k, lv + 1) if lv < MAX_LV else (hp, atk)
             for row_, (lab_, a_, b_) in enumerate((("PV", hp, nhp), ("ATQ", atk, natk))):
                 yy_ = r.y + 46 + row_ * 13
-                txt(f"{lab_} {a_}", r.x + 110, yy_, FONT_S, C_TXT)
+                txt(f"{lab_} {a_}", r.x + 150, yy_, FONT_S, C_TXT)
                 if b_ > a_:                                       # què guanyes amb la millora
-                    ax_ = r.x + 110 + FONT_S.size(f"{lab_} {a_}")[0] + 5      # fletxa dibuixada: la lletra del navegador no la té
+                    ax_ = r.x + 150 + FONT_S.size(f"{lab_} {a_}")[0] + 5      # fletxa dibuixada: la lletra del navegador no la té
                     ay_ = yy_ + FONT_S.get_height() // 2
                     pygame.draw.line(screen, (150, 230, 140), (ax_, ay_), (ax_ + 7, ay_), 2)
                     pygame.draw.polygon(screen, (150, 230, 140), [(ax_ + 6, ay_ - 3), (ax_ + 10, ay_), (ax_ + 6, ay_ + 3)])
@@ -8937,6 +9007,7 @@ class Game(GameUI):
         self.trans = dict(t=0.0, dur=0.55, style=style, color=color, label=None, apply=lambda: self._go(state), done=False)
 
     def _go(self, state):
+        if state=="legends" and self.sv["progress"]<24 and not admin_lab.active(self):state="base"
         self.state = state
         self.paused = False
         self.confirm_reset = False
