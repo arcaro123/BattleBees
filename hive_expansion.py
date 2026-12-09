@@ -315,23 +315,65 @@ def draw_legends(g,n):
             txt(L("40 pol · 60 fragments","40 pollen · 60 shards"),r.centerx,r.y+300,small,fg,center=True)
             ready=g.sv["owned"].get(key,0)>=n["MAX_LV"] and g.sv["pollen"]>=40 and g.sv["frag"]>=60 and (key not in g.sv["deck"] or deck_used(g.sv)<g.deck_size)
             g.ui_button(pygame.Rect(r.x+16,r.bottom-42,r.w-32,32),L("Despertar","Awaken"),lambda key=key:g.awaken_legend(key),ready,small)
+# The original introduction remains unchanged. These chapters tell the reconstruction story.
+CHAPTERS={
+ "meadow":(("Flor","El retorn al prat","Return to the meadow"),[
+ ("Flor","Hem recuperat el primer prat, però els camins continuen tallats.","We reclaimed the first meadow, but the roads are still blocked."),
+ ("Melissa","Reconstruïm abans de continuar. Necessitem exploradores, no només guerreres.","Rebuild before moving on. We need scouts, not just warriors."),
+ ("Flor","Enviaré un grup a la costa i un altre a les mines. Cada territori ens ajudarà a recuperar el rusc.","I'll send one group to the coast and another to the mines. Each territory will help restore the hive.")]),
+ "coast":(("Flor","El missatge de la marea","Message of the tide"),[
+ ("Flor","Les exploradores han trobat cristalls entre les onades. Tots tenen el mateix símbol.","The scouts found crystals between the waves. They all bear the same symbol."),
+ ("Melissa","És el segell dels antics guardians. El corrent ve de la vall del nord.","It is the seal of the ancient guardians. The current comes from the northern valley."),
+ ("Flor","Seguirem la pista. Si obrim la ruta gelada, descobrirem d'on provenen.","We'll follow the trail. Opening the frozen route will reveal their origin.")]),
+ "mine":(("Melissa","El secret de l'ambre","The amber secret"),[
+ ("Flor","A la mina hi havia restes d'un rusc antic i cristalls que reaccionaven a la llum.","The mine held remnants of an ancient hive and crystals that reacted to light."),
+ ("Melissa","Els nostres avantpassats estudiaven aquests fragments. No eren simples ornaments.","Our ancestors studied these shards. They were not mere ornaments."),
+ ("Flor","Portem-ne al laboratori. Potser ens ajudaran a adaptar les abelles als nous territoris.","Bring them to the lab. They may help our bees adapt to the new territories.")]),
+ "grove":(("Flor","El jardí silenciós","The silent garden"),[
+ ("Flor","Aquí no hi ha flors noves, però sota la terra encara hi ha vida.","There are no new flowers here, but life remains beneath the soil."),
+ ("Melissa","Protegeix les arrels. El jardí és una reserva de nèctar per als ruscs que encara no s'han refet.","Protect the roots. This garden is a nectar reserve for hives still recovering."),
+ ("Flor","Quan el jardí sigui segur, les nostres obreres podran tornar-hi sense por.","Once the garden is safe, our workers can return without fear.")]),
+ "frost":(("Melissa","La llavor sota el gel","The seed beneath the ice"),[
+ ("Flor","El gel amagava una cambra amb les marques dels guardians.","The ice concealed a chamber marked by the guardians."),
+ ("Melissa","La llavor negra no va néixer amb la guerra. Va ser amagada molt abans.","The black seed was not born during the war. It was hidden long before."),
+ ("Flor","No podem deixar que el seu misteri ens divideixi. Caldrà trobar la resta del mapa.","We must not let its mystery divide us. We need the rest of the map.")]),
+ "forest":(("Flor","Les arrels de l'alba","Roots of dawn"),[
+ ("Flor","Les arrels del bosc han tornat a créixer. La llavor negra respon a les antigues runes.","The forest roots have grown again. The black seed responds to the ancient runes."),
+ ("Melissa","No és una nova reina. És un record del pacte entre els ruscs i els guardians.","It is not a new queen. It is a memory of the pact between hives and guardians."),
+ ("Flor","La ciutadella pot conservar l'últim fragment del pacte. Hi anirem juntes.","The citadel may hold the final fragment of the pact. We'll go together.")]),
+ "citadel":(("Melissa","La promesa reial","The royal promise"),[
+ ("Melissa","La ciutadella conserva els noms de tots els ruscs que van formar el primer eixam.","The citadel preserves the names of all hives that formed the first swarm."),
+ ("Flor","Els guardians protegien aquests territoris quan encara no existien les nostres fronteres.","The guardians protected these lands before our borders existed."),
+ ("Melissa","Ara ens toca reconstruir el pacte. Falta obrir el pas de cendra i trobar el santuari.","Now we must rebuild the pact. We still need the Ash Pass and the sanctuary.")]),
+ "volcano":(("Flor","El pas de cendra","The Ash Pass"),[
+ ("Flor","La calor ha esquerdat les antigues portes. Les marques coincideixen amb les de les mines.","Heat cracked the ancient gates. Their markings match those in the mines."),
+ ("Melissa","El pas porta al lloc on es reunien els guardians. Mantinguem la ruta segura.","The pass leads to the guardians' meeting place. Keep the route safe."),
+ ("Flor","Quan la ciutadella també sigui nostra, podrem obrir el camí al santuari.","Once the citadel is ours too, we can open the path to the sanctuary.")]),
+ "sanctuary":(("Melissa","Un nou pacte","A new pact"),[
+ ("Flor","Tots els fragments encaixen. El santuari és un mapa de la memòria del Gran Rusc.","All the fragments fit. The sanctuary is a map of the Great Hive's memory."),
+ ("Melissa","El poder dels guardians no pertany a una sola reina. Pertany als ruscs que el comparteixen.","The guardians' power belongs not to one queen, but to the hives that share it."),
+ ("Flor","No hem arribat al final. Hem construït una nova llar. Mantindrem oberts els camins per a qui vingui després.","We have not reached the end. We have built a new home. We will keep the roads open for those who come after.")]),
+}
 def chronicle_lines(key):
-    texts={
-    "meadow":("Flor: Hem recuperat el primer prat. Ara les rutes tornen a obrir-se.","Flor: We reclaimed the first meadow. The routes are opening again."),
-    "coast":("Flor: Les abelles exploradores han trobat cristalls entre les onades.","Flor: Our scouts found crystals between the waves."),
-    "mine":("Flor: A la mina hi havia restes d'un rusc antic. Investigarem els seus fragments.","Flor: The mine held remains of an ancient hive. We will study its fragments."),
-    "frost":("Flor: El fred amaga un secret. Algú va plantar les llavors abans de la guerra.","Flor: The frost hides a secret. Someone planted seeds before the war."),
-    "forest":("Flor: Les arrels han tornat a créixer. La llavor negra ja no sembla sola.","Flor: The roots are growing again. The black seed no longer seems alone."),
-    "citadel":("Melissa: La nostra força és la unió dels territoris. Protegim allò que hem reconstruït.","Melissa: Our strength is the unity of the territories. Protect what we have rebuilt."),
-    }
-    return [L(*texts[key])]
+    return [L(ca,en) for speaker,ca,en in CHAPTERS[key][1]]
+def chronicle_speakers(key):
+    return [speaker for speaker,ca,en in CHAPTERS[key][1]]
+def read_chapter(sv,key):
+    if key not in sv.get("chronicles",[]):return False
+    if key not in sv.setdefault("chronicle_read",[]):sv["chronicle_read"].append(key)
+    return True
 def draw_chronicles(g,n):
     import pygame
-    txt=n["txt"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"]
+    txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"];W=n["W"]
     g.chrome(L("Cròniques del Gran Rusc","Chronicles of the Great Hive"),theme="hive")
-    for i,(key,*_) in enumerate(TERRITORIES):
-        row=LAND[key];r=pygame.Rect(20+(i%2)*480,70+(i//2)*127,460,110);g.card(r)
-        txt(L(row[4],row[5]),r.x+14,r.y+10,font,gold)
+    txt(L("Capítols llegits: ","Chapters read: ")+str(len(g.sv.get("chronicle_read",[])))+"/9",W//2,60,small,gold,center=True)
+    pg=g.page_ctl("chronicle_page",(len(TERRITORIES)+5)//6)
+    for i,(key,*_) in enumerate(TERRITORIES[pg*6:pg*6+6]):
+        row=LAND[key];r=pygame.Rect(20+(i%2)*520,83+(i//2)*124,500,110);g.card(r)
+        _,ca,en=CHAPTERS[key][0]
+        tf(L(ca,en),r.x+14,r.y+10,r.w-28,(font,small),gold)
         ok=key in g.sv.get("chronicles",[])
-        txt(L("Capítol recuperat","Chapter recovered") if ok else L("Conquista el territori","Capture the territory"),r.x+14,r.y+38,small,fg)
-        g.ui_button(pygame.Rect(r.x+14,r.bottom-37,r.w-28,28),L("Llegir","Read"),lambda k=key:g.start_dialogue(chronicle_lines(k),lambda:g.go("chronicles")),ok,small)
+        txt(L(row[4],row[5]),r.x+14,r.y+38,small,fg)
+        read=key in g.sv.get("chronicle_read",[])
+        lab=L("Torna a llegir","Read again") if read else L("Llegir el capítol","Read chapter") if ok else L("Conquista el territori","Capture territory")
+        g.ui_button(pygame.Rect(r.x+14,r.bottom-37,r.w-28,28),lab,lambda key=key:g.start_chapter(key),ok,small)
