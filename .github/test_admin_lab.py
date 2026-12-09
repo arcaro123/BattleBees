@@ -11,14 +11,34 @@ original=g.sv;before=copy.deepcopy(original)
 out=Path("/tmp/battlebees-admin");out.mkdir(exist_ok=True)
 for lang in ("ca","en"):
     L.set_language(lang)
-    for state in ("base","battle_menu","army_menu","hive_menu","market_menu","living_hive"):
+    g.sv["owned"]={key:B.MAX_LV for key in B.BEE_BY_KEY}
+    g.sv["progress"]=23
+    for state in ("base","stages","conquest","chronicles","equip","relics","upgrade","laboratory","living_hive"):
         g._go(state);g.draw()
         pygame.image.save(B.screen,str(out/(lang+"-"+state+".png")))
-    # Group tiles and back navigation.
-    g._go("base");g.draw();assert g.click((120,100));assert g.state=="battle_menu"
+    g._go("base");g.draw();assert g.click((120,79));assert g.state=="stages"
+    g.draw();assert g.click((710,24));assert g.state=="conquest"
+    g.draw();assert g.click((710,24));assert g.state=="chronicles"
+    g.draw();assert g.click((710,24));assert g.state=="stages"
+    g.draw();assert g.click((368,24));assert g.state=="chronicles"
+    g._go("base");g.draw();assert g.click((120,186));assert g.state=="equip"
+    g.draw();assert g.click((710,24));assert g.state=="relics"
+    g.draw();assert g.click((368,24));assert g.state=="equip"
+    g._go("relics");g.draw();assert g.click((40,515));assert g.state=="equip"
+    g._go("base");g.draw();assert g.click((120,290));assert g.state=="laboratory"
+    g.draw();i=getattr(g,"lab_index",0);assert g.click((710,24));assert g.lab_index==(i+1)%len(g.sv["owned"])
+    g._go("base");g.draw();assert g.click((770,365));assert g.state=="living_hive"
     g.draw();assert g.click((40,515));assert g.state=="base"
-    g._go("living_hive");g.draw();assert g.click((40,515));assert g.state=="hive_menu"
-assert len(UI.PARENT)==13
+    g._go("legends");assert g.state=="base"
+    g.sv["progress"]=24;g._go("base");g.draw()
+    assert g.click((98+4*88+40,515));assert g.state=="legends"
+    g.draw();pygame.image.save(B.screen,str(out/(lang+"-mythics.png")))
+    g._go("upgrade");g.upage=0;g.draw()
+    # Nine upgrade cards with separate action rows, then the next page.
+    card_actions=[rect for rect,fn,en in g.hits if rect.y in (158,301,444) and rect.w==322]
+    assert len(card_actions)==9,len(card_actions)
+    assert g.click((229,515));assert g.upage==1
+g.sv.clear();g.sv.update(copy.deepcopy(before))
 # A non-headless save attempt must also be blocked during admin.
 g._go("options");L.set_language("en");g.enter_admin()
 assert A.active(g) and L.LANG=="ca" and g.sv is not original
@@ -56,4 +76,4 @@ g.exit_admin();assert g.state=="options" and not A.active(g) and L.LANG=="en"
 assert g.sv is original and original==before and not writes
 g.headless=False;g.save();assert writes==[before]
 B.write_save=real_write;pygame.quit()
-print("Grouped navigation, bilingual living hive, all five guardian trials, sandbox controls, save isolation and restored language verified.")
+print("Original menu, header tabs, nine-card workshop, level-24 mythics, bilingual living hive, all five guardian trials, sandbox controls, save isolation and restored language verified.")
