@@ -5,6 +5,10 @@ on:
     branches: [main, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc]
   workflow_dispatch:
 
+concurrency:
+  group: battlebees-web-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: write
 
