@@ -1,0 +1,206 @@
+"""Persistent expansion systems. No real-time timers or external services."""
+from collections import defaultdict
+import math
+import localization as loc
+
+# Named territories use existing campaign biomes; adjacency is a branching map.
+TERRITORIES=(
+ ("meadow",0,(),(120,236),"Prat de Flors","Flower Meadow", "income",.03),
+ ("coast",4,("meadow",),(310,127),"Costa de l'Escuma","Foam Coast","loot",.04),
+ ("mine",7,("meadow",),(310,345),"Mina de Cristall","Crystal Mine","cannon",.04),
+ ("frost",9,("coast",),(530,127),"Vall Gelada","Frozen Valley","base_hp",.04),
+ ("forest",12,("mine",),(530,345),"Bosc de l'Alba","Dawn Forest","hp",.04),
+ ("citadel",20,("frost","forest"),(780,236),"Ciutadella Reial","Royal Citadel","attack",.05),
+)
+LAND={r[0]:r for r in TERRITORIES}
+LEGENDS={
+ "giant":("Colós de Mel","Honey Colossus","Cop en àrea cada tercer atac","Area strike every third attack",(231,178,76)),
+ "killer":("Fúria de l'Eixam","Swarm Fury","Ràfega extra cada tercer atac","Extra flurry every third attack",(223,108,80)),
+ "queen":("Llum de Melissa","Melissa's Light","Cura aliats cada tercer atac","Heal allies every third attack",(233,196,126)),
+}
+MUTATIONS={
+ "shell":("Cuirassa de cera","Wax armour","15% més vida","15% more health"),
+ "swift":("Ales lleugeres","Light wings","15% més velocitat","15% more speed"),
+ "nectar":("Nèctar vital","Vital nectar","Recupera vida en atacar","Recover health when attacking"),
+}
+JOBS=("harvest","study","guard")
+def L(ca,en):return en if loc.LANG=="en" else ca
+def defaults():
+    return dict(conquest={},legend_awakened=[],lab_genes={},hive_jobs={"harvest":2,"study":1,"guard":1},chronicles=[])
+def migrate(sv,catalog,cap):
+    raw=sv.get("conquest",{})
+    sv["conquest"]={k:max(0,min(3,v)) for k,v in raw.items() if k in LAND and isinstance(v,int) and v>0} if isinstance(raw,dict) else {}
+    own=sv.get("owned",{})
+    raw=sv.get("legend_awakened",[])
+    sv["legend_awakened"]=list(dict.fromkeys(k for k in raw if isinstance(k,str) and k in LEGENDS and k in own and k in catalog)) if isinstance(raw,list) else []
+    raw=sv.get("lab_genes",{})
+    sv["lab_genes"]={k:v for k,v in raw.items() if k in own and isinstance(v,str) and v in MUTATIONS} if isinstance(raw,dict) else {}
+    raw=sv.get("hive_jobs",{})
+    jobs={k:max(0,min(4,raw.get(k,0))) for k in JOBS if isinstance(raw,dict) and isinstance(raw.get(k,0),int)}
+    sv["hive_jobs"]=jobs if len(jobs)==3 and sum(jobs.values())==4 else defaults()["hive_jobs"]
+    raw=sv.get("chronicles",[])
+    sv["chronicles"]=list(dict.fromkeys(k for k in raw if isinstance(k,str) and k in LAND)) if isinstance(raw,list) else []
+    sv["deck"]=fit_deck(sv,sv.get("deck",[]),cap)
+def weight(sv,key):return 2 if key in sv.get("legend_awakened",[]) else 1
+def deck_used(sv,deck=None):return sum(weight(sv,k) for k in (sv.get("deck",[]) if deck is None else deck))
+def fit_deck(sv,deck,cap):
+    out=[]
+    for k in deck:
+        if k not in out and k in sv.get("owned",{}) and deck_used(sv,out)+weight(sv,k)<=cap:out.append(k)
+    return out
+def awaken(sv,key,max_lv,cap):
+    if key not in LEGENDS or key in sv.get("legend_awakened",[]) or sv["owned"].get(key,0)<max_lv or sv["pollen"]<40 or sv["frag"]<60:return False
+    if key in sv["deck"] and deck_used(sv)+1>cap:return False
+    sv["pollen"]-=40;sv["frag"]-=60;sv.setdefault("legend_awakened",[]).append(key)
+    return True
+def gene(sv,key,gene):
+    if key not in sv["owned"] or gene not in MUTATIONS or sv["owned"][key]<5 or sv["frag"]<12 or sv.get("lab_genes",{}).get(key)==gene:return False
+    sv["frag"]-=12;sv.setdefault("lab_genes",{})[key]=gene
+    return True
+def enhance(sv,d,legend=True):
+    k=d["key"];gene=sv.get("lab_genes",{}).get(k)
+    if gene=="shell":d["hp"]*=1.15
+    elif gene=="swift":d["speed"]*=1.15
+    elif gene=="nectar":d["lab_nectar"]=True
+    if legend and k in sv.get("legend_awakened",[]):
+        d["legend_power"]=k;d["hp"]*=1.25;d["atk"]*=1.15;d["scale"]=max(1.15,d.get("scale",1.0));d["cd"]*=1.35
+    return d
+def after_attack(g,u,t):
+    if u.side!=0:return
+    if u.d.get("lab_nectar"):u.hp=min(u.max,u.hp+u.max*.012)
+    k=u.d.get("legend_power")
+    if not k:return
+    u.legend_hits=getattr(u,"legend_hits",0)+1
+    if u.legend_hits%3:return
+    if k=="giant":
+        g.splash(u,t.x,100,.7,exclude=t);g.spawn_fx("fx_ring_big",t.x,u.y+4,fps=14)
+    elif k=="killer":
+        if t.hp>0:g.hurt(u,t,u.d["atk"]*.65)
+        g.spawn_fx("fx_slash_g",t.x,u.y-u.d["hover"],fps=14)
+    elif k=="queen":
+        for ally in g.cats:
+            if abs(ally.x-u.x)<160:ally.hp=min(ally.max,ally.hp+ally.max*.07)
+        g.spawn_fx("fx_royal",u.x,u.y-u.d["hover"]-20,fps=11)
+def unlocked(sv,k):
+    return all(sv.get("conquest",{}).get(p,0)>0 for p in LAND[k][2])
+def make_stage(sv,key,stages):
+    row=LAND[key];i=row[1];rank=sv.get("conquest",{}).get(key,0)
+    s=dict(stages[i]);s["boss"]=False;s["finale"]=False
+    s["conquest"]=key;s["name"]=L(row[4],row[5])
+    s["base_hp"]=int(s["base_hp"]*(1+.18*rank))
+    s["mult"]*=1+.12*rank;s["amult"]=s.get("amult",1.)*(1+.10*rank)
+    return i,s
+def conquest_win(sv,key):
+    ranks=sv.setdefault("conquest",{});old=ranks.get(key,0)
+    ranks[key]=min(3,old+1)
+    if old==0 and key not in sv.setdefault("chronicles",[]):sv["chronicles"].append(key)
+    return (400*(old+1),2*(old+1)) if old<3 else (120,1)
+def bonuses(sv):
+    out=defaultdict(float)
+    for k,rank in sv.get("conquest",{}).items():
+        if k in LAND:out[LAND[k][6]]+=LAND[k][7]*rank
+    out["income"]+=sv.get("hive_jobs",{}).get("harvest",0)*.01
+    out["base_hp"]+=sv.get("hive_jobs",{}).get("guard",0)*.015
+    return dict(out)
+def job_move(sv,job):
+    jobs=sv["hive_jobs"];other=JOBS[(JOBS.index(job)+1)%3]
+    if jobs[job]>0:jobs[job]-=1;jobs[other]+=1;return True
+    return False
+def research_reward(sv,kills,win):
+    # Materials come from completed battles, never from an unattended timer.
+    if not win:return 0
+    gain=min(4,int(kills)//35)*sv["hive_jobs"]["study"]
+    sv["frag"]+=gain
+    return gain
+def draw_conquest(g,n):
+    import pygame
+    screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];W=n["W"];font=n["FONT"];small=n["FONT_S"];gold=n["C_GOLD"];fg=n["C_TXT"]
+    g.chrome(L("Conquesta — mapa de territoris","Conquest — territory map"),theme="stages")
+    for k,_,parents,(x,y),*rest in TERRITORIES:
+        for p in parents:
+            px,py=LAND[p][3]
+            pygame.draw.line(screen,(173,147,78) if unlocked(g.sv,k) else (92,83,67),(px,py),(x,y),4)
+    for k,i,parents,(x,y),ca,en,effect,bonus in TERRITORIES:
+        rank=g.sv.get("conquest",{}).get(k,0);ok=unlocked(g.sv,k)
+        r=pygame.Rect(x-88,y-48,176,96)
+        g.card(r,hl=rank>0)
+        pygame.draw.rect(screen,(166,190,103) if rank else (205,169,86) if ok else (95,92,82),r,2,border_radius=8)
+        tf(L(ca,en),x,y-30,164,(font,small),gold if ok else fg,center=True)
+        txt((L("Control","Control")+" "+str(rank)+"/3") if rank else L("Disponible","Available") if ok else L("Bloquejat","Locked"),x,y-7,small,fg,center=True)
+        g.ui_button(pygame.Rect(x-76,y+13,152,28),L("Conquerir","Capture") if rank==0 else L("Defensar","Defend"),lambda k=k:g.launch_conquest(k),ok,small)
+    txt(L("Conquista territoris veïns i defensa'ls per pujar fins a nivell 3.","Capture connected territories and defend them to reach level 3."),W//2,420,small,fg,center=True)
+    txt(L("Els avantatges són permanents i s'apliquen a la pròxima batalla.","Bonuses are permanent and apply to the next battle."),W//2,446,small,gold,center=True)
+def draw_hive(g,n):
+    import pygame
+    screen=n["screen"];txt=n["txt"];fit=n["fit"];anim=n["anim_img"];img=n["IMG"];W=n["W"];gold=n["C_GOLD"];fg=n["C_TXT"];small=n["FONT_S"];font=n["FONT"]
+    g.chrome(L("Rusc viu","Living hive"),theme="hive")
+    roles=(("harvest","honey","Recollida","Harvest","Ingressos +1% per abella","+1% battle income per worker"),
+           ("study","mason","Recerca","Research","Fragments en guanyar combats","Fragments after battle victories"),
+           ("guard","guard","Vigilància","Guard","Vida del rusc +1,5% per abella","+1.5% hive health per worker"))
+    for i,(job,key,ca,en,desc,descen) in enumerate(roles):
+        r=pygame.Rect(24+i*326,76,306,354);g.card(r)
+        txt(L(ca,en),r.centerx,r.y+25,font,gold,center=True)
+        pygame.draw.rect(screen,(44,35,23),(r.x+12,r.y+64,r.w-24,172),border_radius=12)
+        for j in range(g.sv["hive_jobs"][job]):
+            x=r.x+40+((g.anim*(35+j*6)+j*69)%(r.w-80));y=r.y+100+j*29+math.sin(g.anim*3+j)*8
+            f=fit(anim(img["ally_"+key],g.anim+j,12),64,46);screen.blit(f,f.get_rect(center=(x,y)))
+        txt(str(g.sv["hive_jobs"][job])+"/4",r.centerx,r.y+258,font,gold,center=True)
+        n["txt_fit"](L(desc,descen),r.centerx,r.y+288,r.w-20,(small,),fg,center=True)
+        g.ui_button(pygame.Rect(r.x+20,r.bottom-42,r.w-40,30),L("Mou una al següent grup","Move one to next group"),lambda job=job:g.move_worker(job),g.sv["hive_jobs"][job]>0,small)
+    txt(L("Assigna les quatre obreres. No cal deixar el joc obert.","Assign all four workers. No need to leave the game open."),W//2,460,small,fg,center=True)
+def draw_lab(g,n):
+    import pygame
+    screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"];W=n["W"]
+    g.chrome(L("Laboratori d'ambre","Amber laboratory"),theme="upgrade")
+    keys=list(g.sv["owned"])
+    if not keys:return
+    i=getattr(g,"lab_index",0)%len(keys);key=keys[i]
+    txt(L("Fragments disponibles: ","Available shards: ")+str(g.sv["frag"]),W//2,66,font,gold,center=True)
+    g.ui_button(pygame.Rect(35,90,54,34),"<",lambda:setattr(g,"lab_index",i-1),len(keys)>1,font)
+    g.ui_button(pygame.Rect(280,90,54,34),">",lambda:setattr(g,"lab_index",i+1),len(keys)>1,font)
+    tf(n["BEE_BY_KEY"][key]["name"],184,105,182,(small,),fg,center=True)
+    f=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim,10),200,152);screen.blit(f,f.get_rect(center=(184,230)))
+    txt("Nv "+str(g.sv["owned"][key]),184,332,font,gold,center=True)
+    for j,(k,(ca,en,desc,descen)) in enumerate(MUTATIONS.items()):
+        r=pygame.Rect(355,99+j*100,W-380,88);g.card(r,hl=g.sv.get("lab_genes",{}).get(key)==k)
+        txt(L(ca,en),r.x+14,r.y+12,font,gold)
+        txt(L(desc,descen),r.x+14,r.y+43,small,fg)
+        active=g.sv.get("lab_genes",{}).get(key)==k
+        g.ui_button(pygame.Rect(r.right-155,r.y+26,140,38),L("Actiu","Active") if active else L("Aplicar · 12","Apply · 12"),lambda k=k:g.apply_gene(key,k),not active and g.sv["owned"][key]>=5 and g.sv["frag"]>=12,small)
+    txt(L("Nivell 5 requerit. Un gen actiu per abella.","Requires level 5. One active gene per bee."),W//2,430,small,fg,center=True)
+def draw_legends(g,n):
+    import pygame
+    txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"];screen=n["screen"]
+    g.chrome(L("Ascensions llegendàries","Legendary ascensions"),theme="upgrade")
+    for i,(key,(ca,en,desc,descen,col)) in enumerate(LEGENDS.items()):
+        if key not in n["BEE_BY_KEY"]:continue
+        r=pygame.Rect(18+i*329,74,313,380);g.card(r,"legend",hl=key in g.sv.get("legend_awakened",[]))
+        tf(L(ca,en),r.centerx,r.y+26,r.w-18,(font,small),gold,center=True)
+        f=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim,9),250,162)
+        pygame.draw.ellipse(screen,col,(r.x+30,r.y+100,r.w-60,114),2);screen.blit(f,f.get_rect(center=(r.centerx,r.y+151)))
+        tf(L(desc,descen),r.centerx,r.y+247,r.w-18,(small,),fg,center=True)
+        txt(L("Ocupa dues places","Uses two deck slots"),r.centerx,r.y+274,small,fg,center=True)
+        ready=g.sv["owned"].get(key,0)>=n["MAX_LV"] and g.sv["pollen"]>=40 and g.sv["frag"]>=60 and (key not in g.sv["deck"] or deck_used(g.sv)<g.deck_size)
+        active=key in g.sv.get("legend_awakened",[])
+        txt(L("Nivell màxim · 40 pol · 60 fragments","Max level · 40 pollen · 60 shards"),r.centerx,r.bottom-65,small,fg,center=True)
+        g.ui_button(pygame.Rect(r.x+20,r.bottom-46,r.w-40,34),L("Despertada","Awakened") if active else L("Despertar","Awaken"),lambda k=key:g.awaken_legend(k),ready and not active,small)
+def chronicle_lines(key):
+    texts={
+    "meadow":("Flor: Hem recuperat el primer prat. Ara les rutes tornen a obrir-se.","Flor: We reclaimed the first meadow. The routes are opening again."),
+    "coast":("Flor: Les abelles exploradores han trobat cristalls entre les onades.","Flor: Our scouts found crystals between the waves."),
+    "mine":("Flor: A la mina hi havia restes d'un rusc antic. Investigarem els seus fragments.","Flor: The mine held remains of an ancient hive. We will study its fragments."),
+    "frost":("Flor: El fred amaga un secret. Algú va plantar les llavors abans de la guerra.","Flor: The frost hides a secret. Someone planted seeds before the war."),
+    "forest":("Flor: Les arrels han tornat a créixer. La llavor negra ja no sembla sola.","Flor: The roots are growing again. The black seed no longer seems alone."),
+    "citadel":("Melissa: La nostra força és la unió dels territoris. Protegim allò que hem reconstruït.","Melissa: Our strength is the unity of the territories. Protect what we have rebuilt."),
+    }
+    return [L(*texts[key])]
+def draw_chronicles(g,n):
+    import pygame
+    txt=n["txt"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"]
+    g.chrome(L("Cròniques del Gran Rusc","Chronicles of the Great Hive"),theme="hive")
+    for i,(key,*_) in enumerate(TERRITORIES):
+        row=LAND[key];r=pygame.Rect(20+(i%2)*480,70+(i//2)*127,460,110);g.card(r)
+        txt(L(row[4],row[5]),r.x+14,r.y+10,font,gold)
+        ok=key in g.sv.get("chronicles",[])
+        txt(L("Capítol recuperat","Chapter recovered") if ok else L("Conquista el territori","Capture the territory"),r.x+14,r.y+38,small,fg)
+        g.ui_button(pygame.Rect(r.x+14,r.bottom-37,r.w-28,28),L("Llegir","Read"),lambda k=key:g.start_dialogue(chronicle_lines(k),lambda:g.go("chronicles")),ok,small)
