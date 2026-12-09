@@ -6354,6 +6354,7 @@ class GameUI:
     def draw_play(self):
         self.draw_world_bg()
         self.draw_bases()
+        if admin_lab.active(self):txt("ADMIN · PROVA TEMPORAL",W//2,82,FONT_S,C_GOLD,center=True)
         if self.stage.get("defense"):
             remaining=max(0,math.ceil(self.stage["defense"]-self.time))
             lab=expansion.L("Caça: ","Hunt: ")+str(self.kills)+"/"+str(self.stage["hunt_goal"])+" · " if self.stage.get("hunt_goal") else expansion.L("Defensa: ","Defense: ")
@@ -10013,6 +10014,7 @@ class Game(GameUI):
         d = dict(ENEMIES[eid])
         d["id"] = eid
         d["atk"] = d["atk"] * self.stage.get("amult", 1.0)
+        d=admin_lab.adjust(d,self,enemy=True)
         self.enemies.append(Unit(d, 1, self.stage["mult"]))
         if d["hover"] >= 30:
             self.air_spawned += 1
@@ -10119,6 +10121,7 @@ class Game(GameUI):
         spec=guardians.SPECS[key];eid=spec["id"]
         hp=int(hp*spec.get("hp",1.));atk=int(atk*spec.get("atk",1.))
         d = dict(ENEMIES[eid], id=eid, hp=hp, atk=atk, base_atk=atk,relic_boss=key)
+        d=admin_lab.adjust(d,self,enemy=True);d["base_atk"]=d["atk"]
         boss = Unit(d, 1)
         guardians.initialize(boss,key)
         boss.cd = 1.0
