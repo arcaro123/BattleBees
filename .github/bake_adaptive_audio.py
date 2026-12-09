@@ -73,7 +73,7 @@ for speed in (1,2,3,4):
     assert B.music_for_game(game)=="guardian_amber_final",speed
     game.surv_guardian.hp=0
     acc,_=B.advance_battle(game,1/30,acc)
-    assert B.music_for_game(game)=="epic" and "amber" in game.sv["relics"],speed
+    assert B.music_for_game(game)=="epic" and game.sv["relics"] and "amber" in game.sv["relic_bosses"],speed
     assert game.surv_guardians==1
 pygame.quit()
 (root/"assets").mkdir(exist_ok=True)
