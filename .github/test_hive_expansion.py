@@ -40,7 +40,9 @@ g.time=89.99;g.update(B.STEP);assert g.state=="win" and g.sv["conquest"]["meadow
 g.launch_conquest("meadow");assert g.stage["defense"]==120
 g.finish(False);assert g.sv["conquest"]["meadow"]==2
 assert not X.unlocked(g.sv,"citadel")
-g.sv["owned"]["giant"]=B.MAX_LV;g.sv["pollen"]=100;g.sv["frag"]=100;g.sv["deck"]=["giant","honey"]
+g.sv["owned"]["giant"]=B.MAX_LV;g.sv["pollen"]=200;g.sv["frag"]=250;g.sv["deck"]=["giant","honey"]
+assert not X.awaken(g.sv,"giant",B.MAX_LV,g.deck_size)
+g.sv["relic_bosses"]=["amber"];g.sv["conquest"]["mine"]=3
 assert X.awaken(g.sv,"giant",B.MAX_LV,g.deck_size)
 assert X.deck_used(g.sv)==3
 g.sv["deck"]=X.fit_deck(g.sv,["giant","honey","leafcutter","bumble"],3)
@@ -59,6 +61,8 @@ assert X.deck_used(g.sv)<=g.deck_size
 g=B.Game(headless=True)
 sv=g.sv;sv["owned"]["giant"]=B.MAX_LV;sv["deck"]=["giant","honey"]
 sv["frag"]=600;sv["pollen"]=300;sv["mel"]=10000
+assert not X.awaken(sv,"giant",B.MAX_LV,g.deck_size)
+sv["relic_bosses"]=["amber"];sv["conquest"]={"mine":3}
 assert X.awaken(sv,"giant",B.MAX_LV,g.deck_size)
 assert not X.choose_path(sv,"giant",0)
 assert X.train_legend(sv,"giant") and X.choose_path(sv,"giant",0)
@@ -92,17 +96,33 @@ assert math.isclose(R.effects(sv)["base_hp"],.19)
 assert math.isclose(R.effects(sv)["regen"],.0017)
 assert R.piece_effects("crown",5)["free_interval"]==2
 sv["relic_equip"]=["crown"];g.start(-1,g.survival_stage());g.relic_deployments=8;assert g.bee_price(g.deck[0])==0
+# Distinct mythic trials: materials alone, boss alone, and lower control never suffice.
+for key,(boss,land,rank,pol,frag,_,_) in X.MYTHIC_TRIALS.items():
+    save=B.default_save();save["owned"][key]=B.MAX_LV
+    save["pollen"]=pol;save["frag"]=frag
+    assert X.rarity(save,key,"legend")=="legend"
+    assert not X.can_awaken(save,key,B.MAX_LV,5)
+    save["relic_bosses"]=[boss];save["conquest"]={land:2}
+    assert not X.awaken(save,key,B.MAX_LV,5)
+    save["conquest"][land]=3
+    assert X.can_awaken(save,key,B.MAX_LV,5)
+    assert X.awaken(save,key,B.MAX_LV,5)
+    assert save["pollen"]==0 and save["frag"]==0
+    assert X.rarity(save,key,"legend")=="mythic" and X.weight(save,key)==2
+    assert not X.awaken(save,key,B.MAX_LV,5)
+    assert B.BEE_BY_KEY[key]["rarity"]=="legend"
 # Render the menus and intro using the real assets and UI functions.
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 out=Path("/tmp/battlebees-expansion");out.mkdir(exist_ok=True)
 g=B.Game(headless=True);g.sv["owned"]["giant"]=B.MAX_LV;g.sv["frag"]=500;g.sv["pollen"]=300;g.sv["mel"]=10000
+g.sv["relic_bosses"]=["amber"];g.sv["conquest"]={"mine":3}
 assert X.awaken(g.sv,"giant",B.MAX_LV,g.deck_size);assert X.train_legend(g.sv,"giant");assert X.choose_path(g.sv,"giant",0)
 assert X.upgrade_room(g.sv,"study");assert X.research_gene(g.sv,"shell")
 g.sv["relics"]=["wax","shell","root"];g.sv["relic_equip"]=["wax","shell","root"];g.sv["relic_levels"]={"wax":3,"shell":1,"root":1}
 g.sv["conquest"]={"meadow":1};g.sv["chronicles"]=["meadow"]
 for lang in ("ca","en"):
     L.set_language(lang)
-    for state in ("language","title","options","conquest","living_hive","laboratory","legends","chronicles","relics","tutorial"):
+    for state in ("language","title","options","conquest","living_hive","laboratory","legends","equip","upgrade","chronicles","relics","tutorial"):
         g._go(state);g.draw();pygame.image.save(B.screen,str(out/(lang+"-"+state+".png")))
     g.open_relic_detail("wax");g.draw();pygame.image.save(B.screen,str(out/(lang+"-relic-detail.png")))
     g.start_chapter("meadow");g.dlg["i"]=1;g.dlg["full"]=True;g.draw();pygame.image.save(B.screen,str(out/(lang+"-chapter.png")))
