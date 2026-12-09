@@ -176,6 +176,26 @@ for lang in ("ca","en"):
     g.start_chapter("meadow");g.dlg["i"]=1;g.dlg["full"]=True;g.draw();pygame.image.save(B.screen,str(out/(lang+"-chapter.png")))
     g.story_kind="intro";g.intro_i=0;g.intro_t=6.;g.intro_full=True;g._go("intro");g.draw()
     pygame.image.save(B.screen,str(out/(lang+"-story.png")))
+# Both capsules record the exact shard award without changing the loot rolls.
+g.sv["owned"]={b["key"]:B.MAX_LV for b in B.BEE_UNITS}
+g.sv["mel"]=100000;g.sv["pollen"]=10000
+for lang in ("ca","en"):
+    L.set_language(lang)
+    for ci in (0,1):
+        for weekend in (False,True):
+            g.event_on=lambda eid,weekend=weekend: eid=="weekend" and weekend
+            for n in (1,10):
+                before=g.sv["frag"];g.open_capsules(ci,n);c=g.cap
+                results=c["results"] if n>1 else [(c["key"],c["res"])]
+                expected=[B.FRAG_GAIN[B.BEE_BY_KEY[k]["rarity"]]*(2 if weekend else 1) for k,res in results]
+                assert c["fragment_gains"]==expected and g.sv["frag"]-before==sum(expected)
+                if n==1:c["bt"]=.5
+                else:c["it"]=.8
+                g.draw()
+                if n==10:g.cap_skip_all();g.draw()
+                pygame.image.save(B.screen,str(out/(f"{lang}-amber-{ci}-{n}-{weekend}.png")))
+    g._go("base");g.draw()
+    pygame.image.save(B.screen,str(out/(lang+"-fragment-counter.png")))
 L.set_language("ca")
 import legend_art
 for key in X.LEGENDS:
