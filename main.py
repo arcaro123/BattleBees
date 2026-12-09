@@ -10253,7 +10253,12 @@ class Game(GameUI):
         self.haz.clear()
         self.shots.clear()
         self.events.clear()
-        # Arrival is visual only: the existing formation stays in place.
+        # Recall living allies to their normal hive deployment point on every guardian arrival.
+        # Reuse Unit.entry_push so the retreat is animated and interrupts forward movement.
+        for u in living:
+            u.entry_push = (u.x, min(u.x, CAT_BASE_X + 50), .90)
+            u.moving = False
+            u.lunge = u.kb_t = u.kb_v = 0.
         for x in range(CAT_BASE_X+85,ENEMY_BASE_X,110):
             self.spawn_fx("fx_ring_big",x,GROUND+8,fps=15)
             self.puff(x,GROUND-5,(243,175,63),12)
