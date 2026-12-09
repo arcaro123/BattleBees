@@ -6879,14 +6879,18 @@ class GameUI:
         own = self.owned_bees()
         pg_ = self.page_ctl("epage", (len(own) + 11) // 12)
         deck = self.sv["deck"]
+        display_deck=[]
+        for key in deck:
+            display_deck.append(key)
+            if expansion.weight(self.sv,key)==2:display_deck.append(None)
         n = self.deck_size
         txt(f"Abelles que lluitaran ({expansion.deck_used(self.sv)}/{n})", 24, 54, FONT, C_TXT)
         for i in range(n):
             cx = W // 2 + (i - (n - 1) / 2) * 160
             cy = 120
             pts = [(cx + 56 * math.cos(math.radians(60 * k - 30)), cy + 56 * math.sin(math.radians(60 * k - 30))) for k in range(6)]
-            if i < len(deck):
-                k = deck[i]
+            if i < len(display_deck) and display_deck[i] is not None:
+                k = display_deck[i]
                 pygame.draw.polygon(screen, C_CARD, pts)
                 pygame.draw.polygon(screen, RAR_COL[BEE_BY_KEY[k]["rarity"]], pts, 3)
                 ic = fit(evolution_art.icon(IMG,self.sv,k), 84, 52)
@@ -6896,6 +6900,11 @@ class GameUI:
                 draw_role(int(cx - 40), int(cy - 28), BEE_BY_KEY[k]["role"], 7)
                 txt_fit(f"Nv{self.sv['owned'][k]} {BEE_BY_KEY[k]['name']}", cx, cy + 68, 154, (FONT_S,), C_TXT, center=True)
                 self.btn(pygame.Rect(int(cx - 52), int(cy - 52), 104, 104), lambda k=k: self.toggle_deck(k))
+            elif i<len(display_deck):
+                pygame.draw.polygon(screen,(62,46,26),pts)
+                pygame.draw.polygon(screen,C_GOLD,pts,2)
+                txt(expansion.L("Reservada","Reserved"),cx,cy-7,FONT_S,C_GOLD,center=True)
+                txt(expansion.L("Llegenda","Legend"),cx,cy+12,FONT_S,C_TXT,center=True)
             else:
                 pygame.draw.polygon(screen, (40, 66, 70), pts)
                 pygame.draw.polygon(screen, (80, 120, 120), pts, 2)
@@ -8488,7 +8497,12 @@ class GameUI:
         pygame.draw.rect(screen, (44, 36, 30), panel, border_radius=12)
         pygame.draw.rect(screen, edge, panel, 3, border_radius=12)
         # --- capçalera
-        if res.get("survival"):
+        if self.stage.get("conquest"):
+            rank=self.sv.get("conquest",{}).get(self.stage["conquest"],0)
+            txt(expansion.L("TERRITORI ASSEGURAT","TERRITORY SECURED") if win else expansion.L("MISSIÓ FALLIDA","MISSION FAILED"),W//2,67,FONT_B,C_GOLD if win else C_RED,center=True)
+            txt(self.stage["name"],W//2,112,FONT_M,C_TXT,center=True)
+            txt(expansion.L("Control del territori: ","Territory control: ")+str(rank)+"/3",W//2,152,FONT,C_GOLD,center=True)
+        elif res.get("survival"):
             txt("SUPERVIVÈNCIA INFINITA", W // 2, 64, FONT_B, C_GOLD, center=True)
             tm = int(res["time"])
             bt = int(self.sv.get("surv_best", 0))
@@ -10364,7 +10378,7 @@ class Game(GameUI):
         if not self.sv["owned"]:
             self.sv["owned"]["honey"] = 1
             self.sv["captured"].pop("honey", None)
-        self.sv["deck"] = [k for k in self.sv["deck"] if k in self.sv["owned"]] or list(self.sv["owned"])[:3]
+        self.sv["deck"] = expansion.fit_deck(self.sv,self.sv["deck"],self.deck_size) or expansion.fit_deck(self.sv,list(self.sv["owned"])[:3],self.deck_size)
         self.ensure_rescue_target()
 
     def ensure_rescue_target(self):
@@ -10632,6 +10646,7 @@ class Game(GameUI):
                     if found:
                         self.relic_new.extend(found)
                         self.banner_say("RELÍQUIA: "+loc.tr(relics.CAT[found[0]]["name"]),relic_sound(found))
+                    if dust and not found:self.ui_say(expansion.L("Pols de relíquia: +","Relic dust: +")+str(dust))
                     if found or dust:self.save()
                 self.ess_gain[e.d["id"]] = self.ess_gain.get(e.d["id"], 0) + 1
                 self.mel_earned += max(1, e.d["reward"] // 2)
