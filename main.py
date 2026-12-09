@@ -4081,6 +4081,7 @@ W, H = 1080, 540  # format panoràmic 2:1
 from battle_clock import STEP, advance_battle, active as battle_active
 import relics
 import localization as loc
+import hive_expansion as expansion
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -4792,7 +4793,7 @@ def default_save():
                 slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, surv_guardians_best=0, evo={}, branches={}, frag=0, presets=[[], [], []],
                 wk={"week": "", "ids": [], "claimed": [], "prog": {}},
                 shop={"slot": "", "day": "", "bee_bought": False, "lvl_bought": False, "mel": {}},
-                dm={"date": "", "ids": [], "claimed": [], "prog": {}}, opts=default_opts())
+                dm={"date": "", "ids": [], "claimed": [], "prog": {}}, opts=default_opts(), **expansion.defaults())
 
 
 def _read_json(path):
@@ -4904,6 +4905,7 @@ def load_save():
     if not d["owned"]:
         d = default_save()
     relics.migrate(d)
+    expansion.migrate(d,BEE_BY_KEY,DECK_MAX if d.get('slot6') else DECK_SIZE)
     if d['opts'].get('language') not in ('ca','en'):
         d['opts']['language']=None
     return d
@@ -5597,6 +5599,10 @@ class Unit:
             self.last_fr = fr
         rect = img.get_rect(midbottom=(x, yb))
         screen.blit(img, rect)
+        if self.d.get("legend_power"):
+            col=expansion.LEGENDS[self.d["legend_power"]][4]
+            pygame.draw.ellipse(screen,col,(int(x-self.r*1.25),int(self.y-5),int(self.r*2.5),12),2)
+            draw_star(int(x-20),int(rect.top-8),6,True)
         if self.side==0 and self.branch_shield>0:
             pygame.draw.arc(screen,(242,205,127),rect.inflate(8,6),.2,2.95,2)
         self.last_img, self.last_c = img, rect.center
@@ -6609,6 +6615,30 @@ class GameUI:
         if self.toast[1] > 0:
             txt(self.toast[0], W // 2, H - 24, FONT, (250, 236, 180), center=True)
 
+    def draw_conquest(self):expansion.draw_conquest(self,globals())
+    def draw_living_hive(self):expansion.draw_hive(self,globals())
+    def draw_laboratory(self):expansion.draw_lab(self,globals())
+    def draw_legends(self):expansion.draw_legends(self,globals())
+    def draw_chronicles(self):expansion.draw_chronicles(self,globals())
+
+    def launch_conquest(self,key):
+        if not expansion.unlocked(self.sv,key) or not self.sv["deck"]:return
+        i,stage=expansion.make_stage(self.sv,key,STAGES)
+        self.start(i,stage)
+
+    def move_worker(self,job):
+        if expansion.job_move(self.sv,job):
+            self.sv["hive_active"]=True
+            self.save()
+
+    def apply_gene(self,key,gene):
+        if expansion.gene(self.sv,key,gene):
+            sfx("levelup");self.save()
+
+    def awaken_legend(self,key):
+        if expansion.awaken(self.sv,key,MAX_LV,self.deck_size):
+            sfx("levelup");self.save()
+
     def draw_relics(self):
         relics.draw(self,globals())
 
@@ -6625,7 +6655,8 @@ class GameUI:
         for i, (label, st) in enumerate((("Comença!!", "stages"), ("Millora", "upgrade"), ("Equipa", "equip"), ("Rusc", "hive"))):
             self.ui_button(pygame.Rect(24, 60 + i * 60, 350, 52), label, lambda s=st: self.go(s), font=FONT_M,
                            kind="primary" if st == "stages" else "normal")
-        self.ui_button(pygame.Rect(400,60,145,52),"Relíquies",lambda:self.go("relics"),True,FONT_S)
+        for j,(ca,en,st) in enumerate((("Relíquies","Relics","relics"),("Conquesta","Conquest","conquest"),("Rusc viu","Living hive","living_hive"),("Laboratori","Laboratory","laboratory"),("Llegendes","Legends","legends"),("Cròniques","Chronicles","chronicles"))):
+            self.ui_button(pygame.Rect(400,60+j*57,145,48),expansion.L(ca,en),lambda st=st:self.go(st),True,FONT_S)
         tray = pygame.Rect(24, 306, 360, 146)
         pygame.draw.rect(screen, C_BORDER, tray.inflate(4, 4))
         pygame.draw.rect(screen, C_WOOD, tray)
@@ -6758,7 +6789,7 @@ class GameUI:
             self.btn(rr, (lambda k=it["id"]: self.toggle_armed(k)), have > 0)
 
     def bee_stats(self, key, lv):
-        d = evolution.permanent(BEE_BY_KEY[key],lv,self.sv,MUTATIONS,EVO_MULT)
+        d = expansion.enhance(self.sv,evolution.permanent(BEE_BY_KEY[key],lv,self.sv,MUTATIONS,EVO_MULT))
         return int(d["hp"]), int(d["atk"])
 
     def owned_bees(self):
@@ -6845,7 +6876,7 @@ class GameUI:
         pg_ = self.page_ctl("epage", (len(own) + 11) // 12)
         deck = self.sv["deck"]
         n = self.deck_size
-        txt(f"Abelles que lluitaran ({len(deck)}/{n})", 24, 54, FONT, C_TXT)
+        txt(f"Abelles que lluitaran ({expansion.deck_used(self.sv)}/{n})", 24, 54, FONT, C_TXT)
         for i in range(n):
             cx = W // 2 + (i - (n - 1) / 2) * 160
             cy = 120
@@ -6857,6 +6888,7 @@ class GameUI:
                 ic = fit(evolution_art.icon(IMG,self.sv,k), 84, 52)
                 screen.blit(ic, ic.get_rect(center=(cx, cy - 4)))
                 rar_icon(int(cx), int(cy - 44), BEE_BY_KEY[k]["rarity"], 6)
+                if expansion.weight(self.sv,k)==2:txt("2x",cx+35,cy-36,FONT_S,C_GOLD,center=True)
                 draw_role(int(cx - 40), int(cy - 28), BEE_BY_KEY[k]["role"], 7)
                 txt_fit(f"Nv{self.sv['owned'][k]} {BEE_BY_KEY[k]['name']}", cx, cy + 68, 154, (FONT_S,), C_TXT, center=True)
                 self.btn(pygame.Rect(int(cx - 52), int(cy - 52), 104, 104), lambda k=k: self.toggle_deck(k))
@@ -9020,6 +9052,8 @@ class Game(GameUI):
     def after_result(self):
         """Després d'una derrota, la Flor de vegades dona un consell."""
         res = self.result
+        if self.stage.get("conquest"):
+            self.go("conquest");return
         hints = res.get("hints") if res else None
         if hints and not res.get("survival") and not self.headless and random.random() < 0.55:
             self.start_dialogue(["No pateixis! Crec que podem millorar:"] + hints[:2], lambda: self.go("stages"), self.stage["bg"])
@@ -9119,7 +9153,7 @@ class Game(GameUI):
             o[key] += 1
             return "up"
         o[key] = 1
-        if len(self.sv["deck"]) < self.deck_size:
+        if expansion.deck_used(self.sv)+expansion.weight(self.sv,key)<=self.deck_size:
             self.sv["deck"].append(key)
         return "new"
 
@@ -9249,7 +9283,7 @@ class Game(GameUI):
         self.save()
 
     def load_preset(self, i):
-        p = [k for k in self.sv["presets"][i] if k in self.sv["owned"]][:self.deck_size]
+        p = expansion.fit_deck(self.sv,self.sv["presets"][i],self.deck_size)
         if not p:
             self.say("L'equip %d està buit: desa'l primer." % (i + 1))
             return
@@ -9261,7 +9295,7 @@ class Game(GameUI):
         d = self.sv["deck"]
         if key in d:
             d.remove(key)
-        elif len(d) < self.deck_size:
+        elif expansion.deck_used(self.sv)+expansion.weight(self.sv,key)<=self.deck_size:
             d.append(key)
         else:
             self.say(f"L'equip està ple ({self.deck_size}). Treu-ne una primer.")
@@ -9496,6 +9530,8 @@ class Game(GameUI):
         return False
 
     def abandon(self):
+        if self.stage.get("conquest"):
+            self.paused=False;return self.finish(False)
         if self.stage.get("survival") or (self.stage.get("boss") and not self.headless):
             if self.stage.get("boss"):
                 self.paused = False
@@ -9524,6 +9560,7 @@ class Game(GameUI):
         self.stage = dict(stage or STAGES[i])
         self.battle_skin = self.sv.get("skin","classic")
         self.battle_relics=relics.effects(self.sv)
+        for k,v in expansion.bonuses(self.sv).items():self.battle_relics[k]=self.battle_relics.get(k,0)+v
         self.relic_deployments=0
         self.relic_revived=False
         self.relic_new=[]
@@ -9668,7 +9705,7 @@ class Game(GameUI):
         cheap = self.swarm_bee()
         lv = self.hive_lv("swarm")
         for k in range(min(room, self.swarm_count(cheap))):
-            d = evolution.permanent(cheap,self.sv["owned"].get(cheap["key"],1),self.sv,MUTATIONS,EVO_MULT)
+            d = expansion.enhance(self.sv,evolution.permanent(cheap,self.sv["owned"].get(cheap["key"],1),self.sv,MUTATIONS,EVO_MULT),legend=False)
             f = 0.8 + 0.03 * lv
             d["hp"] *= f * (1+self.relic_bonus("hp"))
             d["atk"] *= f * (1+self.skin_bonus("attack")) * (1+self.relic_bonus("attack"))
@@ -9759,7 +9796,7 @@ class Game(GameUI):
         if self.cds[i] <= 0 and self.money >= cost:
             self.money -= cost
             self.relic_deployments=0 if cost==0 else self.relic_deployments+1
-            d = evolution.permanent(d0,self.sv["owned"].get(d0["key"],1),self.sv,MUTATIONS,EVO_MULT)
+            d = expansion.enhance(self.sv,evolution.permanent(d0,self.sv["owned"].get(d0["key"],1),self.sv,MUTATIONS,EVO_MULT))
             self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd")) * (1-self.relic_bonus("cd"))
             spotlight = 1.25 if d["key"] in self.spot else 1.0
             d["hp"] *= spotlight * (1.08 if self.synergy() else 1.0) * (1+self.relic_bonus("hp"))
@@ -9934,6 +9971,7 @@ class Game(GameUI):
         tx, ty = self.tpos(t)
         ATTACK_TABLE.get(u.d["style"], _a_sting)(self, u, t, unit, tx, ty)
         evolution.after_attack(self,u,t,unit)
+        expansion.after_attack(self,u,t)
         sfx(STYLE_SFX.get(u.d["style"], "sting" if u.side == 0 else "hit"), 0.7)
 
     # ----------------------------------------------- NIVELLS: hordes, perills i jefe
@@ -10011,7 +10049,7 @@ class Game(GameUI):
         return best
 
     def tutorial_text(self):
-        if self.sv.get("tutorial_done") or self.stage_i != 0 or self.state != "play" or self.headless:
+        if self.stage.get("conquest") or self.sv.get("tutorial_done") or self.stage_i != 0 or self.state != "play" or self.headless:
             return None
         if self.spawned < 1:
             return "Prem 1 (o clica el botó) per generar una abella"
@@ -10310,6 +10348,8 @@ class Game(GameUI):
                 self.sv["evo"].pop(k, None)
                 self.sv.get("branches",{}).pop(k,None)
                 self.sv["mut"].pop(k, None)              # la mutació depèn de l'evolució: també es perd
+                self.sv.get("lab_genes",{}).pop(k,None)
+                if k in self.sv.get("legend_awakened",[]):self.sv["legend_awakened"].remove(k)
                 self.sv["captured"][k] = 0
         if not self.sv["owned"]:
             self.sv["owned"]["honey"] = 1
@@ -10368,7 +10408,10 @@ class Game(GameUI):
         kills, tm = self.kills, self.time
         mel, pol, flags = self.mel_earned, 0, [False, False, False]
         i = self.stage_i
-        if win and not self.stage.get("survival"):
+        if self.stage.get("conquest"):
+            if win:
+                reward,extra=expansion.conquest_win(self.sv,self.stage["conquest"]);mel+=reward;pol+=extra;flags[0]=True
+        elif win and not self.stage.get("survival"):
             mel += int(STAGE_REWARD[i][0] * (1 + 0.05 * self.hive_lv("reward")))
             flags = [True] + [self.star_check(c_) for c_ in stage_star_conds(i)]
             stars = sum(flags)
@@ -10415,6 +10458,7 @@ class Game(GameUI):
             self.daily_add("wins")
         xp,old,new=hive_evolution.earn(self.sv,getattr(self,"battle_skin",self.sv.get("skin","classic")),tm,kills,self.spawned,win,self.surv_guardians if survival else 0)
         self.record_stats()
+        if self.sv.get("hive_active"):expansion.research_reward(self.sv,kills,win)
         new_relics = relics.unlock(self.sv)
         self.relic_new.extend(new_relics)
         if new_relics:
