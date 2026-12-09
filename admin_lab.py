@@ -14,7 +14,7 @@ def enter(g,n):
     n["AUDIO"]["opts"]=g.sv["opts"]
     loc.set_language("ca")
     g.admin_tab="abelles";g.admin_bee=0;g.admin_enemy=0;g.admin_boss=0;g.admin_stage=0
-    g.admin_level=n["MAX_LV"];g.admin_hp=1.;g.admin_atk=1.
+    g.admin_level=n["MAX_LV"];g.admin_hp=1.;g.admin_atk=1.;g.admin_enemy_hp=1.;g.admin_enemy_atk=1.
     g.admin_return=False
     g._go("admin")
 def exit(g,n):
@@ -80,9 +80,10 @@ def live(g,n,action):
     elif action=="derrota":
         for u in g.enemies:u.hp=0
     elif action=="victoria":g.finish(True)
-def adjust(d,g):
+def adjust(d,g,enemy=False):
     if active(g):
-        d["hp"]*=g.admin_hp;d["atk"]*=g.admin_atk
+        d["hp"]*=g.admin_enemy_hp if enemy else g.admin_hp
+        d["atk"]*=g.admin_enemy_atk if enemy else g.admin_atk
     return d
 def draw(g,n):
     g.chrome("ADMIN — banc de proves local",theme="options",back=False)
@@ -119,7 +120,11 @@ def draw(g,n):
         f=n["fit"](n["anim_img"](n["IMG"]["enemy_"+d.get("sprite",key)],g.anim,10),250,135);screen.blit(f,f.get_rect(center=(240,290)))
         txt("Vida: "+str(d["hp"])+"   Atac: "+str(d["atk"]),480,250,font,gold)
         txt("Velocitat: "+str(d["speed"])+"   Abast: "+str(d["range"]),480,285,font,fg)
-        txt("Genera aquest enemic a l'arena de proves.",480,327,small,fg)
+        for j,(attr,label) in enumerate((("admin_enemy_hp","Vida"),("admin_enemy_atk","Atac"))):
+            y=319+j*41
+            txt(label+" ×"+("%.1f"%getattr(g,attr)),470,y+8,small,fg)
+            button(730,y,64,"-",lambda attr=attr:setattr(g,attr,max(.1,round(getattr(g,attr)-.5,1))))
+            button(805,y,64,"+",lambda attr=attr:setattr(g,attr,min(10.,round(getattr(g,attr)+.5,1))))
         button(320,404,440,"Provar enemic",lambda:launch(g,n,"enemic"),True,"primary")
     elif tab=="caps":
         key=n["guardians"].ORDER[g.admin_boss%len(n["guardians"].ORDER)]
@@ -128,6 +133,7 @@ def draw(g,n):
         f=n["fit"](n["anim_img"](n["IMG"][k],g.anim,10),340,185);screen.blit(f,f.get_rect(center=(260,305)))
         txt("Prova el combat real i les fases del guardià.",490,258,font,fg)
         txt("Des de la pausa pots activar la fase final.",490,295,small,gold)
+        txt("Multiplicadors enemics: vida ×%.1f · atac ×%.1f"%(g.admin_enemy_hp,g.admin_enemy_atk),490,327,small,fg)
         button(600,384,420,"Provar guardià",lambda:launch(g,n,"guardia"),True,"primary")
     elif tab=="nivells":
         i=g.admin_stage%len(n["STAGES"]);d=n["STAGES"][i]
