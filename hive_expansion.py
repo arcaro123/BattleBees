@@ -230,58 +230,91 @@ def draw_conquest(g,n):
     txt(L("Selecciona un territori per iniciar la missió.","Select a territory to start its mission."),W//2,477,small,fg,center=True)
 def draw_hive(g,n):
     import pygame
-    screen=n["screen"];txt=n["txt"];fit=n["fit"];anim=n["anim_img"];img=n["IMG"];W=n["W"];gold=n["C_GOLD"];fg=n["C_TXT"];small=n["FONT_S"];font=n["FONT"]
-    g.chrome(L("Rusc viu","Living hive"),theme="hive")
-    roles=(("harvest","honey","Recollida","Harvest","Ingressos +1% per abella","+1% battle income per worker"),
-           ("study","mason","Recerca","Research","Fragments en guanyar combats","Fragments after battle victories"),
-           ("guard","guard","Vigilància","Guard","Vida del rusc +1,5% per abella","+1.5% hive health per worker"))
+    screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];fit=n["fit"];anim=n["anim_img"];img=n["IMG"];W=n["W"];gold=n["C_GOLD"];fg=n["C_TXT"];small=n["FONT_S"];font=n["FONT"]
+    g.chrome(L("Rusc viu — cambres de treball","Living hive — workshops"),theme="hive")
+    roles=(("harvest","honey","Recollida","Harvest","Ingressos en batalla","Battle income"),
+           ("study","mason","Recerca","Research","Fragments per victòria","Shards per victory"),
+           ("guard","guard","Vigilància","Guard","Vida del rusc","Hive health"))
+    txt(L("Obreres disponibles: ","Workers: ")+str(workers(g.sv)),W//2,60,font,gold,center=True)
     for i,(job,key,ca,en,desc,descen) in enumerate(roles):
-        r=pygame.Rect(24+i*326,76,306,354);g.card(r)
-        txt(L(ca,en),r.centerx,r.y+25,font,gold,center=True)
-        pygame.draw.rect(screen,(44,35,23),(r.x+12,r.y+64,r.w-24,172),border_radius=12)
-        for j in range(g.sv["hive_jobs"][job]):
-            x=r.x+40+((g.anim*(35+j*6)+j*69)%(r.w-80));y=r.y+100+j*29+math.sin(g.anim*3+j)*8
-            f=fit(anim(img["ally_"+key],g.anim+j,12),64,46);screen.blit(f,f.get_rect(center=(x,y)))
-        txt(str(g.sv["hive_jobs"][job])+"/4",r.centerx,r.y+258,font,gold,center=True)
-        n["txt_fit"](L(desc,descen),r.centerx,r.y+288,r.w-20,(small,),fg,center=True)
-        g.ui_button(pygame.Rect(r.x+20,r.bottom-42,r.w-40,30),L("Mou una al següent grup","Move one to next group"),lambda job=job:g.move_worker(job),g.sv["hive_jobs"][job]>0,small)
-    txt(L("Mou una obrera per activar els avantatges. No cal deixar el joc obert.","Move a worker to activate bonuses. No need to leave the game open."),W//2,460,small,fg,center=True)
+        r=pygame.Rect(24+i*340,85,320,371);g.card(r)
+        lv=room_level(g.sv,job);count=g.sv["hive_jobs"][job]
+        txt(L(ca,en)+" · "+str(lv)+"/3",r.centerx,r.y+23,font,gold,center=True)
+        pygame.draw.rect(screen,(44,35,23),(r.x+12,r.y+52,r.w-24,154),border_radius=12)
+        # Each department gets its own equipment; workers traverse a fixed loop.
+        for j in range(5):
+            cx=r.x+32+j*55;cy=r.y+166
+            if job=="harvest":
+                pygame.draw.polygon(screen,(166,116,43),[(cx+16*math.cos(k*math.pi/3),cy+16*math.sin(k*math.pi/3)) for k in range(6)],3)
+                pygame.draw.circle(screen,(231,177,64),(cx,cy),5)
+            elif job=="study":
+                pygame.draw.rect(screen,(111,105,143),(cx-9,cy-16,18,28),border_radius=3);pygame.draw.line(screen,(200,193,237),(cx-5,cy-8),(cx+5,cy-8),2)
+            else:
+                pygame.draw.rect(screen,(118,91,56),(cx-13,cy-12,26,24),2,border_radius=4)
+        for j in range(count):
+            x=r.x+36+((g.anim*(30+j%3*8)+j*61)%(r.w-72));y=r.y+89+(j%3)*24+math.sin(g.anim*3+j)*5
+            f=fit(anim(img["ally_"+key],g.anim+j,12),58,42);screen.blit(f,f.get_rect(center=(x,y)))
+        value=("+%.1f%%"%(count*lv*(1.5 if job=="guard" else 1.0))) if job!="study" else "×"+str(count*lv)
+        txt(str(count)+" · "+L(desc,descen)+" "+value,r.centerx,r.y+224,small,gold,center=True)
+        for j,target in enumerate(k for k in JOBS if k!=job):
+            names={"harvest":L("Recollida","Harvest"),"study":L("Recerca","Research"),"guard":L("Vigilància","Guard")}
+            g.ui_button(pygame.Rect(r.x+12+j*150,r.y+248,146,30),"→ "+names[target],lambda job=job,target=target:g.transfer_worker(job,target),count>0,small)
+        mel,frag=room_cost(g.sv,job)
+        tf(L("Millora: ","Upgrade: ")+str(mel)+L(" mel · "," honey · ")+str(frag)+L(" fragments"," shards"),r.centerx,r.y+302,r.w-16,(small,),fg,center=True)
+        g.ui_button(pygame.Rect(r.x+16,r.bottom-42,r.w-32,32),L("Millorar cambra","Upgrade room") if lv<ROOM_MAX else L("MÀXIM","MAX"),lambda job=job:g.upgrade_room(job),lv<ROOM_MAX and g.sv["mel"]>=mel and g.sv["frag"]>=frag,small)
+    txt(L("Cada ampliació incorpora una obrera. Assigna-les lliurement.","Every upgrade adds one worker. Assign them freely."),W//2,475,small,fg,center=True)
+
 def draw_lab(g,n):
     import pygame
     screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"];W=n["W"]
-    g.chrome(L("Laboratori d'ambre","Amber laboratory"),theme="upgrade")
+    g.chrome(L("Laboratori d'ambre — genètica","Amber laboratory — genetics"),theme="upgrade")
     keys=list(g.sv["owned"])
     if not keys:return
     i=getattr(g,"lab_index",0)%len(keys);key=keys[i]
-    txt(L("Fragments disponibles: ","Available shards: ")+str(g.sv["frag"]),W//2,66,font,gold,center=True)
-    g.ui_button(pygame.Rect(35,90,54,34),"<",lambda:setattr(g,"lab_index",i-1),len(keys)>1,font)
-    g.ui_button(pygame.Rect(280,90,54,34),">",lambda:setattr(g,"lab_index",i+1),len(keys)>1,font)
-    tf(n["BEE_BY_KEY"][key]["name"],184,105,182,(small,),fg,center=True)
-    f=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim,10),200,152);screen.blit(f,f.get_rect(center=(184,230)))
-    txt("Nv "+str(g.sv["owned"][key]),184,332,font,gold,center=True)
+    txt(L("Fragments disponibles: ","Available shards: ")+str(g.sv["frag"]),W//2,61,font,gold,center=True)
+    g.ui_button(pygame.Rect(30,86,52,34),"<",lambda:setattr(g,"lab_index",i-1),len(keys)>1,font)
+    g.ui_button(pygame.Rect(260,86,52,34),">",lambda:setattr(g,"lab_index",i+1),len(keys)>1,font)
+    tf(n["BEE_BY_KEY"][key]["name"],171,104,168,(small,),fg,center=True)
+    f=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim,10),200,152);screen.blit(f,f.get_rect(center=(171,219)))
+    txt("Nv "+str(g.sv["owned"][key]),171,310,font,gold,center=True)
+    active_gene=g.sv.get("lab_genes",{}).get(key)
+    txt(L("Gen actiu","Active gene"),171,343,small,fg,center=True)
+    txt(L(*MUTATIONS[active_gene][:2]) if active_gene else L("Cap","None"),171,365,small,gold,center=True)
     for j,(k,(ca,en,desc,descen)) in enumerate(MUTATIONS.items()):
-        r=pygame.Rect(355,99+j*100,W-380,88);g.card(r,hl=g.sv.get("lab_genes",{}).get(key)==k)
-        txt(L(ca,en),r.x+14,r.y+12,font,gold)
-        txt(L(desc,descen),r.x+14,r.y+43,small,fg)
-        active=g.sv.get("lab_genes",{}).get(key)==k
-        g.ui_button(pygame.Rect(r.right-155,r.y+26,140,38),L("Actiu","Active") if active else L("Aplicar · 12","Apply · 12"),lambda k=k:g.apply_gene(key,k),not active and g.sv["owned"][key]>=5 and g.sv["frag"]>=12,small)
-    txt(L("Nivell 5 requerit. Un gen actiu per abella.","Requires level 5. One active gene per bee."),W//2,430,small,fg,center=True)
+        r=pygame.Rect(332+(j%2)*360,84+(j//2)*125,348,115);active=active_gene==k;g.card(r,hl=active)
+        lv=gene_level(g.sv,k);cost=research_cost(g.sv,k)
+        tf(L(ca,en)+" · "+str(lv)+"/3",r.x+12,r.y+9,r.w-24,(font,small),gold)
+        tf(L(desc,descen),r.x+12,r.y+37,r.w-24,(small,),fg)
+        g.ui_button(pygame.Rect(r.x+10,r.bottom-43,158,32),L("Actiu","Active") if active else L("Aplicar · 12","Apply · 12"),lambda k=k:g.apply_gene(key,k),not active and g.sv["owned"][key]>=5 and g.sv["frag"]>=12,small)
+        g.ui_button(pygame.Rect(r.x+180,r.bottom-43,158,32),L("Investiga · ","Research · ")+str(cost) if lv<GENE_MAX else L("MÀXIM","MAX"),lambda k=k:g.research_gene(k),lv<GENE_MAX and g.sv["frag"]>=cost,small)
+    txt(L("Un gen actiu per abella; investigar millora totes les abelles que l'utilitzen.","One active gene per bee; research improves all bees using it."),W//2,469,small,fg,center=True)
+
 def draw_legends(g,n):
     import pygame
     txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"];screen=n["screen"]
-    g.chrome(L("Ascensions llegendàries","Legendary ascensions"),theme="upgrade")
+    g.chrome(L("Ascensions llegendàries — mestratge","Legendary ascensions — mastery"),theme="upgrade")
     for i,(key,(ca,en,desc,descen,col)) in enumerate(LEGENDS.items()):
         if key not in n["BEE_BY_KEY"]:continue
-        r=pygame.Rect(18+i*329,74,313,380);g.card(r,"legend",hl=key in g.sv.get("legend_awakened",[]))
-        tf(L(ca,en),r.centerx,r.y+26,r.w-18,(font,small),gold,center=True)
-        f=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim,9),250,162)
-        pygame.draw.ellipse(screen,col,(r.x+30,r.y+100,r.w-60,114),2);screen.blit(f,f.get_rect(center=(r.centerx,r.y+151)))
-        tf(L(desc,descen),r.centerx,r.y+247,r.w-18,(small,),fg,center=True)
-        txt(L("Ocupa dues places","Uses two deck slots"),r.centerx,r.y+274,small,fg,center=True)
-        ready=g.sv["owned"].get(key,0)>=n["MAX_LV"] and g.sv["pollen"]>=40 and g.sv["frag"]>=60 and (key not in g.sv["deck"] or deck_used(g.sv)<g.deck_size)
-        active=key in g.sv.get("legend_awakened",[])
-        txt(L("Nivell màxim · 40 pol · 60 fragments","Max level · 40 pollen · 60 shards"),r.centerx,r.bottom-65,small,fg,center=True)
-        g.ui_button(pygame.Rect(r.x+20,r.bottom-46,r.w-40,34),L("Despertada","Awakened") if active else L("Despertar","Awaken"),lambda k=key:g.awaken_legend(k),ready and not active,small)
+        r=pygame.Rect(18+i*348,72,336,400);active=key in g.sv.get("legend_awakened",[]);g.card(r,"legend",hl=active)
+        tf(L(ca,en),r.centerx,r.y+24,r.w-18,(font,small),gold,center=True)
+        f=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim,9),220,126)
+        pygame.draw.ellipse(screen,col,(r.x+50,r.y+83,r.w-100,93),2);screen.blit(f,f.get_rect(center=(r.centerx,r.y+112)))
+        lv=legend_level(g.sv,key);p=g.sv.get("legend_paths",{}).get(key,-1)
+        tf(L(desc,descen),r.centerx,r.y+188,r.w-18,(small,),fg,center=True)
+        txt(L("Dues places · Mestratge ","Two slots · Mastery ")+str(lv)+"/3",r.centerx,r.y+213,small,gold,center=True)
+        if active:
+            for j,(pc,pe,dc,de) in enumerate(LEGEND_PATHS[key]):
+                yy=r.y+239+j*46
+                g.ui_button(pygame.Rect(r.x+10,yy,126,37),L(pc,pe),lambda j=j,key=key:g.choose_legend_path(key,j),lv>=2 and p!=j,small,"primary" if p==j else "normal")
+                for q,line in enumerate(n["wrap_text"](L(dc,de),small,r.w-150)[:2]):
+                    txt(line,r.x+143,yy+3+q*15,small,fg)
+            pol,frag=legend_cost(g.sv,key)
+            g.ui_button(pygame.Rect(r.x+16,r.bottom-42,r.w-32,32),L("Mestratge · ","Mastery · ")+str(pol)+"/"+str(frag) if lv<LEGEND_MAX else L("MÀXIM","MAX"),lambda key=key:g.train_legend(key),lv<LEGEND_MAX and g.sv["pollen"]>=pol and g.sv["frag"]>=frag,small)
+        else:
+            txt(L("Desbloqueig al nivell màxim","Unlock at maximum level"),r.centerx,r.y+271,small,fg,center=True)
+            txt(L("40 pol · 60 fragments","40 pollen · 60 shards"),r.centerx,r.y+300,small,fg,center=True)
+            ready=g.sv["owned"].get(key,0)>=n["MAX_LV"] and g.sv["pollen"]>=40 and g.sv["frag"]>=60 and (key not in g.sv["deck"] or deck_used(g.sv)<g.deck_size)
+            g.ui_button(pygame.Rect(r.x+16,r.bottom-42,r.w-32,32),L("Despertar","Awaken"),lambda key=key:g.awaken_legend(key),ready,small)
 def chronicle_lines(key):
     texts={
     "meadow":("Flor: Hem recuperat el primer prat. Ara les rutes tornen a obrir-se.","Flor: We reclaimed the first meadow. The routes are opening again."),
