@@ -295,9 +295,7 @@ def draw_lab(g,n):
     if not keys:return
     i=getattr(g,"lab_index",0)%len(keys);key=keys[i]
     txt(L("Fragments disponibles: ","Available shards: ")+str(g.sv["frag"]),W//2,61,font,gold,center=True)
-    g.ui_button(pygame.Rect(30,86,52,34),"<",lambda:setattr(g,"lab_index",i-1),len(keys)>1,font)
-    g.ui_button(pygame.Rect(260,86,52,34),">",lambda:setattr(g,"lab_index",i+1),len(keys)>1,font)
-    tf(n["BEE_BY_KEY"][key]["name"],171,104,168,(small,),fg,center=True)
+    tf(mythic_name(g.sv,key,n["BEE_BY_KEY"][key]["name"]),171,104,300,(font,small),gold,center=True)
     f=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim,10),200,152);screen.blit(f,f.get_rect(center=(171,219)))
     txt("Nv "+str(g.sv["owned"][key]),171,310,font,gold,center=True)
     active_gene=g.sv.get("lab_genes",{}).get(key)
