@@ -5973,7 +5973,7 @@ class GameUI:
         pygame.draw.rect(screen, dk, (0, 45, W, 3))
         pygame.draw.rect(screen, lt, (0, H - 48, W, 3))
         title=hive_ui.header(self,globals(),title)
-        txt_fit(title,16,9,310,(FONT_M,FONT),C_TXT)
+        txt_fit(title,16,9,310 if self.state in ("stages","conquest","chronicles","equip","relics","laboratory") else 740,(FONT_M,FONT),C_TXT)
         # les dues divises, juntes a dalt
         pygame.draw.rect(screen, dk, (W - 134, 8, 124, 32))
         screen.blit(fit(IMG["proj_pollen"], 32, 32), (W - 132, 8))
@@ -6696,6 +6696,7 @@ class GameUI:
             sfx("levelup");self.save()
 
     def awaken_legend(self,key):
+        if self.sv["progress"]<24 and not admin_lab.active(self):return
         if expansion.awaken(self.sv,key,MAX_LV,self.deck_size):
             sfx("levelup");self.save()
             self.say(expansion.L("Abella mítica desbloquejada!","Mythic bee unlocked!"))
@@ -6769,11 +6770,11 @@ class GameUI:
             txt(line, bub.centerx, bub.y + 28 + i * 32, FONT, C_TXT, center=True)
         key = "queen" if "queen" in self.sv["owned"] else "honey"
         frames = evolution_art.frames(IMG,key,evolution.active(self.sv,key),self.sv.get("mut",{}).get(key))
-        big = fit(anim_img(frames, self.anim, 6), 560, 330)
+        big = fit(anim_img(frames, self.anim, 6), 500, 170)
         queen_rect=big.get_rect(center=(770, 365 + math.sin(self.anim * 2) * 6))
         screen.blit(big,queen_rect)
         self.btn(queen_rect.clip(pygame.Rect(400,270,680,214)),lambda:self.go("living_hive"))
-        self.ui_button(pygame.Rect(650,450,240,33),expansion.L("Rusc viu","Living hive"),lambda:self.go("living_hive"),True,FONT_S)
+        txt(expansion.L("Clica l’abella per entrar al rusc viu","Click the bee to enter the living hive"),770,466,FONT_S,C_GOLD,center=True)
         bx = 98
         extra = [(lambda x, y: draw_house(x, y, 13), lambda: self.go("skins"), 0)]
         if self.sv["captured"]:
@@ -6781,7 +6782,7 @@ class GameUI:
         if self.sv["progress"] >= MAIN_STAGES:
             extra.append((lambda x, y: draw_paw(x, y, 13), lambda: self.go("tame"), 0))
         if self.sv["progress"] >= 24:
-            extra.append((lambda x,y:draw_star(x,y,18,True),lambda:self.go("legends"),0))
+            extra.append((lambda x,y: (draw_star(x,y-7,10,True),txt(expansion.L("Mítiques","Mythics"),x,y+11,FONT_S,C_DARK,center=True,shadow=False)),lambda:self.go("legends"),0))
         for fn, act, bd in ((lambda x, y: draw_book(x, y, 13, C_DARK), lambda: self.go("bestiary"), 0),
                             (lambda x, y: draw_gift(x, y, 12), self.claim_gift, 1 if self.gift_ready() else 0)) + tuple(extra):
             self.icon_button(pygame.Rect(bx,H-45,80,42), fn, act, bd)
