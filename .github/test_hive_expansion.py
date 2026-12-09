@@ -46,9 +46,9 @@ assert X.deck_used(g.sv)==3
 g.sv["deck"]=X.fit_deck(g.sv,["giant","honey","leafcutter","bumble"],3)
 assert g.sv["deck"]==["giant","honey"]
 g.sv["owned"]["honey"]=5;assert X.gene(g.sv,"honey","shell")
-g.start(-1,g.survival_stage());g.money=g.max_money
+g.start(-1,g.survival_stage());g.wallet=B.WALLET_MAX;g.money=g.max_money
 g.spawn_bee(0);assert g.cats and g.cats[-1].d["legend_power"]=="giant"
-g.spawn_bee(1);assert g.cats[-1].d["hp"]>0
+g.money=g.max_money;g.spawn_bee(1);assert g.cats[-1].d["key"]=="honey" and g.cats[-1].d["hp"]>0
 assert math.isclose(X.enhance(g.sv,{"key":"honey","hp":100,"speed":50})["hp"],115)
 assert X.job_move(g.sv,"harvest") and sum(g.sv["hive_jobs"].values())==4
 assert g.sv["hive_active"] and X.bonuses(g.sv)["income"]>0
