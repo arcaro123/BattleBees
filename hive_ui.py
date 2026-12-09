@@ -144,6 +144,12 @@ def room_image(job,lv):
     pygame.draw.rect(s,accent,(66,12,20,10),2,border_radius=2)
     for i in range(lv):pygame.draw.circle(s,accent,(70+i*6,17),2)
     out=pygame.transform.scale(s,(304,174));ROOMS[key]=out;return out
+def room_image_compact(job,lv):
+    key=("compact",job,lv)
+    if key not in ROOMS:
+        ROOMS[key]=pygame.transform.scale(room_image(job,lv),(304,120))
+    return ROOMS[key]
+
 def draw_living(g,n):
     screen=n["screen"];W=n["W"];txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"]
     g.chrome(L("Rusc viu","Living hive"),theme="hive",back_to="base")
@@ -156,25 +162,49 @@ def draw_living(g,n):
         r=pygame.Rect(24+i*348,84,336,374);lv=X.room_level(g.sv,job);count=g.sv["hive_jobs"][job]
         panel(screen,r);tf(title,r.x+14,r.y+12,r.w-80,(font,small),gold)
         txt(str(lv)+"/3",r.right-15,r.y+13,small,gold,right=True)
-        room=pygame.Rect(r.x+16,r.y+40,304,174)
-        screen.blit(room_image(job,lv),room)
+        room=pygame.Rect(r.x+16,r.y+38,304,120)
+        # Preserve the full illustrated room, reserving room for readable rules.
+        screen.blit(room_image_compact(job,lv),room)
         previous=screen.get_clip();screen.set_clip(room)
         for j in range(count):
             # Workers patrol a full route and stop briefly at their station.
             t=(g.anim*.35+j*.21)%2
             x=room.x+25+int((room.w-50)*(t if t<=1 else 2-t))
-            y=room.y+60+int(22*math.sin(j*1.8+g.anim*2))+j%2*21
-            im=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim+j,12),63,47)
+            y=room.y+40+int(14*math.sin(j*1.8+g.anim*2))+j%2*12
+            im=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim+j,12),53,38)
             if t>1:im=pygame.transform.flip(im,True,False)
             screen.blit(im,im.get_rect(center=(x,y)))
         screen.set_clip(previous)
-        value="×"+str(count*lv) if job=="study" else "+%.1f%%"%(count*lv*(1.5 if job=="guard" else 1.))
-        txt(str(count)+L(" obreres"," workers"),r.x+16,r.y+224,font,fg)
-        txt(desc+" "+value,r.right-16,r.y+225,small,gold,right=True)
+        power=count*lv
+        active=g.sv.get("hive_active",False)
+        txt(str(count)+L(" obreres"," workers"),r.x+16,r.y+164,font,fg)
+        if job=="study":
+            value=L(f"+{power if active else 0} / 35 enemics",f"+{power if active else 0} / 35 enemies")
+            lines=[L("Guanya una batalla per cobrar fragments.","Win a battle to collect shards."),
+                   L("Cada 35 enemics derrotats: 1 bloc.","Every 35 enemies defeated: 1 block."),
+                   L("Màxim 4 blocs (140 enemics).","Up to 4 blocks (140 enemies)."),
+                   L(f"35: +{power}  ·  70: +{power*2}  ·  140: +{power*4}",f"35: +{power}  ·  70: +{power*2}  ·  140: +{power*4}")]
+        elif job=="harvest":
+            value=L("Ingressos ","Income ")+f"+{power if active else 0:.1f}%"
+            lines=[L("Guanyes més diners durant el combat.","Earn more money during battle."),
+                   L("+1% per obrera i nivell de cambra.","+1% per worker and room level."),
+                   L("No genera mel fora de la batalla.","Does not generate honey outside battle."),
+                   L(f"Amb {count} obreres: +{power:.1f}% d'ingressos.",f"With {count} workers: +{power:.1f}% income.")]
+        else:
+            value=L("Vida del rusc ","Hive HP ")+f"+{power*1.5 if active else 0:.1f}%"
+            lines=[L("Augmenta la vida màxima del teu rusc.","Increases your hive's maximum health."),
+                   L("+1,5% per obrera i nivell de cambra.","+1.5% per worker and room level."),
+                   L("No augmenta la vida de les abelles.","Does not increase bee health."),
+                   L(f"Amb {count} obreres: +{power*1.5:.1f}% de vida.",f"With {count} workers: +{power*1.5:.1f}% health.")]
+        tf(value,r.right-16,r.y+167,205,(small,),gold,right=True)
+        for j,line in enumerate(lines):
+            tf(line,r.x+16,r.y+190+j*17,r.w-32,(small,),gold if j==3 else fg)
         for j,target in enumerate(k for k in X.JOBS if k!=job):
             label={"harvest":L("Mel","Honey"),"study":L("Recerca","Research"),"guard":L("Guàrdia","Guard")}[target]
-            g.ui_button(pygame.Rect(r.x+14+j*157,r.y+252,151,35),L("Mou a ","To ")+label,lambda job=job,target=target:g.transfer_worker(job,target),count>0,small)
+            g.ui_button(pygame.Rect(r.x+14+j*157,r.y+262,151,32),L("Mou a ","To ")+label,lambda job=job,target=target:g.transfer_worker(job,target),count>0,small)
         mel,frag=X.room_cost(g.sv,job)
-        tf(str(mel)+L(" mel · "," honey · ")+str(frag)+L(" fragments"," shards"),r.centerx,r.y+300,r.w-20,(small,),fg,center=True)
+        cost_label=L("Cambra completada","Room fully upgraded") if lv>=X.ROOM_MAX else str(mel)+L(" mel · "," honey · ")+str(frag)+L(" fragments"," shards")
+        tf(cost_label,r.centerx,r.y+309,r.w-20,(small,),fg,center=True)
         g.ui_button(pygame.Rect(r.x+14,r.bottom-42,r.w-28,34),L("Ampliar cambra","Expand room") if lv<X.ROOM_MAX else L("MÀXIM","MAX"),lambda job=job:g.upgrade_room(job),lv<X.ROOM_MAX and g.sv["mel"]>=mel and g.sv["frag"]>=frag,small)
-    txt(L("Cada ampliació afegeix una obrera. Les tasques milloren la pròxima batalla.","Each expansion adds a worker. Tasks improve the next battle."),W//2,473,small,fg,center=True)
+    footer=L("Cada ampliació afegeix una obrera. Assignacions aplicades a la pròxima batalla.","Each expansion adds a worker. Assignments apply to the next battle.") if g.sv.get("hive_active") else L("Mou una obrera o amplia una cambra per activar les bonificacions.","Move a worker or expand a room to activate bonuses.")
+    tf(footer,W//2,473,W-40,(small,),fg,center=True)
