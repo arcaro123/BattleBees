@@ -91,7 +91,7 @@ def special(g,b,n):
         b.x=min(n["ENEMY_BASE_X"]-80,max(n["CAT_BASE_X"]+180,b.x+90))
         for i in range(min(phase+1,4)):
             g.spawn_enemy("ghost_wasp")
-            u=g.enemies[-1];u.x=max(n["CAT_BASE_X"]+100,b.x-80-i*38)
+            u=g.enemies[-1];u.x,u.y=b.x,b.y
             u.hp=u.max=max(450,b.max*.017);u.d["atk"]=b.d["atk"]*.27
             u.guardian_echo=True;b.guardian_summons.append(u)
         for u in near(s["radius"]):g.hurt(b,u,b.d["atk"]*.65)
@@ -102,7 +102,7 @@ def special(g,b,n):
             g.hurt(b,u,b.d["atk"]*.75);u.stun_t=max(u.stun_t,1.3+.35*phase)
             g.spawn_fx("fx_ring_big",u.x,n["GROUND"]+8,fps=12)
         for i in range(min(3,phase)):
-            g.spawn_enemy("beetle");u=g.enemies[-1];u.x=b.x-i*35
+            g.spawn_enemy("beetle");u=g.enemies[-1];u.x,u.y=b.x,b.y
             u.hp=u.max=max(500,b.max*.014);u.d["atk"]=b.d["atk"]*.24
             b.guardian_summons.append(u)
         g.banner_say("NUCLI EXPOSAT!", "warn")
