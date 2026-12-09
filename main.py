@@ -6340,6 +6340,9 @@ class GameUI:
     def draw_play(self):
         self.draw_world_bg()
         self.draw_bases()
+        if self.stage.get("defense"):
+            remaining=max(0,math.ceil(self.stage["defense"]-self.time))
+            txt(expansion.L("Defensa: ","Defense: ")+str(remaining)+" s",W//2,72,FONT_M,C_GOLD,center=True)
         for u in sorted(self.cats + self.enemies, key=lambda u: u.y):
             u.draw(self)
         for s in self.shots:
@@ -6592,9 +6595,10 @@ class GameUI:
             screen.blit(im, im.get_rect(center=(x, y)))
         if self.logo is None:
             self.logo = self.build_logo()
-        glow = pygame.Surface((760, 250), pygame.SRCALPHA)
-        pygame.draw.ellipse(glow, (255, 214, 90, 46), (0, 0, 760, 250))
-        screen.blit(glow, (W // 2 - 380, 20))
+        if not hasattr(self,"title_glow"):
+            self.title_glow=pygame.Surface((760,250),pygame.SRCALPHA)
+            pygame.draw.ellipse(self.title_glow,(255,214,90,46),(0,0,760,250))
+        screen.blit(self.title_glow,(W//2-380,20))
         screen.blit(self.logo, self.logo.get_rect(center=(W // 2, 128 + math.sin(self.anim * 1.6) * 4)))
         self.ui_button(pygame.Rect(W // 2 - 150, 262, 300, 66), "JUGAR", lambda: self.go("base"), True, FONT_B, "primary")
         self.ui_button(pygame.Rect(W // 2 - 150, 344, 300, 54), "SORTIR", self.quit_game, True, FONT_M)
@@ -8137,9 +8141,9 @@ class GameUI:
         self.card(right, hl=True)
         txt(title, right.x + 20, right.y + 16, FONT_M, C_GOLD)
         for i, ln in enumerate(lines):
-            txt(ln, right.x + 20, right.y + 64 + i * 26, FONT_S if len(ln) > 46 else FONT, C_TXT)
+            txt_fit(loc.tr(ln),right.x+20,right.y+64+i*26,right.w-40,(FONT,FONT_S),C_TXT)
         done = self.tut_done[self.tut_i]
-        txt(("✔ Fet!" if done else "Fes-ho: " + hint), right.x + 20, right.bottom - 34, FONT, (150, 230, 150) if done else (250, 220, 130))
+        txt_fit(loc.tr("✔ Fet!") if done else expansion.L("Fes-ho: ","Do this: ")+loc.tr(hint),right.x+20,right.bottom-34,right.w-40,(FONT,FONT_S),(150,230,150) if done else (250,220,130))
         n = len(TUT_CARDS)
         for i in range(n):
             pygame.draw.circle(screen, C_GOLD if i == self.tut_i else ((150, 230, 150) if self.tut_done[i] else (90, 78, 60)),
@@ -9571,6 +9575,7 @@ class Game(GameUI):
         self.deck = [BEE_BY_KEY[k] for k in self.sv["deck"]]
         self.daytag = "day"
         self.surv_t, self.surv_boss = 9.0, 300.0
+        self.defense_wave=2.0
         self.cats, self.enemies = [], []
         hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1+self.skin_bonus("hp")) * (1+self.relic_bonus("base_hp"))
         self.cat_base = Base(CAT_BASE_X, self.stage.get("cat_hp", CAT_BASE_HP) * hp_mult, 40)
@@ -9864,7 +9869,7 @@ class Game(GameUI):
 
     def hurt(self, u, t, amt):
         """Aplica dany i, si l'atacant és una abella, el compta per al resum."""
-        if self.stage.get("survival") and t is self.enemy_base:
+        if (self.stage.get("survival") or self.stage.get("defense")) and t is self.enemy_base:
             return  # the distant base is not a victory target in endless mode
         if not isinstance(t, Base) and t.hp <= 0:
             return
@@ -10143,6 +10148,11 @@ class Game(GameUI):
 
     def update_level(self, dt):
         st = self.stage
+        if st.get("defense"):
+            self.defense_wave-=dt
+            if self.defense_wave<=0 and len(self.enemies)<st["cap"]:
+                self.defense_wave=max(1.7,4.0-self.time/45.)
+                self.spawn_enemy(random.choice(st["defense_pool"]))
         if st.get("survival"):
             t = self.time
             hp, atk, interval, cap = self.survival_curve(t)
@@ -10699,7 +10709,9 @@ class Game(GameUI):
             self.relic_revived=True
             self.cat_base.hp=min(self.cat_base.max,self.cat_base.hp+self.cat_base.max*self.relic_bonus("revive"))
             self.banner_say("LLAVOR IMMORTAL!", "heal")
-        if self.enemy_base.hp <= 0 and not self.stage.get("survival"):
+        if self.stage.get("defense") and self.time>=self.stage["defense"] and self.cat_base.hp>0:
+            self.finish(True)
+        elif self.enemy_base.hp <= 0 and not self.stage.get("survival") and not self.stage.get("defense"):
             self.finish(True)
         elif self.cat_base.hp <= 0:
             if not self.headless and self.continues < CONT_MAX:
