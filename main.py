@@ -6687,12 +6687,18 @@ class GameUI:
     def draw_relics(self):
         relics.draw(self,globals())
 
+    def draw_relic_detail(self):relics.draw_detail(self,globals())
+
+    def open_relic_detail(self,key):
+        if key in relics.CAT:
+            self.relic_detail=key;self.go("relic_detail")
+
     def upgrade_relic(self,key):
-        if self.state=="relics" and relics.upgrade(self.sv,key):
+        if self.state in ("relics","relic_detail") and relics.upgrade(self.sv,key):
             sfx("levelup");self.save()
 
     def toggle_relic(self,key):
-        if self.state=="relics" and relics.toggle(self.sv,key):
+        if self.state in ("relics","relic_detail") and relics.toggle(self.sv,key):
             sfx("click");self.save()
 
     def draw_base(self):
@@ -9261,7 +9267,7 @@ class Game(GameUI):
         return getattr(self,"battle_relics",{}).get(effect,0.)
 
     def bee_price(self,d):
-        return 0 if self.relic_bonus("free") and getattr(self,"relic_deployments",0)>=10 else d["cost"]
+        return 0 if self.relic_bonus("free") and getattr(self,"relic_deployments",0)>=max(5,10-int(self.relic_bonus("free_interval"))) else d["cost"]
 
     def skin_bonus(self,effect):
         return hive_evolution.bonus(self.sv,effect)
@@ -9621,6 +9627,8 @@ class Game(GameUI):
         self.battle_skin = self.sv.get("skin","classic")
         self.battle_relics=relics.effects(self.sv)
         for k,v in expansion.bonuses(self.sv).items():self.battle_relics[k]=self.battle_relics.get(k,0)+v
+        self.battle_relics["cd"]=min(.75,self.battle_relics.get("cd",0))
+        self.battle_relics["resist"]=min(.80,self.battle_relics.get("resist",0))
         self.relic_deployments=0
         self.relic_revived=False
         self.relic_new=[]
