@@ -1,6 +1,6 @@
 """Validate final, versioned web package prior to any GitHub Pages deployment."""
 from pathlib import Path
-import hashlib,json,os,zipfile,tarfile,re
+import hashlib,json,os,zipfile,tarfile,re,pickle,zlib
 web=Path("build/web")
 html=(web/"index.html").read_text(encoding="utf-8")
 version=os.environ["GITHUB_SHA"][:12]
@@ -21,12 +21,35 @@ with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None
     modules=("main.py","bee_catalog.py","battle_clock.py","evolution.py",
              "evolution_catalog.py","evolution_art.py","evolution_ui.py",
-             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py")
+             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","relics.py","survival_bosses.py","guardian_art.py")
     for f in modules:
         assert any(n==f or n.endswith("/"+f) for n in names),f
+    audio_paths=[n for n in names if n=="assets/sounds.bin" or n.endswith("/assets/sounds.bin")]
+    assert len(audio_paths)==1,audio_paths
+    audio_bytes=z.read(audio_paths[0])
+    assert audio_bytes==Path("assets/sounds.bin").read_bytes(),"Stale or changed audio pack"
+    audio=pickle.loads(audio_bytes)
+    for k in ("amber","obsidian","void","forest","dragon"):
+        for suffix in ("","_final"):
+            assert len(zlib.decompress(audio["music"]["guardian_"+k+suffix]))>32000,k
+        for prefix in ("enter_","impact_"):
+            assert len(zlib.decompress(audio["sfx"][prefix+k]))>100,k
+    for k in ("common","rare","epic","legend","mythic"):
+        assert len(zlib.decompress(audio["sfx"]["relic_"+k]))>100,k
+    for k in ("hive","victory","defeat"):
+        assert k in audio["music"],k
+    import ast
+    source=ast.parse(Path(".github/install_approved_bosses.py").read_text())
+    expected=ast.literal_eval(next(n.value for n in source.body if isinstance(n,ast.Assign) and any(isinstance(k,ast.Name) and k.id=="EXPECTED" for k in n.targets)))
+    for name,(digest,*_) in expected.items():
+        paths=[n for n in names if n=="assets/"+name or n.endswith("/assets/"+name)]
+        assert len(paths)==1,name
+        assert hashlib.sha256(z.read(paths[0])).hexdigest()==digest,("Wrong approved boss asset",name)
     forms=[n for n in names if "/evolutions/" in n and n.endswith(".png")]
     assert len(forms)==244 and len(set(forms))==244,len(forms)
     assert any(n.endswith("/assets/titan_atlas.png") or n=="assets/titan_atlas.png" for n in names), "Titan atlas missing"
+    for k in ("obsidian","void","forest","dragon"):
+        assert any(n.endswith("/assets/guardian_"+k+".png") or n=="assets/guardian_"+k+".png" for n in names),k
 with tarfile.open(archive,"r:gz") as t:
     assert t.getmembers(),"Empty web archive"
 for name in ("meadow","bee","hive"):
@@ -37,6 +60,8 @@ report={"commit":os.environ["GITHUB_SHA"],"forms":len(forms),"frames":len(forms)
         "archive_sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),
         "web_total_bytes":sum(p.stat().st_size for p in web.rglob("*") if p.is_file()),
         "responsive_canvas":True,"loading_bridge":True,
+        "audio_tracks":len(audio["music"]),"audio_effects":len(audio["sfx"]),
+        "audio_bytes":len(audio_bytes),"audio_sha256":hashlib.sha256(audio_bytes).hexdigest(),
         "note":"Package verified; browser FPS and interactive behaviour require real browser testing."}
 Path("/tmp/battlebees-release.json").write_text(json.dumps(report,indent=2))
 print(json.dumps(report,indent=2))

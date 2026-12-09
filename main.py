@@ -3937,6 +3937,19 @@ def build_sfx():
     s["ability"] = cat(tone(420, 0.14, "saw", 0.22, 950, 0.004, 0.05), tone(950, 0.22, "tri", 0.26, None, 0.004, 0.12))
     s["levelup"] = cat(*[tone(hz(m), 0.09, "tri", 0.3, None, 0.003, 0.05) for m in (72, 76, 79, 84, 88)])
     s["confetti"] = tone(1, 0.35, "sine", 0.18, None, 0.01, 0.3, noise=1.0, rnd=r)
+    # Original, distinct cues; short envelopes keep effects clear at x4.
+    for key, low, high in (("amber", 68, 160), ("obsidian", 46, 105),
+                           ("void", 170, 950), ("forest", 95, 260), ("dragon", 55, 390)):
+        s["enter_"+key] = mix(tone(low, .85, "tri", .34, low*.7, .03, .4),
+                              tone(high, .65, "sine", .20, high*.5, .04, .35, vib=.06))
+        s["impact_"+key] = mix(tone(low, .27, "sine", .43, low*.65, .002, .18),
+                               tone(high, .19, "tri", .15, high*.55, .002, .13, noise=.25, rnd=r))
+    s["bee_fast"] = tone(230, .11, "tri", .19, 490, .005, .045, vib=.08)
+    s["bee_heavy"] = tone(100, .19, "tri", .26, 155, .01, .09)
+    s["bee_magic"] = cat(tone(660,.065,"sine",.20),tone(990,.11,"sine",.20))
+    for rarity, notes in (("common",(67,72)),("rare",(67,71,74)),("epic",(64,67,71,76)),
+                          ("legend",(60,67,72,76,79)),("mythic",(60,64,67,72,79,84))):
+        s["relic_"+rarity] = cat(*[tone(hz(m),.13,"tri",.25,None,.008,.075) for m in notes])
     return {k: pcm(v) for k, v in s.items()}
 
 
@@ -3950,6 +3963,22 @@ _MUSIC = {
     "boss": dict(bpm=132, root=64, prog=[(0, 3, 7), (-4, 0, 3), (-7, -3, 0), (-5, -2, 2)], scale=[0, 3, 5, 6, 7, 10], seed=4,
                  pad="saw", bass="square", mel="saw", density=0.6),
 }
+
+
+# Each guardian has a distinct motif, harmony and final-phase arrangement.
+for _key, _bpm, _root, _prog, _scale, _pad, _mel in (
+    ("amber",104,50,[(0,3,7),(-5,-2,2),(3,7,10),(-2,1,5)],[0,3,5,7,10],"tri","tri"),
+    ("obsidian",88,45,[(0,3,6),(-2,1,5),(1,4,7),(-5,-2,2)],[0,1,3,6,7],"tri","saw"),
+    ("void",116,61,[(0,3,7),(6,9,13),(-3,0,4),(1,4,8)],[0,1,3,6,9],"sine","sine"),
+    ("forest",96,55,[(0,3,7),(5,8,12),(-4,0,3),(-2,1,5)],[0,2,3,7,9],"sine","tri"),
+    ("dragon",124,48,[(0,3,7),(8,12,15),(10,14,17),(-5,-1,2)],[0,2,3,5,7,10],"tri","saw")):
+    _MUSIC["guardian_"+_key] = dict(bpm=_bpm,root=_root,prog=_prog,scale=_scale,seed=30+len(_MUSIC),
+                                      pad=_pad,bass="tri",mel=_mel,density=.52)
+    _MUSIC["guardian_"+_key+"_final"] = dict(_MUSIC["guardian_"+_key],bpm=int(_bpm*1.16),
+                                               density=.86,final=True)
+_MUSIC["hive"] = dict(_MUSIC["calm"],bpm=72,root=65,seed=83,density=.28)
+_MUSIC["victory"] = dict(_MUSIC["calm"],bpm=108,root=67,seed=84,density=.65)
+_MUSIC["defeat"] = dict(_MUSIC["tense"],bpm=62,root=52,seed=85,density=.22)
 
 
 def _note(buf, start, dur, freq, kind, vol, attack, release):
@@ -3985,10 +4014,13 @@ def make_music(kind):
             _note(buf, t0, 4 * beat, hz(c["root"] + off), c["pad"], 0.05, 0.35, 0.45)
         for b in range(4):
             _note(buf, t0 + b * beat, beat * 0.85, hz(c["root"] + chord[0] - 24), c["bass"], 0.16, 0.01, 0.08)
-        if kind in ("epic", "boss"):
+        if kind in ("epic", "boss") or kind.startswith("guardian_"):
             for b in range(8):
                 _note(buf, t0 + b * beat * 0.5 + beat * 0.25, beat * 0.18, hz(c["root"] + chord[0] - 24), "square", 0.05,
                       0.005, 0.05)
+        if c.get("final"):
+            for b in range(4):
+                _note(buf,t0+b*beat,beat*.28,hz(c["root"]+chord[0]-12),"tri",.10,.003,.08)
         sc = c["scale"]
         for step in range(8):
             if rnd.random() < c["density"]:
@@ -4047,6 +4079,9 @@ import shutil
 
 W, H = 1080, 540  # format panoràmic 2:1
 from battle_clock import STEP, advance_battle, active as battle_active
+import relics
+import survival_bosses as guardians
+import guardian_art
 screen = None
 clock = None
 FONT = FONT_S = FONT_M = FONT_B = None
@@ -4179,6 +4214,7 @@ ENEMIES = {
     "toad_king": dict(name="Gripau Rei", hp=5600, atk=46, range=135, speed=30, atkcd=1.8, kb=5, r=48,
                       reward=420, hover=0, ranged=True, style="tongue", proj="proj_tongue"),
 }
+ENEMIES.update(guardians.definitions())
 
 # spawns: (enemic, primer_segon, interval, màxim_total)  |  events: hordes i mini-caps en un segon concret
 # rec = nivell d'abelles recomanat  |  par = temps (s) per a la 2a estrella  |  cada nivell té 3-4 varietats d'enemics
@@ -4730,7 +4766,7 @@ def bestiary_order():
         for k in stage_enemy_ids(s):
             if k not in order:
                 order.append(k)
-    for _k in ("royal_spawn", "royal_larva", "royal_butterfly", "eternal_guardian"):
+    for _k in ("royal_spawn", "royal_larva", "royal_butterfly", *guardians.IDS):
         if _k not in order:
             order.append(_k)
     return order
@@ -4742,7 +4778,7 @@ def save_path():
 
 
 def default_opts():
-    return dict(fullscreen=False, sfx=True, music=True, volume=0.6, flashes=True, bigfont=False)
+    return dict(fullscreen=False, sfx=True, music=True, volume=0.6, sfx_volume=0.6, music_volume=0.6, flashes=True, bigfont=False)
 
 
 def default_save():
@@ -4751,7 +4787,7 @@ def default_save():
                 stats=dict(kills=0, spawned=0, cannons=0, capsules=0, upgrades=0, time=0.0, wins=0, losses=0,
                            dmg=0, by_bee={}),
                 stars={}, seen=[], pity={"0": 0, "1": 0}, daily="", streak=0, tutorial_done=False,
-                hive={}, hive_xp={}, items={"money": 0, "hp": 0, "cannon": 0}, armed={"money": False, "hp": False, "cannon": False},
+                hive={}, hive_xp={}, relics=[], relic_equip=[], relic_bosses=[], items={"money": 0, "hp": 0, "cannon": 0}, armed={"money": False, "hp": False, "cannon": False},
                 slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, surv_guardians_best=0, evo={}, branches={}, frag=0, presets=[[], [], []],
                 wk={"week": "", "ids": [], "claimed": [], "prog": {}},
                 shop={"slot": "", "day": "", "bee_bought": False, "lvl_bought": False, "mel": {}},
@@ -4794,7 +4830,14 @@ def load_save():
         st.update(d.get("stats", {}))
         d["stats"] = st
         op = default_opts()
-        op.update(d.get("opts", {}))
+        old_opts = d.get("opts", {})
+        if isinstance(old_opts, dict):
+            op.update(old_opts)
+            for key in ("sfx_volume", "music_volume"):
+                try:
+                    op[key] = max(0., min(1., float(old_opts.get(key, op["volume"]))))
+                except (TypeError, ValueError):
+                    op[key] = .6
         d["opts"] = op
         pt = {"0": 0, "1": 0}
         pt.update(d.get("pity", {}))
@@ -4859,6 +4902,7 @@ def load_save():
         d["tame_job"] = None
     if not d["owned"]:
         d = default_save()
+    relics.migrate(d)
     return d
 
 
@@ -4979,6 +5023,7 @@ def load_images_iter(progress=None, out=None):
     pygame.draw.rect(tower, light, (34, 70, 2, 10))
     img["base_hive_eternal"] = pygame.transform.scale(tower, (140, 180))
     img.update(titan_art.load(_asset_path("titan_atlas.png")))
+    img.update(guardian_art.load(_asset_path))
     m=pygame.mask.from_surface(img["enemy_eternal_guardian"][0])
     img["esil_eternal_guardian"]=m.to_surface(setcolor=(18,14,12,255),unsetcolor=(0,0,0,0))
     if out is None:
@@ -5209,7 +5254,7 @@ def lvl_mult(lv):
 
 
 # ------------------------------------------------------------ SO (execució)
-AUDIO = dict(ok=False, sfx={}, music={}, cur=None, last={}, opts=None, chan=None)
+AUDIO = dict(ok=False, sfx={}, music={}, cur=None, last={}, opts=None, chan=None, channels=[], index=0)
 SFX_GAP = {"hit": 70, "sting": 80, "buzz": 60, "die": 60, "heal": 200, "click": 30, "slash": 70, "thud": 90, "zap": 70, "magic": 90, "crit": 60}
 
 
@@ -5230,10 +5275,14 @@ def audio_init(data):
             if fr != SR or ch != 1:
                 return
         pygame.mixer.set_num_channels(12)
-        pygame.mixer.set_reserved(1)
+        pygame.mixer.set_reserved(2)
         AUDIO["sfx"] = {k: pygame.mixer.Sound(buffer=v) for k, v in data["sfx"].items()}
         AUDIO["music"] = {k: pygame.mixer.Sound(buffer=v) for k, v in data["music"].items()}
-        AUDIO["chan"] = pygame.mixer.Channel(0)
+        AUDIO["channels"] = [pygame.mixer.Channel(i) for i in range(2)]
+        AUDIO["index"] = 0
+        AUDIO["chan"] = AUDIO["channels"][0]
+        AUDIO["cur"] = None
+        AUDIO["last"].clear()
         AUDIO["ok"] = True
     except Exception:
         AUDIO["ok"] = False
@@ -5244,38 +5293,81 @@ def sfx(name, vol=1.0):
     if not AUDIO["ok"] or not o or not o.get("sfx", True):
         return
     now = pygame.time.get_ticks()
-    if now - AUDIO["last"].get(name, -1000) < SFX_GAP.get(name, 40):
+    gap = 160 if name.startswith("impact_") else 100 if name.startswith("bee_") else SFX_GAP.get(name, 40)
+    if now - AUDIO["last"].get(name, -1000) < gap:
         return
     AUDIO["last"][name] = now
     s = AUDIO["sfx"].get(name)
     if s:
-        s.set_volume(min(1.0, o.get("volume", 0.6) * vol))
+        s.set_volume(min(1.0, o.get("sfx_volume", o.get("volume", .6)) * vol))
         s.play()
 
 
 def music_play(name):
-    if not AUDIO["ok"] or AUDIO["cur"] == name:
+    if not AUDIO["ok"]:
+        return
+    o = AUDIO["opts"] or {}
+    if not o.get("music", True):
+        if AUDIO["cur"] is not None:
+            for ch in AUDIO["channels"]:
+                ch.stop()
+        AUDIO["cur"] = None
+        return
+    if AUDIO["cur"] == name:
         return
     AUDIO["cur"] = name
-    o = AUDIO["opts"] or {}
-    ch = AUDIO["chan"]
-    if not o.get("music", True):
-        ch.stop()
-        return
-    snd = AUDIO["music"].get(name)
+    snd = AUDIO["music"].get(name) or AUDIO["music"].get("calm")
     if snd:
-        snd.set_volume(o.get("volume", 0.6) * 0.55)
-        ch.play(snd, loops=-1, fade_ms=500)
+        old = AUDIO["chan"]
+        AUDIO["index"] = 1-AUDIO["index"]
+        ch = AUDIO["channels"][AUDIO["index"]]
+        ch.stop()
+        old.fadeout(600)
+        # Sound gain stays independent of SDL's channel fade envelope.
+        snd.set_volume(o.get("music_volume", o.get("volume", .6)) * .55)
+        ch.set_volume(1.)
+        ch.play(snd, loops=-1, fade_ms=600)
+        AUDIO["chan"] = ch
 
 
 def apply_audio():
     """Torna a aplicar les opcions de so (volum / música activada)."""
-    cur = AUDIO["cur"]
-    AUDIO["cur"] = None
-    if AUDIO["ok"]:
-        AUDIO["chan"].stop()
-        if cur:
-            music_play(cur)
+    if not AUDIO["ok"]:
+        return
+    o = AUDIO["opts"] or {}
+    if not o.get("music", True):
+        for ch in AUDIO["channels"]:
+            ch.stop()
+        AUDIO["cur"] = None
+    else:
+        for snd in AUDIO["music"].values():
+            snd.set_volume(o.get("music_volume", o.get("volume", .6)) * .55)
+
+
+def music_for_game(g):
+    if g.state == "intro":
+        return g.story_music()
+    if g.state in ("win", "lose"):
+        return "victory" if g.state == "win" else "defeat"
+    if g.state == "play":
+        boss = getattr(g, "surv_guardian", None)
+        if boss is not None and boss.hp > 0:
+            key = boss.guardian_key
+            final = g.surv_guardian_phase >= guardians.SPECS[key]["phases"]
+            return "guardian_"+key+("_final" if final else "")
+        if g.stage.get("survival") and g.time >= 900:
+            return "epic"
+        return MUSIC_BY_BG.get(g.stage["bg"], "calm")
+    return "calm" if g.state == "title" else "hive"
+
+
+def relic_sound(found):
+    if not found:
+        return "levelup"
+    rank = {"Comuna":"common","Rara":"rare","Èpica":"epic","Llegenda":"legend","Mítica":"mythic"}
+    tiers = list(rank)
+    rarest = max((relics.CAT[k]["rarity"] for k in found), key=tiers.index)
+    return "relic_"+rank[rarest]
 
 
 # ------------------------------------------------------------ ENTITATS
@@ -5346,8 +5438,8 @@ class Unit:
         self.key = ("ally_" + d["key"]) if side == 0 else ("enemy_" + d.get("sprite", d["id"]))
         if side == 0 and (d.get("branch") or d.get("mutation")):
             self.key = evolution_art.sprite_key(d["key"],d.get("branch"),d.get("mutation"))
-        if side == 1 and d["id"] == "eternal_guardian":
-            self.key = "enemy_eternal_guardian"
+        if side == 1 and d["id"] in guardians.IDS:
+            self.key = "enemy_"+d["id"]
         if side == 0 and str(d["key"]).startswith("wild_"):
             self.key = "tamed_" + d.get("sprite", d["id"])
 
@@ -5355,16 +5447,20 @@ class Unit:
         self.kb_t = 0.35
         self.kb_v = 230
 
-    def damage(self, amt):
+    def damage(self, amt, allow_knock=True):
         self.hp -= amt
         self.hit_t = 0.1
         if self.hp > 0:
             n = self.d["kb"]
-            if (self.max - self.hp) / self.max * n >= self.kb_done + 1:
-                self.kb_done += 1
+            passed=(self.max-self.hp)/self.max*n
+            if not allow_knock:
+                self.kb_done=max(self.kb_done,int(passed))
+            elif passed>=self.kb_done+1:
+                self.kb_done+=1
                 self.knock()
 
     def update(self, g, dt):
+        if self.hp<=0:return
         if self.entry_push is not None:
             origin,dest,left=self.entry_push
             left=max(0.,left-dt)
@@ -5389,7 +5485,7 @@ class Unit:
                 g.spawn_fx(self.pfx_name, self.x, self.y - self.d["hover"] - 30)
         if self.slow_t > 0:
             self.slow_t -= dt
-        if self.d.get("id") == "eternal_guardian":
+        if self.d.get("id") in guardians.IDS:
             self.stun_t = min(self.stun_t, 0.20)
             self.kb_t = min(self.kb_t, 0.25)
             self.kb_v = min(self.kb_v, 160)
@@ -5403,7 +5499,7 @@ class Unit:
             self.kb_v *= 0.93
             return
         self.cd -= dt
-        if self.d.get("id")=="eternal_guardian" and (self.lunge>0 or g.surv_guardian_windup>0):
+        if self.d.get("id") in guardians.IDS and (self.lunge>0 or g.surv_guardian_windup>0 or getattr(self,"guardian_charge",None)):
             self.moving=False
             return
         foes = g.enemies if self.side == 0 else g.cats
@@ -5424,11 +5520,13 @@ class Unit:
         if target or base_in_range:
             if self.cd <= 0:
                 self.cd = self.d["atkcd"]
-                self.lunge_len = .84 if self.d.get("id")=="eternal_guardian" else (0.3 if self.d["style"] == "dash" else 0.24)
+                self.lunge_len = .84 if self.d.get("id") in guardians.IDS else (0.3 if self.d["style"] == "dash" else 0.24)
                 self.lunge = self.lunge_len
                 if self.d.get("id")=="eternal_guardian":
                     # Wait for the claw to reach the ground (66% of the pose).
                     g.after(.56,lambda u=self,t=target or base:g.titan_slam(u,t))
+                elif self.d.get("id") in guardians.IDS:
+                    g.after(.42,lambda u=self,t=target or base:g.guardian_impact(u,t))
                 else:g.do_attack(self, target or base)
             self.moving = False
         else:
@@ -5438,6 +5536,8 @@ class Unit:
     def draw(self, g):
         if self.d.get("id")=="eternal_guardian":
             titan_art.draw(self,g,globals());return
+        if self.d.get("id") in guardians.IDS:
+            guardian_art.draw(self,g,globals());return
         if self.side == 0 and (self.d.get("branch") or self.d.get("mutation")):
             evolution_art.ensure(IMG,self.d["key"],self.d.get("branch"),self.d.get("mutation"))
         frames = IMG[self.key]
@@ -6033,12 +6133,13 @@ class GameUI:
         if self.stage.get("survival"):
             if self.surv_guardian is not None:
                 boss = self.surv_guardian
-                txt(f"TITÀ {self.surv_guardians+1} · FASE {self.surv_guardian_phase}/3", W // 2 + 45, 49, FONT_S, C_GOLD, center=True)
+                name=boss.d["name"];phases=guardians.SPECS[boss.guardian_key]["phases"]
+                txt_fit(f"{name} · Fase {self.surv_guardian_phase}/{phases}",W//2+45,49,390,(FONT_S,),C_GOLD,center=True)
                 bar(W // 2 + 45, 67, 380, 14, max(0, boss.hp) / boss.max, C_RED)
                 txt(f"{max(0, int(boss.hp)):,} / {int(boss.max):,}", W // 2 + 45, 74, FONT_S, C_TXT, center=True)
             else:
                 left = max(0,int(self.surv_next_guardian-self.time+0.999))
-                txt(f"Tità en {left//60}:{left%60:02d} · Derrotats: {self.surv_guardians}", W//2+45, 54, FONT_S, C_GOLD, center=True)
+                txt_fit(f"{guardians.SPECS[guardians.next_key(self.surv_guardians)]['name']} en {left//60}:{left%60:02d}",W//2+45,54,390,(FONT_S,),C_GOLD,center=True)
             for speed, r in enumerate(self.btn_surv_speeds, 1):
                 active = speed == self.speed
                 button(r, C_PRI if active else C_BTN)
@@ -6070,8 +6171,8 @@ class GameUI:
             r = self.btn_units[i]
             hov = r.collidepoint(mp)
             bd = evolution.permanent(d,self.sv["owned"].get(d["key"],1),self.sv,MUTATIONS,EVO_MULT)
-            total_cd = bd["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd"))
-            self.unit_slot(r, fit(evolution_art.icon(IMG,self.sv,d["key"]), 72, 40), str(i + 1), d["cost"], self.cds[i],
+            total_cd = bd["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd")) * (1-self.relic_bonus("cd"))
+            self.unit_slot(r, fit(evolution_art.icon(IMG,self.sv,d["key"]), 72, 40), str(i + 1), self.bee_price(d), self.cds[i],
                            self.cds[i] / max(0.01, total_cd), hov)
             if bd.get("branch"):
                 col=evolution.BRANCHES[d["key"]][bd["branch"]]["color"]
@@ -6237,6 +6338,8 @@ class GameUI:
         for dd in self.dying:
             if dd.get("titan"):
                 titan_art.draw_death(dd,self,globals());continue
+            if dd.get("guardian"):
+                guardian_art.draw_death(dd,self,globals());continue
             im = pygame.transform.rotate(dd["img"], dd["rot"])
             im.set_alpha(max(0, int(255 * (1 - dd["t"] / 0.75))))
             screen.blit(im, im.get_rect(center=(dd["x"], dd["y"])))
@@ -6324,9 +6427,10 @@ class GameUI:
         if self.stage.get("survival") and self.surv_guardian is not None and self.surv_guardian_windup > 0:
             boss = self.surv_guardian
             pulse = 0.5 + 0.5 * math.sin(self.anim * 15)
-            radius=(185,205,225)[self.surv_guardian_phase-1]
-            pygame.draw.ellipse(screen, (255, 166, 65), (int(boss.x-radius), GROUND-5, radius*2, 45), 2+int(pulse*3))
-            txt("ONA D\'ENERGIA!", boss.x, GROUND - 120, FONT, C_GOLD, center=True)
+            spec=guardians.SPECS[boss.guardian_key]
+            radius=(185,205,225)[self.surv_guardian_phase-1] if boss.guardian_key=="amber" else spec["radius"]+(25*(self.surv_guardian_phase-1) if boss.guardian_key=="dragon" else 0)
+            pygame.draw.ellipse(screen,spec.get("color",(255,166,65)),(int(boss.x-radius),GROUND-5,radius*2,45),2+int(pulse*3))
+            txt(spec.get("telegraph","ONA D\'ENERGIA!"),boss.x,GROUND-120,FONT,C_GOLD,center=True)
         if self.banner[1] > 0 and self.state == "play":
             a_ = min(1.0, self.banner[1] / 0.8)
             txt(self.banner[0], W // 2, 96, FONT_B if len(self.banner[0]) < 22 else FONT_M,
@@ -6480,11 +6584,19 @@ class GameUI:
         if self.toast[1] > 0:
             txt(self.toast[0], W // 2, H - 24, FONT, (250, 236, 180), center=True)
 
+    def draw_relics(self):
+        relics.draw(self,globals())
+
+    def toggle_relic(self,key):
+        if self.state=="relics" and relics.toggle(self.sv,key):
+            sfx("click");self.save()
+
     def draw_base(self):
         self.chrome("Base del Rusc", back=True, theme="base", back_to="title")
         for i, (label, st) in enumerate((("Comença!!", "stages"), ("Millora", "upgrade"), ("Equipa", "equip"), ("Rusc", "hive"))):
             self.ui_button(pygame.Rect(24, 60 + i * 60, 350, 52), label, lambda s=st: self.go(s), font=FONT_M,
                            kind="primary" if st == "stages" else "normal")
+        self.ui_button(pygame.Rect(400,60,145,52),"Relíquies",lambda:self.go("relics"),True,FONT_S)
         tray = pygame.Rect(24, 306, 360, 146)
         pygame.draw.rect(screen, C_BORDER, tray.inflate(4, 4))
         pygame.draw.rect(screen, C_WOOD, tray)
@@ -7102,13 +7214,16 @@ class GameUI:
             pygame.draw.circle(screen, (250, 246, 230), (kx, sw.centery), 11)
             txt("SÍ" if on else "NO", sw.x + 26 if on else sw.right - 26, sw.centery, FONT_S, (252, 250, 236), center=True, shadow=False)
         y = 66 + len(rows) * 60
-        txt(f"Volum: {int(o['volume'] * 100)}%", 300, y + 14, FONT_M, C_TXT)
-        self.ui_button(pygame.Rect(560, y + 4, 60, 44), "-", lambda: self.vol_step(-0.1), o["volume"] > 0.05, FONT_B)
-        self.ui_button(pygame.Rect(630, y + 4, 60, 44), "+", lambda: self.vol_step(0.1), o["volume"] < 0.99, FONT_B)
+        for i, (label, key) in enumerate((("Volum de la música", "music_volume"), ("Volum dels efectes", "sfx_volume"))):
+            yy = y + i*40
+            val = o.get(key, o.get("volume", .6))
+            txt(f"{label}: {int(val*100)}%", 260, yy+9, FONT, C_TXT)
+            self.ui_button(pygame.Rect(600,yy,58,35), "-", lambda k=key: self.vol_step(-.1,k), val > .05, FONT_B)
+            self.ui_button(pygame.Rect(670,yy,58,35), "+", lambda k=key: self.vol_step(.1,k), val < .99, FONT_B)
         lab = "Segur? Clica de nou per esborrar" if self.confirm_reset else "Esborrar partida"
-        self.ui_button(pygame.Rect(240, y + 64, 520, 50), lab, self.reset_save, True, FONT, "danger")
+        self.ui_button(pygame.Rect(240, y+85, 520, 42), lab, self.reset_save, True, FONT, "danger")
         if not AUDIO["ok"]:
-            txt("(No s'ha pogut iniciar l'àudio en aquest equip)", W // 2, 452, FONT_S, (200, 160, 120), center=True)
+            txt("(No s'ha pogut iniciar l'àudio en aquest equip)", W//2, 508, FONT_S, (200,160,120), center=True)
 
     # --- BOTIGA (tot es paga amb pol·len)
     def shelf(self, y, h, label, icon=None):
@@ -8335,6 +8450,8 @@ class GameUI:
         pygame.draw.rect(screen, _mix(edge, (44, 36, 30), 0.55), (70, 208, W - 140, 2))
         # --- columna esquerra: recompenses
         txt("Recompenses", 80, 222, FONT, C_GOLD)
+        if res.get("relic_new"):
+            txt_fit("Relíquies noves: "+", ".join(relics.CAT[k]["name"] for k in res["relic_new"]),W//2,205,W-100,(FONT_S,),C_GOLD,center=True)
         screen.blit(IMG["icon_honey"], (78, 250))
         txt(f"+{res['mel']} mel", 118, 254, FONT_M, (250, 218, 120))
         txt(f"+{res.get('hive_xp',0)} XP del rusc",460,265,FONT_S,C_GOLD,right=True)
@@ -8726,6 +8843,9 @@ class Game(GameUI):
         self.evo_tree = None
         self.evo_pending = None
         self.codex_detail = None
+        if state == "relics":
+            relics.unlock(self.sv)
+            self.relic_page=0
         if state == "hive_evolution":
             self.hive_preview = hive_evolution.tier(self.sv,HIVE_BY_ID,HIVE_MAX,MAX_CANNON)
         if state == "base":
@@ -8971,7 +9091,7 @@ class Game(GameUI):
 
     @property
     def cannon_dmg(self):
-        return 240 * (1 + 0.25 * (self.sv["cannon"] - 1)) * (1 + 0.12 * self.hive_lv("cannon_dmg"))
+        return 240 * (1 + 0.25 * (self.sv["cannon"] - 1)) * (1 + 0.12 * self.hive_lv("cannon_dmg")) * (1+self.relic_bonus("cannon"))
 
     def upgrade_bee(self, key):
         c = self.upg_cost(key)
@@ -8998,6 +9118,12 @@ class Game(GameUI):
 
     def skin_on(self, k):
         return self.sv.get("skin") == k
+
+    def relic_bonus(self,effect):
+        return getattr(self,"battle_relics",{}).get(effect,0.)
+
+    def bee_price(self,d):
+        return 0 if self.relic_bonus("free") and getattr(self,"relic_deployments",0)>=10 else d["cost"]
 
     def skin_bonus(self,effect):
         return hive_evolution.bonus(self.sv,effect)
@@ -9270,9 +9396,11 @@ class Game(GameUI):
             apply_audio()
         self.save()
 
-    def vol_step(self, d):
+    def vol_step(self, d, key="volume"):
         o = self.sv["opts"]
-        o["volume"] = round(max(0.0, min(1.0, o["volume"] + d)), 2)
+        o[key] = round(max(0.0, min(1.0, o.get(key,o.get("volume",.6)) + d)), 2)
+        if key == "volume":
+            o["music_volume"] = o["sfx_volume"] = o[key]
         apply_audio()
         sfx("click")
         self.save()
@@ -9346,6 +9474,10 @@ class Game(GameUI):
         self.result = None
         self.stage = dict(stage or STAGES[i])
         self.battle_skin = self.sv.get("skin","classic")
+        self.battle_relics=relics.effects(self.sv)
+        self.relic_deployments=0
+        self.relic_revived=False
+        self.relic_new=[]
         if self.stage.get("survival"):
             self.set_battle_speed(self.survival_speed)
         elif self.speed > 2:
@@ -9354,7 +9486,7 @@ class Game(GameUI):
         self.daytag = "day"
         self.surv_t, self.surv_boss = 9.0, 300.0
         self.cats, self.enemies = [], []
-        hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1+self.skin_bonus("hp"))
+        hp_mult = (1 + 0.10 * self.hive_lv("hp")) * (1+self.skin_bonus("hp")) * (1+self.relic_bonus("base_hp"))
         self.cat_base = Base(CAT_BASE_X, self.stage.get("cat_hp", CAT_BASE_HP) * hp_mult, 40)
         armed = self.sv["armed"]
         self.used_items = []
@@ -9430,7 +9562,7 @@ class Game(GameUI):
 
     @property
     def income(self):
-        return (16 + 6 * (self.wallet - 1)) * (1 + 0.06 * self.hive_lv("income")) * (1+self.skin_bonus("income")) * (1.18 if self.stage.get("survival") else 1.0)
+        return (16 + 6 * (self.wallet - 1)) * (1 + 0.06 * self.hive_lv("income")) * (1+self.skin_bonus("income")) * (1+self.relic_bonus("income")) * (1.18 if self.stage.get("survival") else 1.0)
 
     @property
     def wallet_cost(self):
@@ -9443,7 +9575,7 @@ class Game(GameUI):
 
     def wallet_loot(self):
         """Cada nivell de moneder: +4% de diners per enemic derrotat."""
-        return (1.0 + 0.04 * (self.wallet - 1)) * (1+self.skin_bonus("loot"))
+        return (1.0 + 0.04 * (self.wallet - 1)) * (1+self.skin_bonus("loot")) * (1+self.relic_bonus("loot"))
 
     def add_shake(self, a):
         if not self.headless and self.sv["opts"].get("flashes", True):
@@ -9489,8 +9621,8 @@ class Game(GameUI):
         for k in range(min(room, self.swarm_count(cheap))):
             d = evolution.permanent(cheap,self.sv["owned"].get(cheap["key"],1),self.sv,MUTATIONS,EVO_MULT)
             f = 0.8 + 0.03 * lv
-            d["hp"] *= f
-            d["atk"] *= f * (1+self.skin_bonus("attack"))
+            d["hp"] *= f * (1+self.relic_bonus("hp"))
+            d["atk"] *= f * (1+self.skin_bonus("attack")) * (1+self.relic_bonus("attack"))
             u = Unit(d, 0)
             u.x += k * 12
             self.cats.append(u)
@@ -9570,23 +9702,26 @@ class Game(GameUI):
         if i >= len(self.deck):
             return
         d0 = self.deck[i]
+        cost=self.bee_price(d0)
         if len(self.cats) >= self.bee_cap():
-            if self.cds[i] <= 0 and self.money >= d0["cost"]:
+            if self.cds[i] <= 0 and self.money >= cost:
                 self.cap_notice()
             return
-        if self.cds[i] <= 0 and self.money >= d0["cost"]:
-            self.money -= d0["cost"]
+        if self.cds[i] <= 0 and self.money >= cost:
+            self.money -= cost
+            self.relic_deployments=0 if cost==0 else self.relic_deployments+1
             d = evolution.permanent(d0,self.sv["owned"].get(d0["key"],1),self.sv,MUTATIONS,EVO_MULT)
-            self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd"))
+            self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd")) * (1-self.relic_bonus("cd"))
             spotlight = 1.25 if d["key"] in self.spot else 1.0
-            d["hp"] *= spotlight * (1.08 if self.synergy() else 1.0)
-            d["atk"] *= spotlight * (1+self.skin_bonus("attack"))
+            d["hp"] *= spotlight * (1.08 if self.synergy() else 1.0) * (1+self.relic_bonus("hp"))
+            d["atk"] *= spotlight * (1+self.skin_bonus("attack")) * (1+self.relic_bonus("attack"))
             self.cats.append(Unit(d, 0))
             if len(self.cats) >= self.bee_cap():
                 self.cap_notice(True)
             self.spawned += 1
             self.spawned_by[d["key"]] = self.spawned_by.get(d["key"], 0) + 1
-            sfx("buzz")
+            sfx("bee_magic" if d["style"] in ("magic","heal","zap") else
+                "bee_fast" if d.get("speed",0)>=100 else "bee_heavy" if d.get("hp",0)>=650 else "buzz")
 
     def upgrade_wallet(self):
         if self.wallet < WALLET_MAX and self.money >= self.wallet_cost:
@@ -9612,7 +9747,7 @@ class Game(GameUI):
             self.pollen = [(random.uniform(0, 260), random.uniform(20, UI_Y - 20),
                             random.uniform(0.8, 2.0)) for _ in range(90)]
             for e in self.enemies:
-                e.damage(self.cannon_dmg)
+                e.damage(self.cannon_dmg*guardians.damage_factor(e))
                 e.knock()
                 e.kb_t, e.kb_v = 0.7, 950.0          # empeny els enemics molt enrere
             self.spawn_fx("fx_hit", self.enemy_base.x, GROUND - 50)
@@ -9651,7 +9786,14 @@ class Game(GameUI):
             amt *= 0.7                       # els voladors esquiven part dels atacs cos a cos
         amt = evolution.modify_damage(u,t,amt)
         amt = evolution.protect(self,u,t,amt)
-        t.damage(amt)
+        if getattr(t,"guardian_key",None) not in (None,"amber"):
+            amt*=guardians.damage_factor(t,u)
+        if not isinstance(t,Base) and t.side==0:
+            amt*=1-self.relic_bonus("resist")
+        if not isinstance(t,Base) and t.side==0 and u.d.get("id") in guardians.IDS:
+            t.damage(amt,allow_knock=False)
+        else:
+            t.damage(amt)
         if not self.headless and len(self.floats) < 36 and not isinstance(t, Base) and amt >= 1:
             tx_, ty_ = self.tpos(t)
             self.floats.append([tx_ + random.uniform(-12, 12), ty_ - 20, 0.55, str(int(amt)),
@@ -9718,6 +9860,14 @@ class Game(GameUI):
         self.shots.append(dict(x0=x0, y0=y0, x1=x1, y1=y1, t=0.0, dur=0.16 + abs(x1 - x0) / 900,
                                img=IMG[u.d["proj"]], cb=land))
 
+    def guardian_impact(self,u,t):
+        if u.hp<=0 or u not in self.enemies:return
+        if t.hp>0 and abs(t.x-u.x)-u.r-t.r<=u.d["range"]+20:
+            self.do_attack(u,t)
+        self.spawn_fx("fx_ring_big",u.x-45,GROUND+8,fps=14)
+        self.puff(u.x-45,u.y-u.d["hover"]-20,guardians.SPECS[u.guardian_key]["color"],14)
+        sfx("impact_"+u.guardian_key)
+
     def titan_slam(self,u,t):
         if u.hp<=0 or u not in self.enemies:return
         if t.hp>0 and abs(t.x-u.x)-u.r-t.r<=u.d["range"]+18:
@@ -9725,10 +9875,10 @@ class Game(GameUI):
         for ally in tuple(self.cats):
             if ally is not t and ally.hp>0 and abs(ally.x-(u.x-65))<=105:
                 self.hurt(u,ally,u.d["atk"]*.58)
-                ally.knock()
         self.spawn_fx("fx_ring_big",u.x-65,GROUND+8,fps=16)
         self.puff(u.x-65,GROUND-2,(236,162,63),24)
         self.add_shake(.38)
+        sfx("impact_amber")
 
     def do_attack(self, u, t):
         unit = not isinstance(t, Base)
@@ -9842,18 +9992,18 @@ class Game(GameUI):
         self.haz.clear()
         self.shots.clear()
         self.events.clear()
-        # Push the entire swarm back, preserving health.
-        for i,u in enumerate(living):
-            dest=CAT_BASE_X+28+(i%6)*8
-            u.entry_push=(u.x,min(u.x,dest),.90)
-            u.stun_t=0.;u.kb_t=0.;u.lunge=0.
+        # Arrival is visual only: the existing formation stays in place.
         for x in range(CAT_BASE_X+85,ENEMY_BASE_X,110):
             self.spawn_fx("fx_ring_big",x,GROUND+8,fps=15)
             self.puff(x,GROUND-5,(243,175,63),12)
         self.flash=.25
         self.add_shake(.85)
-        d = dict(ENEMIES["eternal_guardian"], id="eternal_guardian", hp=hp, atk=atk, base_atk=atk)
+        key=guardians.next_key(self.surv_guardians)
+        spec=guardians.SPECS[key];eid=spec["id"]
+        hp=int(hp*spec.get("hp",1.));atk=int(atk*spec.get("atk",1.))
+        d = dict(ENEMIES[eid], id=eid, hp=hp, atk=atk, base_atk=atk,relic_boss=key)
         boss = Unit(d, 1)
+        guardians.initialize(boss,key)
         boss.cd = 1.0
         self.enemies.append(boss)
         self.surv_guardian = boss
@@ -9863,12 +10013,14 @@ class Game(GameUI):
         self.money = float(self.max_money)
         self.sv["surv_best"] = max(self.sv.get("surv_best", 0), self.time)
         self.save()
-        self.banner_say(f"MINUT {self.surv_guardian_minute}: TITÀ DE L’AMBRE!", "roar")
+        self.banner_say(f"MINUT {self.surv_guardian_minute}: {spec['name'].upper()}!", "enter_"+key)
 
     def update_survival_guardian(self, dt):
         boss = self.surv_guardian
         if boss.hp <= 0:
             return
+        if boss.guardian_key!="amber":
+            guardians.tick(self,boss,dt,globals());return
         frac = boss.hp / boss.max
         phase = 1 if frac > 0.70 else 2 if frac > 0.35 else 3
         if phase != self.surv_guardian_phase:
@@ -9886,7 +10038,6 @@ class Game(GameUI):
                 nearby=[u for u in self.cats if u.hp>0 and abs(u.x-boss.x)<=radius]
                 for u in nearby:
                     self.hurt(boss,u,max(boss.d["atk"]*.80,u.max*(.26,.33,.40)[phase-1]))
-                    u.knock()
                 if abs(self.cat_base.x-boss.x)<=radius+self.cat_base.r:
                     self.hurt(boss,self.cat_base,boss.d["atk"]*1.25)
                 boss.lunge_len=.84
@@ -9894,6 +10045,7 @@ class Game(GameUI):
                 self.spawn_fx("fx_ring_big", boss.x-65, GROUND + 8, fps=12)
                 self.puff(boss.x-65,GROUND-2,(255,183,71),36)
                 self.add_shake(0.40)
+                sfx("impact_amber")
                 self.surv_guardian_timer = (5.0, 4.0, 3.0)[phase - 1]
         else:
             self.surv_guardian_timer -= dt
@@ -9994,6 +10146,9 @@ class Game(GameUI):
         self.flash = max(0.0, self.flash - dt)
 
     def add_dying(self, u):
+        if getattr(u,"guardian_key",None) not in (None,"amber") and not self.headless:
+            self.dying.append(dict(guardian=u.guardian_key,x=u.x,y=u.y-u.d["hover"],vx=0.,vy=0.,rot=0.,rv=0.,t=0.))
+            self.puff(u.x,u.y-70,guardians.SPECS[u.guardian_key]["color"],65);self.add_shake(.65);return
         if u.d.get("id")=="eternal_guardian" and not self.headless:
             self.dying.append(dict(titan=True,img=u.last_img,x=u.x,y=u.y,vx=0.,vy=0.,rot=0.,rv=0.,t=0.))
             self.puff(u.x,u.y-95,(247,176,63),70);self.add_shake(.65);return
@@ -10026,7 +10181,7 @@ class Game(GameUI):
         return 600 if self.tame_elite(eid) else 180
 
     def tame_candidates(self):
-        return [k for k in bestiary_order() if k in self.sv["seen"] and k not in ("hornet_guard", "eternal_guardian")]
+        return [k for k in bestiary_order() if k in self.sv["seen"] and k not in ("hornet_guard", *guardians.IDS)]
 
     def start_tame(self, eid):
         if self.sv["progress"] < MAIN_STAGES or self.sv.get("tame_job") or eid in self.sv["tamed"]:
@@ -10211,6 +10366,10 @@ class Game(GameUI):
             self.daily_add("wins")
         xp,old,new=hive_evolution.earn(self.sv,getattr(self,"battle_skin",self.sv.get("skin","classic")),tm,kills,self.spawned,win,self.surv_guardians if survival else 0)
         self.record_stats()
+        new_relics = relics.unlock(self.sv)
+        self.relic_new.extend(new_relics)
+        if new_relics:
+            sfx(relic_sound(new_relics))
         if new>old:self.ui_say("Rusc Nv "+str(new+1)+"!")
         st = self.sv["stats"]
         if not survival:
@@ -10218,7 +10377,7 @@ class Game(GameUI):
         self.sv["mel"] += mel
         self.sv["pollen"] += pol
         self.result = dict(win=win, mel=mel, pollen=pol, kills=kills, time=tm, flags=flags, dmg=dmg_list,
-                           survival=survival, record=record, hive_xp=xp,
+                           survival=survival, record=record, hive_xp=xp, relic_new=list(self.relic_new),
                            hints=[] if win else self.lose_hint(), rescued=list(self.rescued_now),
                            surv_special=bool(survival and self.surv20_done), surv_new=bool(survival and self.surv20_new), surv_guardian_won=bool(survival and self.surv_guardian_won), surv_guardians=self.surv_guardians if survival else 0)
         if win and self.stage.get("boss") and "royal_spawn" not in self.sv["seen"]:
@@ -10272,9 +10431,9 @@ class Game(GameUI):
             dd["t"] += dt
             dd["x"] += dd["vx"] * dt
             dd["y"] += dd["vy"] * dt
-            dd["vy"] += 0 if dd.get("titan") else 620 * dt
+            dd["vy"] += 0 if dd.get("titan") or dd.get("guardian") else 620 * dt
             dd["rot"] += dd["rv"] * dt
-        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else .75)]
+        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else 2.0 if dd.get("guardian") else .75)]
 
     def update_expl(self, dt):
         e = self.expl
@@ -10328,7 +10487,7 @@ class Game(GameUI):
         self.cannon_vis = max(0, self.cannon_vis - dt)
         self.kick = max(0.0, self.kick - dt)
         rg = self.hive_lv("regen")
-        rate = 0.0002 * rg + self.skin_bonus("regen")
+        rate = 0.0002 * rg + self.skin_bonus("regen") + self.relic_bonus("regen")
         if rate and self.cat_base.hp > 0:
             self.cat_base.hp = min(self.cat_base.max, self.cat_base.hp + self.cat_base.max * rate * dt)
 
@@ -10378,12 +10537,18 @@ class Game(GameUI):
         if self.stage.get("survival") and self.surv_guardian is not None and self.surv_guardian.hp <= 0:
             self.surv_guardian_won = True
             self.surv_guardians += 1
+            found=relics.record_boss(self.sv,self.surv_guardian.d.get("relic_boss","amber"))
+            if self.surv_guardians==10:found.extend(relics.record_boss(self.sv,"eternity"))
+            for summon in getattr(self.surv_guardian,"guardian_summons",[]):
+                if summon in self.enemies:self.enemies.remove(summon)
+            self.relic_new.extend(found)
+            if found:self.save()
             self.surv_guardian = None
             self.surv_guardian_windup = 0.0
             # A minimum two-minute interval avoids back-to-back bosses after a long fight.
             self.surv_next_guardian = max((self.surv_guardian_minute+10)*60, (int(self.time//60)+3)*60)
             self.surv_t, self.surv_boss = 8.0, 100.0
-            self.banner_say("TITÀ DERROTAT! L’eixam continua.", "levelup")
+            self.banner_say("RELÍQUIA: "+relics.CAT[found[0]]["name"] if found else "GUARDIÀ DERROTAT! L’eixam continua.", relic_sound(found))
             self.add_shake(.4)
         for u in self.cats:
             u.x = max(CAT_BASE_X, min(ENEMY_BASE_X - 50, u.x))
@@ -10404,9 +10569,9 @@ class Game(GameUI):
             dd["t"] += dt
             dd["x"] += dd["vx"] * dt
             dd["y"] += dd["vy"] * dt
-            dd["vy"] += 0 if dd.get("titan") else 620 * dt
+            dd["vy"] += 0 if dd.get("titan") or dd.get("guardian") else 620 * dt
             dd["rot"] += dd["rv"] * dt
-        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else .75)]
+        self.dying = [dd for dd in self.dying if dd["t"] < (3.0 if dd.get("titan") else 2.0 if dd.get("guardian") else .75)]
         keep = []
         for s in self.shots:
             s["t"] += dt
@@ -10431,6 +10596,10 @@ class Game(GameUI):
                     self.finale_larva = True
                     self.banner_say("LA LARVA REINA!", "roar")
                     self.spawn_enemy("royal_larva")
+        if self.relic_bonus("revive") and not self.relic_revived and self.cat_base.hp<self.cat_base.max*.20:
+            self.relic_revived=True
+            self.cat_base.hp=min(self.cat_base.max,self.cat_base.hp+self.cat_base.max*self.relic_bonus("revive"))
+            self.banner_say("LLAVOR IMMORTAL!", "heal")
         if self.enemy_base.hp <= 0 and not self.stage.get("survival"):
             self.finish(True)
         elif self.cat_base.hp <= 0:
@@ -11081,10 +11250,7 @@ async def _main_inner():
                 g.anim += dt
             if g.quit_req:
                 return
-            if g.state == "intro":
-                music_play(g.story_music())
-            else:
-                music_play(MUSIC_BY_BG.get(g.stage["bg"], "calm") if g.state in ("play", "win", "lose") else "calm")
+            music_play(music_for_game(g))
             # No invisible drawing: reserve hidden callbacks for simulation.
             if not hidden:
                 g.draw()

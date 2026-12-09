@@ -76,6 +76,9 @@ def render(layers,action,i):
  t=i/(N-1);phase=i/N*math.tau;out=Image.new('RGBA',(CW,CH));bob=0;lean=0;arm=0;elbow=0;support=0
  if action=='walk':bob=-2.3*abs(math.sin(phase));lean=math.sin(phase)*.025;arm=.13*math.sin(phase);elbow=.12*math.sin(phase)
  if action in ('attack','charge'):
+  # A long anticipation, short hold, then a continuous downswing ending at impact.
+  # The special attack's runtime switches to the attack recovery at this point.
+  if action=='charge':t=key(t,[(0,0),(.60,.52),(.78,.52),(1,.66)])
   arm=math.radians(key(t,[(0,0),(.18,28),(.38,91),(.52,98),(.66,-9),(.80,-12),(1,0)]));elbow=math.radians(key(t,[(0,0),(.35,25),(.49,12),(.66,1),(1,0)]));lean=math.radians(key(t,[(0,0),(.45,6),(.67,-7),(1,0)]));bob=key(t,[(0,0),(.45,-4),(.68,6),(1,0)]);support=-arm*.12
  if action=='idle':bob=-1.2*math.sin(phase);arm=.025*math.sin(phase)
  center=xy((300,290));target=plus(plus(center,OFF),(0,bob))
@@ -99,7 +102,7 @@ def render(layers,action,i):
   if action in ('attack','charge'):planted_arm(out,layers,joint(PARTS['right_arm'][1]))
   else:limb(out,layers,'right_arm','right_claw',joint(PARTS['right_arm'][1]),-arm*.45+support,elbow*-.3)
   limb(out,layers,'left_arm','left_claw',joint(PARTS['left_arm'][1]),arm+lean,elbow)
-  if action in ('attack','charge') and t>.66:honey(out,(t-.66)/.34,True)
+  if action=='attack' and t>.66:honey(out,(t-.66)/.34,True)
  out=out.crop((0,0,CW,OFF[1]+267));out.thumbnail((W,H),Image.Resampling.LANCZOS)
  frame=Image.new('RGBA',(W,H));frame.alpha_composite(out,((W-out.width)//2,H-out.height));return frame
 def fragments(src):

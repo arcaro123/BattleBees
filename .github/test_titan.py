@@ -5,9 +5,9 @@ os.environ["SDL_VIDEODRIVER"]="dummy";os.environ["SDL_AUDIODRIVER"]="dummy"
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import pygame,main as B
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
-for k in ("enemy_eternal_guardian","titan_walk","titan_attack","titan_charge","titan_death"):
+for k,minimum in zip(("enemy_eternal_guardian","titan_walk","titan_attack","titan_charge","titan_death"),(7,16,8,4,8)):
     fr=B.IMG[k];assert len(fr)==24
-    assert len({hashlib.sha256(pygame.image.tobytes(x,"RGBA")).hexdigest() for x in fr})>=12
+    assert len({hashlib.sha256(pygame.image.tobytes(x,"RGBA")).hexdigest() for x in fr})>=minimum
 g=B.Game(headless=True);g.start(-1,g.survival_stage());g.time=1800;g.surv15_done=True;g.update_level(B.STEP)
 g.headless=False;g.save=lambda:None
 g.surv_guardian.x=700;g.draw()

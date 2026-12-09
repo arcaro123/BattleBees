@@ -8,7 +8,7 @@ def bake_titan(root):
     atlas.save(root/"assets/titan_atlas.png",optimize=True)
     from pathlib import Path
     p=Path("/tmp/battlebees-titan-rig");p.mkdir(exist_ok=True)
-    for name in ("walk","attack","death"):
+    for name in ("idle","walk","attack","charge","death"):
         ims=[]
         for frame in frames[name]:
             bg=Image.new("RGBA",frame.size,(45,37,29,255));bg.alpha_composite(frame);ims.append(bg.convert("RGB"))

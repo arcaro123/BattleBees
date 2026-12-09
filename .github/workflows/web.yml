@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres]
+    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final]
   workflow_dispatch:
 
 permissions:
@@ -19,8 +19,10 @@ jobs:
       - name: Validar el motor, la progressió i les pantalles
         run: |
           pip install pygame-ce Pillow
-          python .github/test_classic_titan.py
           python .github/bake_evolutions.py
+          # Evolution baking also generates a legacy Titan atlas; install approved art last.
+          python .github/install_approved_bosses.py
+          python .github/test_classic_titan.py
           python .github/test_battle_speed.py
           python .github/test_background_clock.py
           node .github/test_background_clock.js
@@ -30,7 +32,10 @@ jobs:
           python .github/test_bee_art.py
           python .github/test_codex.py
           python .github/test_hive_evolution.py
+          python .github/test_relics.py
           python .github/test_titan.py
+          python .github/test_guardians.py
+          python .github/bake_adaptive_audio.py
           python .github/test_render_performance.py
           set -o pipefail
           python .github/test_evolution.py | tee /tmp/battlebees-evolution-preview.log
@@ -43,6 +48,10 @@ jobs:
             /tmp/battlebees-hive
             /tmp/battlebees-final
             /tmp/battlebees-titan-rig
+            /tmp/battlebees-relics
+            /tmp/battlebees-new-bosses
+            /tmp/battlebees-approved-bosses
+            /tmp/battlebees-audio
       - name: Compilar a WebAssembly
         run: |
           pip install pygbag==0.9.3 Pillow

@@ -9,7 +9,7 @@ def load(path):
 def draw(u,g,n):
     screen=n["screen"];im=n["IMG"];x=u.x;y=u.y
     charge=g.surv_guardian_windup if g.surv_guardian is u else 0
-    if charge>0:row="titan_charge";frame=min(15,max(0,int((1-charge/1.30)*16)))
+    if charge>0:row="titan_charge";frame=min(N-1,max(0,int((1-charge/1.30)*N)))
     elif u.lunge>0:row="titan_attack";frame=min(N-1,max(0,int(N*(1-u.lunge/u.lunge_len))))
     elif u.moving:row="titan_walk";frame=int(g.anim*23)%N
     else:row="enemy_eternal_guardian";frame=int(g.anim*14)%N
