@@ -15,13 +15,13 @@ def _english(s):
     for pattern,replacement in PATTERNS:
         if pattern.fullmatch(s):return pattern.sub(replacement,s)
     # Translate composed strings without translating saved identifiers.
+    for prefix,new in (("Premi: ","Reward: "),("Activa: ","Active: "),("Atac: ","Attack: "),("Mutació: ","Mutation: "),("Arbre evolutiu · ","Evolution tree · "),("ALERTA: ","ALERT: ")):
+        if s.startswith(prefix):return new+_english(s[len(prefix):])
     for sep in (" · ","  |  "," - ",": "," + ","     "):
         if sep in s:
             parts=s.split(sep)
             rendered=sep.join(_english(p) for p in parts)
             if rendered!=s:return rendered
-    for prefix,new in (("Premi: ","Reward: "),("Activa: ","Active: "),("Atac: ","Attack: "),("Mutació: ","Mutation: "),("Arbre evolutiu · ","Evolution tree · "),("ALERTA: ","ALERT: ")):
-        if s.startswith(prefix):return new+_english(s[len(prefix):])
     return s
 def story(kind,scenes):
     if LANG!="en":return scenes
@@ -656,4 +656,27 @@ PATTERNS.extend((re.compile(a),b) for a,b in [
 (r"Territoris conquerits: (.*)",r"Territories captured: \1"),
 (r"Nivell (\d+)",r"Level \1"),
 (r"\+(\d+)% de vida",r"+\1% health"),
+])
+
+LABELS.update({
+    "Llegendàries":"Legendary", "Comunes":"Common", "Rares":"Rare",
+    "Torna al menú":"Return to menu", "Llegenda":"Legendary",
+    "Millora les abelles":"Upgrade your bees", "En joc":"In battle",
+    "Dany":"Damage","Vida màxima":"Max health","Cost":"Cost",
+    "Freqüència":"Frequency","Freqüència":"Frequency",
+    "Cadència":"Attack interval","Antiaèria":"Anti-air",
+    "Mantis":"Mantis","Alien":"Alien","Control":"Control",
+    "Solar":"Solar","Lunar":"Lunar","Iris":"Iris","Glacial":"Glacial","Regent":"Regent",
+    "Rusc viu":"Living hive","Laboratori":"Laboratory","Mítiques":"Mythics",
+    "1. El Prat de Flors":"1. Flower Meadow",
+})
+PATTERNS.extend((re.compile(a),b) for a,b in [
+    (r"FASE (\d+): (.*)",lambda m:"PHASE "+m[1]+": "+_english(m[2].title()).upper()),
+    (r"MINUT (\d+): nova onada!",r"MINUTE \1: new wave!"),
+    (r"(.*) en (\d+:\d+)",lambda m:_english(m[1])+" in "+m[2]),
+    (r"(\d+) fragments",r"\1 shards"),
+    (r"Cost: (\d+) mel \+ (\d+) pol·len",r"Cost: \1 honey + \2 pollen"),
+    (r"Mutació de (.*)",lambda m:"Mutation of "+_english(m[1])),
+    (r"Evoluciona (\d+) mel\+(\d+) pol",r"Evolve \1 honey + \2 pollen"),
+    (r"ACTIU\s+x(\d+)",r"ACTIVE x\1"),
 ])
