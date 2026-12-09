@@ -2,6 +2,7 @@
 from collections import defaultdict
 import math
 import localization as loc
+import legend_art
 
 # Named territories use existing campaign biomes; adjacency is a branching map.
 TERRITORIES=(
@@ -297,7 +298,8 @@ def draw_legends(g,n):
         if key not in n["BEE_BY_KEY"]:continue
         r=pygame.Rect(18+i*348,72,336,400);active=key in g.sv.get("legend_awakened",[]);g.card(r,"legend",hl=active)
         tf(L(ca,en),r.centerx,r.y+24,r.w-18,(font,small),gold,center=True)
-        f=n["fit"](n["anim_img"](n["IMG"]["ally_"+key],g.anim,9),220,126)
+        raw=n["anim_img"](n["IMG"]["ally_"+key],g.anim,9)
+        f=n["fit"](legend_art.frame(raw,key,g.sv.get("legend_paths",{}).get(key,-1)),220,126)
         pygame.draw.ellipse(screen,col,(r.x+50,r.y+83,r.w-100,93),2);screen.blit(f,f.get_rect(center=(r.centerx,r.y+112)))
         lv=legend_level(g.sv,key);p=g.sv.get("legend_paths",{}).get(key,-1)
         tf(L(desc,descen),r.centerx,r.y+188,r.w-18,(small,),fg,center=True)
