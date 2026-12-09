@@ -111,6 +111,28 @@ for key,(boss,land,rank,pol,frag,_,_) in X.MYTHIC_TRIALS.items():
     assert X.rarity(save,key,"legend")=="mythic" and X.weight(save,key)==2
     assert not X.awaken(save,key,B.MAX_LV,5)
     assert B.BEE_BY_KEY[key]["rarity"]=="legend"
+# Royal healing: exactly two lowest HP percentages, no self, dead or full targets.
+from types import SimpleNamespace as NS
+def bee(hp,maximum,x=0):
+    return NS(hp=hp,max=maximum,x=x,y=200,side=0,d={"hover":20})
+class HealProbe:
+    def __init__(self,cats):self.cats=cats;self.cat_base=NS(hp=50,max=100)
+    def allies_of(self,u):return self.cats
+    def deal(self,*a,**kw):pass
+    def splash(self,*a,**kw):pass
+    def spawn_fx(self,*a,**kw):pass
+queen=bee(10,100);low=bee(100,1000);second=bee(20,100);third=bee(30,100);full=bee(100,100);dead=bee(0,100);far=bee(1,100,150)
+probe=HealProbe([queen,third,full,dead,second,low,far])
+B._a_royal(probe,queen,third,True,0,200)
+assert (low.hp,second.hp,third.hp,queen.hp,full.hp,dead.hp,far.hp)==(160,26,30,10,100,0,1)
+# The mythic third strike may reach farther, but must never heal a third ally.
+queen.d.update(legend_power="queen",legend_level=1,legend_path=1)
+queen.legend_hits=2
+low.hp=100;second.hp=20
+B._a_royal(probe,queen,third,True,0,200)
+X.after_attack(probe,queen,third)
+assert math.isclose(low.hp,230) and math.isclose(far.hp,8)
+assert (second.hp,third.hp,queen.hp,dead.hp)==(20,30,10,0)
 # Render the menus and intro using the real assets and UI functions.
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 out=Path("/tmp/battlebees-expansion");out.mkdir(exist_ok=True)
