@@ -4110,8 +4110,8 @@ C_WOOD_L = (170, 130, 74)
 C_BG = (50, 58, 50)
 C_HEX = (62, 72, 60)
 C_CARD = (44, 38, 34)
-RAR_COL = {"common": (150, 142, 124), "rare": (96, 136, 176), "legend": (222, 184, 74)}
-RAR_NAME = {"common": "Comuna", "rare": "Rara", "legend": "Llegendària"}
+RAR_COL = {"common": (150, 142, 124), "rare": (96, 136, 176), "legend": (222, 184, 74), "mythic": (232, 100, 170)}
+RAR_NAME = {"common": "Comuna", "rare": "Rara", "legend": "Llegendària", "mythic": "Mítica"}
 
 GROUND = 392
 UI_Y = 440
@@ -6686,6 +6686,7 @@ class GameUI:
     def awaken_legend(self,key):
         if expansion.awaken(self.sv,key,MAX_LV,self.deck_size):
             sfx("levelup");self.save()
+            self.say(expansion.L("Abella mítica desbloquejada!","Mythic bee unlocked!"))
 
     def draw_relics(self):
         relics.draw(self,globals())
@@ -6709,7 +6710,7 @@ class GameUI:
         for i, (label, st) in enumerate((("Comença!!", "stages"), ("Millora", "upgrade"), ("Equipa", "equip"), ("Rusc", "hive"))):
             self.ui_button(pygame.Rect(24, 60 + i * 60, 350, 52), label, lambda s=st: self.go(s), font=FONT_M,
                            kind="primary" if st == "stages" else "normal")
-        for j,(ca,en,st) in enumerate((("Relíquies","Relics","relics"),("Conquesta","Conquest","conquest"),("Rusc viu","Living hive","living_hive"),("Laboratori","Laboratory","laboratory"),("Llegendes","Legends","legends"),("Cròniques","Chronicles","chronicles"))):
+        for j,(ca,en,st) in enumerate((("Relíquies","Relics","relics"),("Conquesta","Conquest","conquest"),("Rusc viu","Living hive","living_hive"),("Laboratori","Laboratory","laboratory"),("Mítiques","Mythics","legends"),("Cròniques","Chronicles","chronicles"))):
             self.ui_button(pygame.Rect(400,60+j*57,145,48),expansion.L(ca,en),lambda st=st:self.go(st),True,FONT_S)
         tray = pygame.Rect(24, 306, 360, 146)
         pygame.draw.rect(screen, C_BORDER, tray.inflate(4, 4))
@@ -6857,17 +6858,17 @@ class GameUI:
             k = b["key"]
             col, row = idx % 4, idx // 4
             r = pygame.Rect(12 + col * 247, 58 + row * 143, 237, 136)
-            self.card(r, b["rarity"])
+            self.card(r, expansion.rarity(self.sv,k,b["rarity"]))
             lv = self.sv["owned"][k]
             branch = evolution.active(self.sv,k)
             frames = evolution_art.frames(IMG,k,branch,self.sv.get("mut",{}).get(k))
             ic = fit(frames[0], 96, 58)
             screen.blit(ic, ic.get_rect(center=(r.x + 54, r.y + 42)))
             if k in evolution.BRANCHES:
-                txt_fit(b["name"],r.x+8,r.y+6,r.w-73,(FONT_S,),C_TXT)
+                txt_fit(expansion.mythic_name(self.sv,k,b["name"]),r.x+8,r.y+6,r.w-73,(FONT_S,),C_TXT)
                 self.ui_button(pygame.Rect(r.right-61,r.y+3,56,22),"Arbre",lambda k=k:evolution_ui.open_tree(self,k),True,FONT_S)
             else:
-                txt(b["name"], r.x + 8, r.y + 6, FONT_S, C_TXT)
+                txt(expansion.mythic_name(self.sv,k,b["name"]), r.x + 8, r.y + 6, FONT_S, C_TXT)
             txt(f"Nv {lv}/{MAX_LV}", r.x + 110, r.y + 26, FONT, C_GOLD)
             txt(b["role"] + (" - antiaèria" if b["air"] else ""), r.x + 8, r.y + 70, FONT_S, C_GOLD)
             spec = evolution.BRANCHES.get(k,{}).get(branch,{})
@@ -6942,19 +6943,19 @@ class GameUI:
             if i < len(display_deck) and display_deck[i] is not None:
                 k = display_deck[i]
                 pygame.draw.polygon(screen, C_CARD, pts)
-                pygame.draw.polygon(screen, RAR_COL[BEE_BY_KEY[k]["rarity"]], pts, 3)
+                pygame.draw.polygon(screen, RAR_COL[expansion.rarity(self.sv,k,BEE_BY_KEY[k]["rarity"])], pts, 3)
                 ic = fit(evolution_art.icon(IMG,self.sv,k), 84, 52)
                 screen.blit(ic, ic.get_rect(center=(cx, cy - 4)))
-                rar_icon(int(cx), int(cy - 44), BEE_BY_KEY[k]["rarity"], 6)
+                rar_icon(int(cx), int(cy - 44), expansion.rarity(self.sv,k,BEE_BY_KEY[k]["rarity"]), 6)
                 if expansion.weight(self.sv,k)==2:txt("2x",cx+35,cy-36,FONT_S,C_GOLD,center=True)
                 draw_role(int(cx - 40), int(cy - 28), BEE_BY_KEY[k]["role"], 7)
-                txt_fit(f"Nv{self.sv['owned'][k]} {BEE_BY_KEY[k]['name']}", cx, cy + 68, 154, (FONT_S,), C_TXT, center=True)
+                txt_fit(f"Nv{self.sv['owned'][k]} {expansion.mythic_name(self.sv,k,BEE_BY_KEY[k]['name'])}", cx, cy + 68, 154, (FONT_S,), C_TXT, center=True)
                 self.btn(pygame.Rect(int(cx - 52), int(cy - 52), 104, 104), lambda k=k: self.toggle_deck(k))
             elif i<len(display_deck):
                 pygame.draw.polygon(screen,(62,46,26),pts)
                 pygame.draw.polygon(screen,C_GOLD,pts,2)
                 txt(expansion.L("Reservada","Reserved"),cx,cy-7,FONT_S,C_GOLD,center=True)
-                txt(expansion.L("Llegenda","Legend"),cx,cy+12,FONT_S,C_TXT,center=True)
+                txt(expansion.L("Mítica","Mythic"),cx,cy+12,FONT_S,C_TXT,center=True)
             else:
                 pygame.draw.polygon(screen, (40, 66, 70), pts)
                 pygame.draw.polygon(screen, (80, 120, 120), pts, 2)
@@ -6981,7 +6982,7 @@ class GameUI:
             col, row = idx % 6, idx // 6
             r = pygame.Rect(20 + col * 160, 222 + row * 124, 150, 114)
             owned = True
-            self.card(r, b["rarity"], hl=(k in deck))
+            self.card(r, expansion.rarity(self.sv,k,b["rarity"]), hl=(k in deck))
             if owned:
                 if k in deck:
                     pygame.draw.rect(screen, (252, 236, 180), r.inflate(2, 2), 3)
@@ -6989,7 +6990,7 @@ class GameUI:
                 screen.blit(ic, ic.get_rect(center=(r.centerx, r.y + 40)))
                 draw_role(r.x + 14, r.y + 14, b["role"], 7)
                 spec=evolution.BRANCHES.get(k,{}).get(evolution.active(self.sv,k),{})
-                txt_fit(spec.get("name",b["name"]),r.centerx,r.y+80,r.w-10,(FONT_S,),spec.get("color",C_TXT),center=True)
+                txt_fit(expansion.mythic_name(self.sv,k,spec.get("name",b["name"])),r.centerx,r.y+80,r.w-10,(FONT_S,),spec.get("color",C_TXT),center=True)
                 txt(f"Nv {self.sv['owned'][k]}", r.x + 10, r.y + 92, FONT_S, C_GOLD)
                 if k in deck:
                     pill = pygame.Rect(r.right - 84, r.y + 92, 76, 16)
@@ -7012,7 +7013,7 @@ class GameUI:
             b = BEE_BY_KEY[info]
             lv = self.sv["owned"][info]
             hp, atk = self.bee_stats(info, lv)
-            txt(f"{b['name']} [{RAR_NAME[b['rarity']]}] - {b['role']}: {ROLE_INFO[b['role']]}  Cost {b['cost']}  PV {hp}  ATQ {atk}",
+            txt(f"{expansion.mythic_name(self.sv,info,b['name'])} [{loc.tr(RAR_NAME[expansion.rarity(self.sv,info,b['rarity'])])}] - {b['role']}: {ROLE_INFO[b['role']]}  Cost {b['cost']}  PV {hp}  ATQ {atk}",
                 20, 464, FONT_S, C_GOLD)
             txt("Atac: " + STYLE_NAME[b["style"]] + "  -  " + b["desc"], 20, 480, FONT_S, C_TXT)
 
@@ -10720,7 +10721,7 @@ class Game(GameUI):
             for summon in getattr(self.surv_guardian,"guardian_summons",[]):
                 if summon in self.enemies:self.enemies.remove(summon)
             self.relic_new.extend(found)
-            if found:self.save()
+            self.save()  # persist guardian trial completion even when the relic roll only grants dust
             self.surv_guardian = None
             self.surv_guardian_windup = 0.0
             # A minimum two-minute interval avoids back-to-back bosses after a long fight.
