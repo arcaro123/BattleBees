@@ -9089,7 +9089,7 @@ class Game(GameUI):
         if t < 1200:
             return ("hornet","centipede","mantis","stag","frostbeetle","ghost_wasp","scorpion","alien")
         if defeated>=4:
-            return ("hornet_guard","stag","frostbeetle","ghost_wasp","alien","swallow","mantis_king","rhino")
+            return ("hornet_guard","stag","frostbeetle","ghost_wasp","alien","swallow","centipede","hornet_guard")
         if defeated>=3:
             return ("hornet_guard","stag","frostbeetle","alien","swallow","centipede","ghost_wasp")
         if defeated>=2:
@@ -10209,6 +10209,9 @@ class Game(GameUI):
         if self.surv_boss_baseline is None:self.surv_boss_baseline=(hp,atk)
         hp,atk=self.surv_boss_baseline
         power_hp,power_atk=guardians.boss_power(tier)
+        # Later encounters have minimum strength even if the first army was small.
+        if tier:
+            hp=max(hp,125000);atk=max(atk,280)
         hp=int(hp*power_hp);atk=int(atk*power_atk)
         for e in self.enemies:
             self.puff(e.x, e.y - 20, (150, 100, 185), 4)
