@@ -4080,6 +4080,7 @@ import shutil
 W, H = 1080, 540  # format panoràmic 2:1
 from battle_clock import STEP, advance_battle, active as battle_active
 import relics
+import localization as loc
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -4778,7 +4779,7 @@ def save_path():
 
 
 def default_opts():
-    return dict(fullscreen=False, sfx=True, music=True, volume=0.6, sfx_volume=0.6, music_volume=0.6, flashes=True, bigfont=False)
+    return dict(fullscreen=False, sfx=True, music=True, volume=0.6, sfx_volume=0.6, music_volume=0.6, flashes=True, bigfont=False, language=None)
 
 
 def default_save():
@@ -4787,7 +4788,7 @@ def default_save():
                 stats=dict(kills=0, spawned=0, cannons=0, capsules=0, upgrades=0, time=0.0, wins=0, losses=0,
                            dmg=0, by_bee={}),
                 stars={}, seen=[], pity={"0": 0, "1": 0}, daily="", streak=0, tutorial_done=False,
-                hive={}, hive_xp={}, relics=[], relic_equip=[], relic_bosses=[], items={"money": 0, "hp": 0, "cannon": 0}, armed={"money": False, "hp": False, "cannon": False},
+                hive={}, hive_xp={}, relics=[], relic_equip=[], relic_bosses=[], relic_levels={}, relic_dust=0, items={"money": 0, "hp": 0, "cannon": 0}, armed={"money": False, "hp": False, "cannon": False},
                 slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, surv_guardians_best=0, evo={}, branches={}, frag=0, presets=[[], [], []],
                 wk={"week": "", "ids": [], "claimed": [], "prog": {}},
                 shop={"slot": "", "day": "", "bee_bought": False, "lvl_bought": False, "mel": {}},
@@ -4903,6 +4904,8 @@ def load_save():
     if not d["owned"]:
         d = default_save()
     relics.migrate(d)
+    if d['opts'].get('language') not in ('ca','en'):
+        d['opts']['language']=None
     return d
 
 
@@ -5130,6 +5133,7 @@ def rendered_text(font,s,color):
 
 
 def txt(s, x, y, font=None, color=C_TXT, center=False, shadow=True, right=False):
+    s=loc.tr(s)
     font = font or FONT
     if shadow:
         sh = rendered_text(font,s,(20,14,8))
@@ -5163,6 +5167,7 @@ def ellipsize(s, font, maxw):
 
 def txt_fit(s, x, y, maxw, fonts, color=C_TXT, **kw):
     """Com txt(), però si no cap prova una lletra més petita i, si encara no, retalla amb «…»."""
+    s=loc.tr(s)
     for f in fonts:
         if f.size(s)[0] <= maxw:
             return txt(s, x, y, f, color, **kw)
@@ -5882,6 +5887,7 @@ def draw_transition(style, color, p, label=None):
 
 # ------------------------------------------------------------ PANTALLES I DIBUIX
 def wrap_text(text, font, maxw):
+    text=loc.tr(text)
     lines, cur = [], ""
     for w in text.split():
         trial = (cur + " " + w).strip()
@@ -6543,6 +6549,25 @@ class GameUI:
         logo.blit(bb, ((w - bb.get_width()) // 2, the.get_height() - 22))
         return logo
 
+    def draw_language(self):
+        screen.blit(self.hexbg("base"),(0,0))
+        panel=pygame.Rect(W//2-270,72,540,386)
+        self.card(panel)
+        txt("THE BATTLEBEES",W//2,132,FONT_B,C_GOLD,center=True)
+        txt("Tria el teu idioma",W//2,205,FONT_M,C_TXT,center=True)
+        txt("Choose your language",W//2,242,FONT_M,C_TXT,center=True)
+        self.ui_button(pygame.Rect(W//2-210,296,200,68),"Català",lambda:self.choose_language("ca"),True,FONT_M,"primary")
+        self.ui_button(pygame.Rect(W//2+10,296,200,68),"English",lambda:self.choose_language("en"),True,FONT_M,"primary")
+        txt("Opcions / Settings",W//2,407,FONT_S,C_TXT,center=True)
+
+    def choose_language(self,lang):
+        self.sv["opts"]["language"]=lang
+        loc.set_language(lang)
+        self.save()
+        if self.state=="language":
+            if not self.sv.get("intro_done"):self.start_intro()
+            else:self.go("title")
+
     def draw_title(self):
         st = self.stage
         self.stage = STAGES[0]
@@ -6586,6 +6611,10 @@ class GameUI:
 
     def draw_relics(self):
         relics.draw(self,globals())
+
+    def upgrade_relic(self,key):
+        if self.state=="relics" and relics.upgrade(self.sv,key):
+            sfx("levelup");self.save()
 
     def toggle_relic(self,key):
         if self.state=="relics" and relics.toggle(self.sv,key):
@@ -7112,6 +7141,13 @@ class GameUI:
                 txt("Sembla que és especial...", W // 2, 444, FONT, (250, 220, 130), center=True)
         elif c["bt"] >= 0.25:
             self.draw_reveal_card(c["key"], c["res"], "Continua", lambda: self.go("capsules"))
+            self.draw_capsule_relics(c)
+
+    def draw_capsule_relics(self,c):
+        found=c.get("relics",[]);dust=c.get("relic_dust",0)
+        if found or dust:
+            label=("Relíquies noves: "+", ".join(loc.tr(relics.CAT[k]["name"]) for k in found)) if found else "Pols de relíquia: +"+str(dust)
+            txt_fit(label,W//2,510,W-32,(FONT_S,),C_GOLD,center=True)
 
     def draw_capsule_multi(self):
         c = self.cap
@@ -7144,6 +7180,7 @@ class GameUI:
             txt(b["name"][:20], r.centerx, r.y + 112, FONT_S, C_TXT, center=True)
             lab = {"new": "NOVA!", "up": "+1 nivell", "max": "+150 mel"}[res]
             txt(lab, r.centerx, r.y + 134, FONT_S, C_GOLD if res == "new" else (170, 160, 140), center=True)
+        self.draw_capsule_relics(c)
         cnt = {"common": 0, "rare": 0, "legend": 0}
         for key, _res in c["results"]:
             cnt[BEE_BY_KEY[key]["rarity"]] += 1
@@ -7200,6 +7237,9 @@ class GameUI:
     def draw_options(self):
         self.chrome("Opcions", theme="options", back_to="title")
         o = self.sv["opts"]
+        txt("Idioma",870,84,FONT,C_GOLD,center=True)
+        self.ui_button(pygame.Rect(784,114,172,46),"Català",lambda:self.choose_language("ca"),o.get("language")!="ca",FONT)
+        self.ui_button(pygame.Rect(784,174,172,46),"English",lambda:self.choose_language("en"),o.get("language")!="en",FONT)
         rows = [("Pantalla completa  (F11)", "fullscreen"), ("Efectes de so", "sfx"), ("Música", "music"),
                 ("Flaixos de llum (llamps, cap final)", "flashes"), ("Lletra gran", "bigfont")]
         for i, (label, key) in enumerate(rows):
@@ -7362,7 +7402,8 @@ class GameUI:
 
     # ======================= HISTÒRIA INICIAL
     def story_list(self):
-        return {"intro": INTRO_SCENES, "win": WIN_SCENES, "lose": LOSE_SCENES, "finale": FINALE_SCENES}[self.story_kind]
+        scenes={"intro": INTRO_SCENES, "win": WIN_SCENES, "lose": LOSE_SCENES, "finale": FINALE_SCENES}[self.story_kind]
+        return loc.story(self.story_kind,scenes)
 
     def story_music(self):
         i = self.intro_scene()[0]
@@ -8711,6 +8752,7 @@ class Game(GameUI):
     def __init__(self, headless=False):
         self.headless = headless
         self.sv = default_save() if headless else load_save()
+        if not headless:loc.set_language(self.sv["opts"].get("language"))
         self.state = "title"
         self.intro_t = 0.0
         self.story_kind = "intro"
@@ -8818,7 +8860,9 @@ class Game(GameUI):
         if not headless:
             AUDIO["opts"] = self.sv["opts"]
             self.refresh_daily()
-            if not self.sv.get("intro_done"):
+            if self.sv["opts"].get("language") not in ("ca","en"):
+                self.state="language"
+            elif not self.sv.get("intro_done"):
                 self.state = "intro"
                 self.intro_enter()
             elif not self.sv.get("tut_done"):
@@ -9366,6 +9410,10 @@ class Game(GameUI):
             return
         self.sv[cur] -= cost * n
         results = [self.roll_capsule(ci) for _ in range(n)]
+        discoveries=[];dust=0
+        for _ in range(n):
+            found,earned=relics.roll(self.sv,"royal" if ci else "amber")
+            discoveries.extend(found);dust+=earned
         self.daily_add("capsules", n)
         shards = [(random.uniform(0, math.tau), random.uniform(120, 420), random.uniform(10, 26), random.uniform(-4, 4))
                   for _ in range(26)]
@@ -9378,6 +9426,7 @@ class Game(GameUI):
             self.cap = dict(results=results, t=0.0, ci=ci, shards=shards, idx=0, it=0.0, hits=0, need=4,
                             hit_t=9.9, bt=None)
             self.state = "capsule_multi"
+        self.cap["relics"]=discoveries;self.cap["relic_dust"]=dust
         sfx("shake")
         self.save()
 
@@ -10524,6 +10573,12 @@ class Game(GameUI):
                     self.hitstop = max(self.hitstop, 0.08)
                 self.money = min(self.max_money, self.money + e.d["reward"] * (1 + 0.08 * self.hive_lv("bounty")) * self.wallet_loot())
                 self.kills += 1
+                if e is not getattr(self,"surv_guardian",None):
+                    found,dust=relics.roll(self.sv,"elite" if e.d["reward"]>=200 else "enemy")
+                    if found:
+                        self.relic_new.extend(found)
+                        self.banner_say("RELÍQUIA: "+loc.tr(relics.CAT[found[0]]["name"]),relic_sound(found))
+                    if found or dust:self.save()
                 self.ess_gain[e.d["id"]] = self.ess_gain.get(e.d["id"], 0) + 1
                 self.mel_earned += max(1, e.d["reward"] // 2)
                 if e.d["id"] not in self.sv["seen"]:
@@ -11183,7 +11238,7 @@ async def _main_inner():
                                 g.go("title")
                             elif g.state == "newbee":
                                 g.go(g.newbee[1])
-                            elif g.state not in ("title", "win", "lose"):
+                            elif g.state not in ("title", "win", "lose", "language"):
                                 g.go("base")
                     elif g.state == "dialogue" and ev.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_RIGHT):
                         g.dlg_advance()
