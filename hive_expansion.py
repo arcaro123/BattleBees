@@ -5,12 +5,15 @@ import localization as loc
 
 # Named territories use existing campaign biomes; adjacency is a branching map.
 TERRITORIES=(
- ("meadow",0,(),(120,236),"Prat de Flors","Flower Meadow", "income",.03),
- ("coast",4,("meadow",),(310,127),"Costa de l'Escuma","Foam Coast","loot",.04),
- ("mine",7,("meadow",),(310,345),"Mina de Cristall","Crystal Mine","cannon",.04),
- ("frost",9,("coast",),(530,127),"Vall Gelada","Frozen Valley","base_hp",.04),
- ("forest",12,("mine",),(530,345),"Bosc de l'Alba","Dawn Forest","hp",.04),
- ("citadel",20,("frost","forest"),(780,236),"Ciutadella Reial","Royal Citadel","attack",.05),
+ ("meadow",0,(),(108,255),"Prat de Flors","Flower Meadow","income",.03),
+ ("coast",4,("meadow",),(316,126),"Costa de l'Escuma","Foam Coast","loot",.04),
+ ("mine",7,("meadow",),(316,255),"Mina de Cristall","Crystal Mine","cannon",.04),
+ ("grove",5,("meadow",),(316,384),"Jardí Perdut","Lost Garden","regen",.00015),
+ ("frost",9,("coast",),(524,126),"Vall Gelada","Frozen Valley","base_hp",.04),
+ ("forest",16,("mine",),(524,255),"Bosc de l'Alba","Dawn Forest","hp",.04),
+ ("citadel",20,("frost","forest"),(732,176),"Ciutadella Reial","Royal Citadel","attack",.05),
+ ("volcano",18,("grove","forest"),(732,354),"Pas de Cendra","Ash Pass","resist",.015),
+ ("sanctuary",27,("citadel","volcano"),(940,255),"Santuari Ocult","Hidden Sanctuary","cd",.025),
 )
 LAND={r[0]:r for r in TERRITORIES}
 LEGENDS={
@@ -158,6 +161,7 @@ def after_attack(g,u,t):
         if path==0:g.cat_base.hp=min(g.cat_base.max,g.cat_base.hp+g.cat_base.max*.012)
         g.spawn_fx("fx_royal",u.x,u.y-u.d["hover"]-20,fps=11)
 def unlocked(sv,k):
+    if k not in LAND:return False
     return all(sv.get("conquest",{}).get(p,0)>0 for p in LAND[k][2])
 def make_stage(sv,key,stages):
     row=LAND[key];i=row[1];rank=sv.get("conquest",{}).get(key,0)
@@ -167,6 +171,9 @@ def make_stage(sv,key,stages):
     s["mult"]*=1+.12*rank;s["amult"]=s.get("amult",1.)*(1+.10*rank)
     if rank:
         s["defense"]=90+30*(rank-1)
+        if key in ("mine","grove","volcano","sanctuary"):
+            s["hunt_goal"]=18+6*rank
+            s["defense"]=180+30*rank
         s["defense_pool"]=tuple(dict.fromkeys(e[0] for e in s["spawns"])) or ("ant","spider")
         s["base_hp"]=10**9
         s["spawns"]=[];s["events"]=[]
@@ -176,6 +183,12 @@ def conquest_win(sv,key):
     ranks[key]=min(3,old+1)
     if old==0 and key not in sv.setdefault("chronicles",[]):sv["chronicles"].append(key)
     return (400*(old+1),2*(old+1)) if old<3 else (120,1)
+def claim_territory(sv,key):
+    if key not in LAND or sv.get("conquest",{}).get(key,0)<3 or key in sv.get("conquest_claimed",[]):return False
+    sv.setdefault("conquest_claimed",[]).append(key)
+    sv["frag"]+=24;sv["pollen"]+=8
+    return True
+
 def bonuses(sv):
     out=defaultdict(float)
     for k,rank in sv.get("conquest",{}).items():
@@ -196,20 +209,25 @@ def draw_conquest(g,n):
     import pygame
     screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];W=n["W"];font=n["FONT"];small=n["FONT_S"];gold=n["C_GOLD"];fg=n["C_TXT"]
     g.chrome(L("Conquesta — mapa de territoris","Conquest — territory map"),theme="stages")
+    ranks=g.sv.get("conquest",{})
+    txt(L("Territoris: ","Territories: ")+str(len(ranks))+"/9   ·   "+L("Control: ","Control: ")+str(sum(ranks.values()))+"/27",W//2,60,font,gold,center=True)
     for k,_,parents,(x,y),*rest in TERRITORIES:
         for p in parents:
             px,py=LAND[p][3]
             pygame.draw.line(screen,(173,147,78) if unlocked(g.sv,k) else (92,83,67),(px,py),(x,y),4)
     for k,i,parents,(x,y),ca,en,effect,bonus in TERRITORIES:
-        rank=g.sv.get("conquest",{}).get(k,0);ok=unlocked(g.sv,k)
-        r=pygame.Rect(x-88,y-48,176,96)
+        rank=ranks.get(k,0);ok=unlocked(g.sv,k)
+        r=pygame.Rect(x-89,y-47,178,94)
         g.card(r,hl=rank>0)
         pygame.draw.rect(screen,(166,190,103) if rank else (205,169,86) if ok else (95,92,82),r,2,border_radius=8)
-        tf(L(ca,en),x,y-30,164,(font,small),gold if ok else fg,center=True)
-        txt((L("Control","Control")+" "+str(rank)+"/3") if rank else L("Disponible","Available") if ok else L("Bloquejat","Locked"),x,y-7,small,fg,center=True)
-        g.ui_button(pygame.Rect(x-76,y+13,152,28),L("Conquerir","Capture") if rank==0 else L("Defensar","Defend"),lambda k=k:g.launch_conquest(k),ok,small)
-    txt(L("Conquista territoris veïns i defensa'ls per pujar fins a nivell 3.","Capture connected territories and defend them to reach level 3."),W//2,420,small,fg,center=True)
-    txt(L("Els avantatges són permanents i s'apliquen a la pròxima batalla.","Bonuses are permanent and apply to the next battle."),W//2,446,small,gold,center=True)
+        tf(L(ca,en),x,y-33,164,(font,small),gold if ok else fg,center=True)
+        for j in range(3):pygame.draw.rect(screen,(203,178,92) if j<rank else (65,58,45),(x-25+18*j,y-12,14,5),border_radius=2)
+        claim=rank==3 and k not in g.sv.get("conquest_claimed",[])
+        txt(L("Tresor disponible","Treasure available") if claim else (L("Control","Control")+" "+str(rank)+"/3" if rank else L("Disponible","Available") if ok else L("Bloquejat","Locked")),x,y+3,small,fg,center=True)
+        lab=L("Reclama","Claim") if claim else L("Conquerir","Capture") if rank==0 else L("Caça","Hunt") if k in ("mine","grove","volcano","sanctuary") else L("Defensar","Defend")
+        g.ui_button(pygame.Rect(x-76,y+17,152,25),lab,lambda k=k,claim=claim:g.claim_territory(k) if claim else g.launch_conquest(k),ok,small)
+    txt(L("Captura · Defensa cronometrada · Caça d'enemics · Tresors de control III","Capture · Timed defence · Enemy hunt · Control III treasures"),W//2,456,small,gold,center=True)
+    txt(L("Selecciona un territori per iniciar la missió.","Select a territory to start its mission."),W//2,477,small,fg,center=True)
 def draw_hive(g,n):
     import pygame
     screen=n["screen"];txt=n["txt"];fit=n["fit"];anim=n["anim_img"];img=n["IMG"];W=n["W"];gold=n["C_GOLD"];fg=n["C_TXT"];small=n["FONT_S"];font=n["FONT"]
