@@ -5994,8 +5994,10 @@ class GameUI:
             target=hive_ui.PARENT.get(self.state,back_to) if back_to=="base" else back_to
             if admin_lab.active(self) and self.state not in ("admin","play"):target="admin"
             self.ui_button(pygame.Rect(8,H-45,80,42),"<",lambda:self.go(target),font=FONT_B)
+        if self.state in ("base","capsules","legends","laboratory","living_hive"):
+            self.draw_fragment_count()
         if self.toast[1] > 0:
-            txt(self.toast[0], W // 2, H - 24, FONT, (250, 236, 180), center=True)
+            txt_fit(self.toast[0],W//2,H-24,440,(FONT,FONT_S),(250,236,180),center=True)
 
     def icon_button(self, r, fn, action, badge=0, enabled=True):
         hov = enabled and r.collidepoint(pygame.mouse.get_pos())
@@ -7233,7 +7235,21 @@ class GameUI:
             pygame.draw.polygon(screen, (70, 36, 8), pts, 1)
         return True
 
-    def draw_reveal_card(self, key, res, label, action):
+    def draw_fragment_icon(self,x,y,size=12):
+        p=[(x,y-size),(x+size*.7,y-size*.25),(x+size*.45,y+size*.8),(x-size*.45,y+size),(x-size*.8,y-size*.15)]
+        pygame.draw.polygon(screen,(191,113,35),p)
+        pygame.draw.polygon(screen,(248,188,71),p,2)
+        pygame.draw.polygon(screen,(255,221,132),[(x,y-size+2),(x+size*.5,y-size*.2),(x-2,y+2),(x-size*.5,y-size*.15)])
+
+    def draw_fragment_count(self):
+        r=pygame.Rect(W-238,H-43,228,38)
+        pygame.draw.rect(screen,(58,40,22),r,border_radius=5)
+        pygame.draw.rect(screen,(205,156,76),r,1,border_radius=5)
+        self.draw_fragment_icon(r.x+22,r.centery,11)
+        txt(expansion.L("Fragments","Shards"),r.x+42,r.y+10,FONT_S,C_TXT)
+        txt(str(self.sv["frag"]),r.right-12,r.y+7,FONT_M,C_GOLD,right=True)
+
+    def draw_reveal_card(self, key, res, label, action, fragments=0):
         b = BEE_BY_KEY[key]
         r = pygame.Rect(W // 2 - 190, 60, 380, 400)
         if b["rarity"] != "common":
@@ -7246,15 +7262,21 @@ class GameUI:
                 screen.blit(gl, (W // 2 - rad, 260 - rad))
         self.card(r, b["rarity"], hl=True)
         txt(RAR_NAME[b["rarity"]].upper(), r.centerx, r.y + 26, FONT_M, RAR_COL[b["rarity"]], center=True)
-        big = fit(anim_img(IMG["ally_" + b["key"]], self.anim, 6), 300, 170)
-        screen.blit(big, big.get_rect(center=(r.centerx, r.y + 150)))
-        txt(b["name"], r.centerx, r.y + 250, FONT_M, C_TXT, center=True)
+        big = fit(anim_img(IMG["ally_" + b["key"]], self.anim, 6), 300, 135)
+        screen.blit(big, big.get_rect(center=(r.centerx, r.y + 110)))
+        txt_fit(b["name"],r.centerx,r.y+191,r.w-24,(FONT_M,FONT),C_TXT,center=True)
         msg = {"new": "NOVA ABELLA!", "up": f"Ja la tenies: nivell {self.sv['owned'][b['key']]}",
                "max": "Nivell màxim: +150 mel"}[res]
-        txt(msg, r.centerx, r.y + 292, FONT, C_GOLD, center=True)
-        txt(b["role"] + " - " + STYLE_NAME[b["style"]], r.centerx, r.y + 322, FONT_S, C_GOLD, center=True)
+        txt(msg,r.centerx,r.y+220,FONT,C_GOLD,center=True)
+        txt_fit(b["role"]+" - "+STYLE_NAME[b["style"]],r.centerx,r.y+242,r.w-24,(FONT_S,),C_GOLD,center=True)
         for j,line in enumerate(wrap_text(b["desc"],FONT_S,r.w-32)[:2]):
-            txt(line,r.centerx,r.y+344+j*17,FONT_S,C_TXT,center=True)
+            txt(line,r.centerx,r.y+265+j*17,FONT_S,C_TXT,center=True)
+        if fragments:
+            badge=pygame.Rect(r.x+24,r.y+302,r.w-48,32)
+            pygame.draw.rect(screen,(75,47,19),badge,border_radius=5)
+            pygame.draw.rect(screen,(222,174,79),badge,1,border_radius=5)
+            self.draw_fragment_icon(badge.x+22,badge.centery,10)
+            txt(expansion.L(f"+{fragments} fragments d’ambre",f"+{fragments} amber shards"),badge.centerx+10,badge.centery,FONT,C_GOLD,center=True)
         self.ui_button(pygame.Rect(r.x + 80, r.bottom - 52, r.w - 160, 40), label, action, True, FONT)
 
     def draw_capsule_open(self):
@@ -7269,7 +7291,7 @@ class GameUI:
             if c["hits"] >= 3 and c["need"] > 3:
                 txt("Sembla que és especial...", W // 2, 444, FONT, (250, 220, 130), center=True)
         elif c["bt"] >= 0.25:
-            self.draw_reveal_card(c["key"], c["res"], "Continua", lambda: self.go("capsules"))
+            self.draw_reveal_card(c["key"],c["res"],"Continua",lambda:self.go("capsules"),c.get("fragment_gains",[0])[0])
             self.draw_capsule_relics(c)
 
     def draw_capsule_relics(self,c):
@@ -7296,7 +7318,7 @@ class GameUI:
             txt("Càpsula %d/%d" % (c["idx"] + 1, n), W // 2, 30, FONT_M, C_GOLD, center=True)
             if it >= 0.75:
                 key, res = c["results"][c["idx"]]
-                self.draw_reveal_card(key, res, "Següent (%d/%d)" % (c["idx"] + 1, n) if c["idx"] + 1 < n else "Veure el resum", self.cap_next)
+                self.draw_reveal_card(key, res, "Següent (%d/%d)" % (c["idx"] + 1, n) if c["idx"] + 1 < n else "Veure el resum",self.cap_next,c.get("fragment_gains",[0]*n)[c["idx"]])
             self.ui_button(pygame.Rect(W - 150, 14, 130, 32), "Salta tot", self.cap_skip_all, True, FONT_S)
             return
         txt("Resum de l'obertura", W // 2, 30, FONT_M, C_GOLD, center=True)
@@ -7305,16 +7327,20 @@ class GameUI:
             r = pygame.Rect(40 + (i % 5) * 188, 62 + (i // 5) * 172, 176, 160)
             self.card(r, b["rarity"], hl=(res == "new"))
             ic = fit(evolution_art.icon(IMG,self.sv,key), 140, 70)
-            screen.blit(ic, ic.get_rect(center=(r.centerx, r.y + 56)))
-            txt(loc.tr(b["name"])[:20], r.centerx, r.y + 112, FONT_S, C_TXT, center=True)
-            lab = {"new": "NOVA!", "up": "+1 nivell", "max": "+150 mel"}[res]
-            txt(lab, r.centerx, r.y + 134, FONT_S, C_GOLD if res == "new" else (170, 160, 140), center=True)
+            screen.blit(ic,ic.get_rect(center=(r.centerx,r.y+44)))
+            txt_fit(b["name"],r.centerx,r.y+94,r.w-12,(FONT_S,),C_TXT,center=True)
+            lab={"new":"NOVA!","up":"+1 nivell","max":"+150 mel"}[res]
+            txt(lab,r.centerx,r.y+116,FONT_S,C_GOLD if res=="new" else (170,160,140),center=True)
+            gained=c.get("fragment_gains",[0]*n)[i]
+            if gained:txt(expansion.L(f"+{gained} fragments",f"+{gained} shards"),r.centerx,r.y+139,FONT_S,C_GOLD,center=True)
         self.draw_capsule_relics(c)
         cnt = {"common": 0, "rare": 0, "legend": 0}
         for key, _res in c["results"]:
             cnt[BEE_BY_KEY[key]["rarity"]] += 1
         txt(f"Comunes: {cnt['common']}   Rares: {cnt['rare']}   Llegendàries: {cnt['legend']}", W // 2, 420, FONT,
             C_TXT, center=True)
+        total=sum(c.get("fragment_gains",[]))
+        txt(expansion.L(f"Fragments obtinguts: +{total}",f"Shards earned: +{total}"),W//2,440,FONT,C_GOLD,center=True)
         self.ui_button(pygame.Rect(W // 2 - 110, 454, 220, 44), "Continua", lambda: self.go("capsules"), True, FONT, "primary")
 
     # --- BESTIARI, ESTADÍSTIQUES, OPCIONS
@@ -9568,7 +9594,11 @@ class Game(GameUI):
             self.say("No en tens prou per obrir-la.")
             return
         self.sv[cur] -= cost * n
-        results = [self.roll_capsule(ci) for _ in range(n)]
+        results=[];fragment_gains=[]
+        for _ in range(n):
+            before=self.sv["frag"]
+            results.append(self.roll_capsule(ci))
+            fragment_gains.append(self.sv["frag"]-before)
         discoveries=[];dust=0
         for _ in range(n):
             found,earned=relics.roll(self.sv,"royal" if ci else "amber")
@@ -9586,6 +9616,7 @@ class Game(GameUI):
                             hit_t=9.9, bt=None)
             self.state = "capsule_multi"
         self.cap["relics"]=discoveries;self.cap["relic_dust"]=dust
+        self.cap["fragment_gains"]=fragment_gains
         sfx("shake")
         self.save()
 
