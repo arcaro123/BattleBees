@@ -23,8 +23,32 @@ GROUPS={
  ("Càpsules d'ambre","Amber capsules","capsules","Abelles i relíquies","Bees and relics"),
  ("Botiga","Shop","shop","Materials i millores","Materials and upgrades")]),
 }
-PARENT={state:group for group,(_,__,items) in GROUPS.items() for ca,en,state,desc,de in items}
+PARENT={"relics":"equip","relic_detail":"relics","living_hive":"base"}
 def L(ca,en):return X.L(ca,en)
+# Only these modes share the central navigation bar. Currency controls remain untouched.
+TABS=(
+ (("stages","Nivells","Levels"),("conquest","Conquesta","Conquest"),("chronicles","Cròniques","Chronicles")),
+ (("equip","Abelles","Bees"),("relics","Relíquies","Relics")),
+)
+def header(g,n,title):
+    state=g.state
+    for group in TABS:
+        states=[v[0] for v in group]
+        if state not in states:continue
+        i=states.index(state)
+        g.ui_button(pygame.Rect(348,6,40,36),"<",lambda group=group,i=i:g.go(group[(i-1)%len(group)][0]),True,n["FONT_B"])
+        g.ui_button(pygame.Rect(690,6,40,36),">",lambda group=group,i=i:g.go(group[(i+1)%len(group)][0]),True,n["FONT_B"])
+        n["txt_fit"](L(*group[i][1:]),539,24,290,(n["FONT_M"],n["FONT"]),n["C_GOLD"],center=True)
+        return L("Jugar","Play") if state in ("stages","conquest","chronicles") else L("Equip","Deck")
+    if state=="laboratory":
+        keys=list(g.sv["owned"])
+        if keys:
+            i=getattr(g,"lab_index",0)%len(keys)
+            g.ui_button(pygame.Rect(348,6,40,36),"<",lambda:setattr(g,"lab_index",(i-1)%len(keys)),len(keys)>1,n["FONT_B"])
+            g.ui_button(pygame.Rect(690,6,40,36),">",lambda:setattr(g,"lab_index",(i+1)%len(keys)),len(keys)>1,n["FONT_B"])
+            n["txt_fit"](X.mythic_name(g.sv,keys[i],n["BEE_BY_KEY"][keys[i]]["name"]),539,24,288,(n["FONT"],n["FONT_S"]),n["C_GOLD"],center=True)
+        return L("Laboratori d'ambre","Amber laboratory")
+    return title
 def panel(screen,r,accent=(174,130,62)):
     pygame.draw.rect(screen,(27,22,18),r.move(0,4),border_radius=9)
     pygame.draw.rect(screen,(46,36,26),r,border_radius=9)
@@ -122,7 +146,7 @@ def room_image(job,lv):
     out=pygame.transform.scale(s,(304,174));ROOMS[key]=out;return out
 def draw_living(g,n):
     screen=n["screen"];W=n["W"];txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"]
-    g.chrome(L("Rusc viu","Living hive"),theme="hive",back_to="hive_menu")
+    g.chrome(L("Rusc viu","Living hive"),theme="hive",back_to="base")
     txt(L("Població: ","Population: ")+str(X.workers(g.sv))+L(" obreres   ·   Fragments: "," workers   ·   Shards: ")+str(g.sv["frag"]),W//2,60,font,gold,center=True)
     roles=(("harvest","honey",L("Magatzem de mel","Honey store"),L("Ingressos","Income")),
            ("study","mason",L("Cambra d'investigació","Research room"),L("Fragments","Shards")),
