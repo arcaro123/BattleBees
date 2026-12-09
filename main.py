@@ -5163,6 +5163,7 @@ def txt(s, x, y, font=None, color=C_TXT, center=False, shadow=True, right=False)
 
 def ellipsize(s, font, maxw):
     """Retalla el text amb «…» perquè hi càpiga (si ja hi cap, el torna igual)."""
+    s=loc.tr(s)
     if font.size(s)[0] <= maxw:
         return s
     while len(s) > 1 and font.size(s + "…")[0] > maxw:
@@ -5937,7 +5938,7 @@ class GameUI:
         else:
             col, tcol = (C_BTN_HOVER if hov else C_BTN), C_DARK
         button(r, col)
-        txt(label, r.centerx, r.centery, font, tcol, center=True, shadow=(enabled and kind in ("primary", "danger")))
+        txt_fit(label,r.centerx,r.centery,max(8,r.w-10),(font,FONT_S),tcol,center=True,shadow=(enabled and kind in ("primary","danger")))
         self.btn(r, action, enabled)
 
     def tab_button(self, r, label, action, selected, font=None):
@@ -6153,7 +6154,7 @@ class GameUI:
         screen.blit(IMG["icon_honey"], (10, 6))
         txt(f"{int(self.money)} / {int(self.max_money)}", 50, 8, FONT_M, C_GOLD)
         txt(f"+{self.income:.0f}/s", 50 + FONT_M.size(f"{int(self.money)} / {int(self.max_money)}")[0] + 12, 12, FONT_S, (176, 214, 150))
-        txt(self.stage["name"], W - 12 - FONT.size(self.stage["name"])[0], 10, FONT)
+        txt_fit(self.stage["name"],W-12,10,290,(FONT,FONT_S),C_TXT,right=True)
         full_ = len(self.cats) >= self.bee_cap()
         txt("Abelles: %d/%d" % (len(self.cats), self.bee_cap()), 262, 45, FONT_S, (250, 120, 100) if full_ else (176, 214, 150))
         # velocitat i pausa
@@ -7252,7 +7253,8 @@ class GameUI:
                "max": "Nivell màxim: +150 mel"}[res]
         txt(msg, r.centerx, r.y + 292, FONT, C_GOLD, center=True)
         txt(b["role"] + " - " + STYLE_NAME[b["style"]], r.centerx, r.y + 322, FONT_S, C_GOLD, center=True)
-        txt(b["desc"], r.centerx, r.y + 344, FONT_S, C_TXT, center=True)
+        for j,line in enumerate(wrap_text(b["desc"],FONT_S,r.w-32)[:2]):
+            txt(line,r.centerx,r.y+344+j*17,FONT_S,C_TXT,center=True)
         self.ui_button(pygame.Rect(r.x + 80, r.bottom - 52, r.w - 160, 40), label, action, True, FONT)
 
     def draw_capsule_open(self):
@@ -7304,7 +7306,7 @@ class GameUI:
             self.card(r, b["rarity"], hl=(res == "new"))
             ic = fit(evolution_art.icon(IMG,self.sv,key), 140, 70)
             screen.blit(ic, ic.get_rect(center=(r.centerx, r.y + 56)))
-            txt(b["name"][:20], r.centerx, r.y + 112, FONT_S, C_TXT, center=True)
+            txt(loc.tr(b["name"])[:20], r.centerx, r.y + 112, FONT_S, C_TXT, center=True)
             lab = {"new": "NOVA!", "up": "+1 nivell", "max": "+150 mel"}[res]
             txt(lab, r.centerx, r.y + 134, FONT_S, C_GOLD if res == "new" else (170, 160, 140), center=True)
         self.draw_capsule_relics(c)
@@ -7526,7 +7528,8 @@ class GameUI:
         txt(b["name"], r.centerx, r.y + 262, FONT_M, C_TXT, center=True)
         txt(f"{RAR_NAME[b['rarity']]}  |  {b['role']}", r.centerx, r.y + 296, FONT, RAR_COL[b["rarity"]], center=True)
         txt(STYLE_NAME[b["style"]], r.centerx, r.y + 322, FONT_S, C_GOLD, center=True)
-        txt(b["desc"], r.centerx, r.y + 344, FONT_S, C_TXT, center=True)
+        for j,line in enumerate(wrap_text(b["desc"],FONT_S,r.w-32)[:2]):
+            txt(line,r.centerx,r.y+344+j*17,FONT_S,C_TXT,center=True)
         self.ui_button(pygame.Rect(r.x + 90, r.bottom - 52, r.w - 180, 40), "Continua", lambda: self.go(back), True, FONT, "primary")
 
     # ======================= HISTÒRIA INICIAL
@@ -8117,7 +8120,7 @@ class GameUI:
                         pygame.draw.line(screen, (80, 66, 96), (x + bx_, y - 70), (x + bx_, y + 24), 3)
                     pygame.draw.line(screen, (80, 66, 96), (x - 48, y - 70), (x + 48, y - 70), 4)
                     pygame.draw.line(screen, (80, 66, 96), (x - 48, y + 24), (x + 48, y + 24), 4)
-                    txt(BEE_BY_KEY[k]["name"][:14], x, y + 42, FONT_S, (210, 190, 240), center=True)
+                    txt(loc.tr(BEE_BY_KEY[k]["name"])[:14], x, y + 42, FONT_S, (210, 190, 240), center=True)
                 if sc == 2:
                     self._glow(W // 2 + 20, 130, 110, (255, 214, 90), 70)
                     self._walker("honey", W // 2 + 20, 170 + math.sin(a * 3) * 5, 150, 110, rate=14)
@@ -8325,7 +8328,7 @@ class GameUI:
                 ic = fit(evolution_art.icon(IMG,self.sv,key), 64, 38)
                 screen.blit(ic, ic.get_rect(center=(b.x + 40, b.centery)))
                 txt(role, b.x + 84, b.y + 6, FONT, C_DARK, shadow=False)
-                txt(ROLE_INFO[role][:34], b.x + 84, b.y + 28, FONT_S, C_DARK, shadow=False)
+                txt(loc.tr(ROLE_INFO[role])[:34], b.x + 84, b.y + 28, FONT_S, C_DARK, shadow=False)
                 self.btn(b, (lambda role=role: self.tut_do("role", role)))
             if st.get("msg"):
                 txt(st["msg"], cx, r.bottom - 14, FONT_S, (150, 230, 150) if st["msg"].startswith("Correcte") else (250, 170, 140), center=True)
@@ -8432,7 +8435,7 @@ class GameUI:
                 pygame.draw.line(screen, (80, 66, 96), (cx + bx_, cy - 66), (cx + bx_, cy + 66), 3)
             pygame.draw.line(screen, (80, 66, 96), (cx - 114, cy - 66), (cx + 114, cy - 66), 5)
             pygame.draw.line(screen, (80, 66, 96), (cx - 114, cy + 66), (cx + 114, cy + 66), 5)
-            txt(b["name"][:26], r.x + 12, r.y + 6, FONT_S, C_TXT)
+            txt(loc.tr(b["name"])[:26], r.x + 12, r.y + 6, FONT_S, C_TXT)
             pygame.draw.rect(screen, (40, 14, 10), (r.x + 14, r.bottom - 36, r.w - 28, 14))
             pygame.draw.rect(screen, (170, 90, 220), (r.x + 14, r.bottom - 36, int((r.w - 28) * min(1.0, prog / need)), 14))
             txt(f"{min(prog, need)}/{need} enemics" + ("   RESCATANT" if k == tg else ""), r.centerx, r.bottom - 14, FONT_S,
@@ -8520,7 +8523,7 @@ class GameUI:
             self.card(c, "legend" if self.tame_elite(eid) else "common", hl=(self.sv.get("wild") == eid))
             ic = fit(IMG["enemy_" + sk][0], 90, 56)
             screen.blit(ic, ic.get_rect(center=(c.x + 56, c.y + 52)))
-            txt(e["name"][:24], c.x + 8, c.y + 6, FONT_S, C_TXT)
+            txt(loc.tr(e["name"])[:24], c.x + 8, c.y + 6, FONT_S, C_TXT)
             have = self.sv["ess"].get(eid, 0)
             need = self.tame_need(eid)
             txt(f"Essència {have}/{need}" if not tamed else f"Essència {have}", c.x + 108, c.y + 34, FONT_S, C_GOLD)
