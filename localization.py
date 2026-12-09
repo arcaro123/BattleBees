@@ -680,3 +680,10 @@ PATTERNS.extend((re.compile(a),b) for a,b in [
     (r"Evoluciona (\d+) mel\+(\d+) pol",r"Evolve \1 honey + \2 pollen"),
     (r"ACTIU\s+x(\d+)",r"ACTIVE x\1"),
 ])
+
+PATTERNS.extend((re.compile(a),b) for a,b in [
+(r"Guanya (\d+) nivells",r"Win \1 stages"),
+(r"Ja la tenies: nivell (\d+)",r"Duplicate: level \1"),
+(r"Següent \((\d+/\d+)\)",r"Next (\1)"),
+(r"Nivell màxim: \+(\d+) mel",r"Max level: +\1 honey"),
+])
