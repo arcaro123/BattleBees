@@ -133,6 +133,27 @@ B._a_royal(probe,queen,third,True,0,200)
 X.after_attack(probe,queen,third)
 assert math.isclose(low.hp,230) and math.isclose(far.hp,8)
 assert (second.hp,third.hp,queen.hp,dead.hp)==(20,30,10,0)
+# Catalogues and quests must be translated before rendering and wrapping.
+L.set_language("en")
+for bee in B.BEE_UNITS:
+    assert L.tr(bee["name"])!=bee["name"],bee["name"]
+    assert L.tr(bee["desc"])!=bee["desc"],bee["desc"]
+for mission in B.MISSIONS+B.DAILY_POOL+B.WEEKLY_POOL:
+    assert L.tr(mission["text"])!=mission["text"],mission["text"]
+for stage in B.STAGES:
+    assert L.tr(stage["name"])!=stage["name"],stage["name"]
+for bee,branches in B.evolution.BRANCHES.items():
+    for spec in branches.values():
+        for field in ("skill","limit"):
+            assert L.tr(spec[field])!=spec[field],(bee,field,spec[field])
+for event in B.EVENT_GOALS.values():
+    assert L.tr(event[0])!=event[0],event
+assert L.tr("Premi: 300 mel + 5 pol·len")=="Reward: 300 honey + 5 pollen"
+assert L.tr("Llegendària · Suport")=="Legendary · Support"
+assert L.tr("Diàries (3)")=="Daily (3)"
+L.set_language("ca")
+assert L.tr("Derrota 60 enemics")=="Derrota 60 enemics"
+
 # Render the menus and intro using the real assets and UI functions.
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 out=Path("/tmp/battlebees-expansion");out.mkdir(exist_ok=True)
@@ -144,8 +165,13 @@ g.sv["relics"]=["wax","shell","root"];g.sv["relic_equip"]=["wax","shell","root"]
 g.sv["conquest"]={"meadow":1};g.sv["chronicles"]=["meadow"];g.sv["progress"]=24
 for lang in ("ca","en"):
     L.set_language(lang)
-    for state in ("language","title","options","conquest","living_hive","laboratory","legends","equip","upgrade","chronicles","relics","tutorial"):
+    for state in ("language","title","options","stages","conquest","living_hive","laboratory","legends","equip","upgrade","chronicles","relics","missions","bestiary","shop","news","hive","tutorial"):
         g._go(state);g.draw();pygame.image.save(B.screen,str(out/(lang+"-"+state+".png")))
+    for tab in ("daily","weekly","hist"):
+        g._go("missions");g.mtab=tab;g.draw()
+        pygame.image.save(B.screen,str(out/(lang+"-missions-"+tab+".png")))
+    g._go("bestiary");g.btab="bees";g.codex_detail="honey";g.codex_form=0;g.codex_mutation=0;g.draw()
+    pygame.image.save(B.screen,str(out/(lang+"-bee-description.png")))
     g.open_relic_detail("wax");g.draw();pygame.image.save(B.screen,str(out/(lang+"-relic-detail.png")))
     g.start_chapter("meadow");g.dlg["i"]=1;g.dlg["full"]=True;g.draw();pygame.image.save(B.screen,str(out/(lang+"-chapter.png")))
     g.story_kind="intro";g.intro_i=0;g.intro_t=6.;g.intro_full=True;g._go("intro");g.draw()
