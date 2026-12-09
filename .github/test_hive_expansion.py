@@ -55,18 +55,65 @@ assert g.sv["hive_active"] and X.bonuses(g.sv)["income"]>0
 old=g.sv["frag"];assert X.research_reward(g.sv,70,True)>0 and g.sv["frag"]>old
 X.migrate(g.sv,B.BEE_BY_KEY,g.deck_size)
 assert X.deck_used(g.sv)<=g.deck_size
+# Second-pass expansion: mastery, traits, map objectives, room capacity and research.
+g=B.Game(headless=True)
+sv=g.sv;sv["owned"]["giant"]=B.MAX_LV;sv["deck"]=["giant","honey"]
+sv["frag"]=600;sv["pollen"]=300;sv["mel"]=10000
+assert X.awaken(sv,"giant",B.MAX_LV,g.deck_size)
+assert not X.choose_path(sv,"giant",0)
+assert X.train_legend(sv,"giant") and X.choose_path(sv,"giant",0)
+assert X.train_legend(sv,"giant") and not X.train_legend(sv,"giant")
+assert X.legend_level(sv,"giant")==3
+assert X.enhance(sv,dict(B.BEE_BY_KEY["giant"]))["legend_resist"]==.12
+assert X.choose_path(sv,"giant",1)
+assert X.enhance(sv,dict(B.BEE_BY_KEY["giant"]))["legend_path"]==1
+assert X.upgrade_room(sv,"study") and X.workers(sv)==5 and sum(sv["hive_jobs"].values())==5
+assert X.transfer_worker(sv,"harvest","study") and sum(sv["hive_jobs"].values())==5
+assert X.upgrade_room(sv,"guard") and X.workers(sv)==6
+assert X.research_gene(sv,"fury") and X.research_gene(sv,"fury") and not X.research_gene(sv,"fury")
+sv["owned"]["honey"]=5;assert X.gene(sv,"honey","fury")
+assert math.isclose(X.enhance(sv,dict(B.BEE_BY_KEY["honey"]))["atkcd"],B.BEE_BY_KEY["honey"]["atkcd"]*.84)
+assert len(X.TERRITORIES)==9 and len(X.CHAPTERS)==9
+sv["conquest"]={"meadow":3,"mine":1}
+before=(sv["frag"],sv["pollen"])
+assert X.claim_territory(sv,"meadow") and not X.claim_territory(sv,"meadow")
+assert (sv["frag"],sv["pollen"])==(before[0]+24,before[1]+8)
+assert X.unlocked(sv,"grove") and not X.unlocked(sv,"sanctuary")
+g.launch_conquest("mine");assert g.stage["hunt_goal"]==24
+g.kills=24;g.update(B.STEP);assert g.state=="win" and sv["conquest"]["mine"]==2
+g.launch_conquest("mine");g.time=g.stage["defense"];g.update(B.STEP);assert g.state=="lose" and sv["conquest"]["mine"]==2
+sv["chronicles"]=["meadow"];g.start_chapter("meadow")
+assert g.state=="dialogue" and len(g.dlg["lines"])==3 and g.dlg["speakers"][1]=="Melissa"
+g.dlg_finish();assert g.state=="chronicles" and sv["chronicle_read"]==["meadow"]
+X.migrate(sv,B.BEE_BY_KEY,g.deck_size)
+assert X.workers(sv)==6 and sum(sv["hive_jobs"].values())==6 and X.legend_level(sv,"giant")==3
+sv["relics"]=["wax","shell","root","crown"];sv["relic_equip"]=["wax","shell","root"];sv["relic_levels"]={"wax":3,"shell":1,"root":1,"crown":5}
+assert math.isclose(R.effects(sv)["base_hp"],.19)
+assert math.isclose(R.effects(sv)["regen"],.0017)
+assert R.piece_effects("crown",5)["free_interval"]==2
+sv["relic_equip"]=["crown"];g.start(-1,g.survival_stage());g.relic_deployments=8;assert g.bee_price(g.deck[0])==0
 # Render the menus and intro using the real assets and UI functions.
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 out=Path("/tmp/battlebees-expansion");out.mkdir(exist_ok=True)
-g=B.Game(headless=True);g.sv["owned"]["giant"]=B.MAX_LV;g.sv["frag"]=100;g.sv["pollen"]=100
+g=B.Game(headless=True);g.sv["owned"]["giant"]=B.MAX_LV;g.sv["frag"]=500;g.sv["pollen"]=300;g.sv["mel"]=10000
+assert X.awaken(g.sv,"giant",B.MAX_LV,g.deck_size);assert X.train_legend(g.sv,"giant");assert X.choose_path(g.sv,"giant",0)
+assert X.upgrade_room(g.sv,"study");assert X.research_gene(g.sv,"shell")
+g.sv["relics"]=["wax","shell","root"];g.sv["relic_equip"]=["wax","shell","root"];g.sv["relic_levels"]={"wax":3,"shell":1,"root":1}
 g.sv["conquest"]={"meadow":1};g.sv["chronicles"]=["meadow"]
 for lang in ("ca","en"):
     L.set_language(lang)
     for state in ("language","title","options","conquest","living_hive","laboratory","legends","chronicles","relics","tutorial"):
         g._go(state);g.draw();pygame.image.save(B.screen,str(out/(lang+"-"+state+".png")))
+    g.open_relic_detail("wax");g.draw();pygame.image.save(B.screen,str(out/(lang+"-relic-detail.png")))
+    g.start_chapter("meadow");g.dlg["i"]=1;g.dlg["full"]=True;g.draw();pygame.image.save(B.screen,str(out/(lang+"-chapter.png")))
     g.story_kind="intro";g.intro_i=0;g.intro_t=6.;g.intro_full=True;g._go("intro");g.draw()
     pygame.image.save(B.screen,str(out/(lang+"-story.png")))
 L.set_language("ca")
+import legend_art
+for key in X.LEGENDS:
+    raw=B.IMG["ally_"+key][0];decorated=legend_art.frame(raw,key,0)
+    assert pygame.image.tobytes(raw,"RGBA")!=pygame.image.tobytes(decorated,"RGBA"),key
+    assert legend_art.frame(raw,key,0) is decorated
 # Repeated holds share immutable sprite surfaces.
 frames=B.IMG["titan_walk"]
 assert len(frames)==24 and len({id(f) for f in frames})<24
