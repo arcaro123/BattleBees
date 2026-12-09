@@ -23,23 +23,86 @@ MUTATIONS={
  "swift":("Ales lleugeres","Light wings","15% més velocitat","15% more speed"),
  "nectar":("Nèctar vital","Vital nectar","Recupera vida en atacar","Recover health when attacking"),
 }
+MUTATIONS.update({
+ "focus":("Ull compost","Compound eye","Més abast d'atac","Increased attack range"),
+ "fury":("Fibra elàstica","Elastic fibre","Atacs més ràpids","Faster attacks"),
+ "resin":("Resina protectora","Protective resin","Menys dany rebut","Reduced incoming damage"),
+})
 JOBS=("harvest","study","guard")
+LEGEND_MAX=3
+GENE_MAX=3
+ROOM_MAX=3
+LEGEND_PATHS={
+ "giant":(("Bastió","Bastion","Més resistència i escut","More resistance and shield"),("Terratrèmol","Quake","Ona d'impacte més ampla","Wider impact wave")),
+ "killer":(("Falç roja","Red scythe","Ràfega extra més forta","Stronger extra strike"),("Vent d'or","Golden wind","Ataca i es mou més ràpid","Faster movement and attacks")),
+ "queen":(("Santuari","Sanctuary","Cura i protegeix el rusc","Heal and protect the hive"),("Alba","Dawn","Cura una àrea més gran","Heal a wider area")),
+}
+def legend_level(sv,key):return sv.get("legend_levels",{}).get(key,1)
+def room_level(sv,job):return sv.get("hive_rooms",{}).get(job,1)
+def gene_level(sv,gene):return sv.get("gene_research",{}).get(gene,1)
+def workers(sv):return 4+sum(room_level(sv,j)-1 for j in JOBS)
+def legend_cost(sv,key):
+    lv=legend_level(sv,key);return 25*lv,30*lv
+def train_legend(sv,key):
+    if key not in sv.get("legend_awakened",[]):return False
+    lv=legend_level(sv,key);pol,frag=legend_cost(sv,key)
+    if lv>=LEGEND_MAX or sv["pollen"]<pol or sv["frag"]<frag:return False
+    sv["pollen"]-=pol;sv["frag"]-=frag
+    sv.setdefault("legend_levels",{})[key]=lv+1
+    return True
+def choose_path(sv,key,path):
+    if key not in sv.get("legend_awakened",[]) or legend_level(sv,key)<2 or path not in (0,1):return False
+    sv.setdefault("legend_paths",{})[key]=path
+    return True
+def room_cost(sv,job):return 650*room_level(sv,job),12*room_level(sv,job)
+def upgrade_room(sv,job):
+    if job not in JOBS:return False
+    lv=room_level(sv,job);mel,frag=room_cost(sv,job)
+    if lv>=ROOM_MAX or sv["mel"]<mel or sv["frag"]<frag:return False
+    sv["mel"]-=mel;sv["frag"]-=frag
+    sv.setdefault("hive_rooms",{})[job]=lv+1
+    sv["hive_jobs"][job]+=1;sv["hive_active"]=True
+    return True
+def research_cost(sv,gene):return 16*gene_level(sv,gene)
+def research_gene(sv,gene):
+    if gene not in MUTATIONS:return False
+    lv=gene_level(sv,gene);cost=research_cost(sv,gene)
+    if lv>=GENE_MAX or sv["frag"]<cost:return False
+    sv["frag"]-=cost;sv.setdefault("gene_research",{})[gene]=lv+1
+    return True
+def transfer_worker(sv,source,target):
+    if source not in JOBS or target not in JOBS or source==target or sv["hive_jobs"][source]<=0:return False
+    sv["hive_jobs"][source]-=1;sv["hive_jobs"][target]+=1;sv["hive_active"]=True
+    return True
+def _levels(raw,keys,maxlv):
+    return {k:max(1,min(maxlv,v)) for k,v in raw.items() if k in keys and isinstance(v,int)} if isinstance(raw,dict) else {}
+
 def L(ca,en):return en if loc.LANG=="en" else ca
 def defaults():
-    return dict(conquest={},legend_awakened=[],lab_genes={},hive_jobs={"harvest":2,"study":1,"guard":1},hive_active=False,chronicles=[])
+    return dict(conquest={},legend_awakened=[],lab_genes={},hive_jobs={"harvest":2,"study":1,"guard":1},hive_active=False,chronicles=[],legend_levels={},legend_paths={},gene_research={},hive_rooms={},conquest_claimed=[],chronicle_read=[])
 def migrate(sv,catalog,cap):
     raw=sv.get("conquest",{})
     sv["conquest"]={k:max(0,min(3,v)) for k,v in raw.items() if k in LAND and isinstance(v,int) and v>0} if isinstance(raw,dict) else {}
     own=sv.get("owned",{})
     raw=sv.get("legend_awakened",[])
     sv["legend_awakened"]=list(dict.fromkeys(k for k in raw if isinstance(k,str) and k in LEGENDS and k in own and k in catalog)) if isinstance(raw,list) else []
+    sv["legend_levels"]=_levels(sv.get("legend_levels",{}),sv["legend_awakened"],LEGEND_MAX)
+    raw=sv.get("legend_paths",{})
+    sv["legend_paths"]={k:v for k,v in raw.items() if k in sv["legend_awakened"] and legend_level(sv,k)>=2 and v in (0,1)} if isinstance(raw,dict) else {}
+    sv["gene_research"]=_levels(sv.get("gene_research",{}),MUTATIONS,GENE_MAX)
+    sv["hive_rooms"]=_levels(sv.get("hive_rooms",{}),JOBS,ROOM_MAX)
     raw=sv.get("lab_genes",{})
     sv["lab_genes"]={k:v for k,v in raw.items() if k in own and isinstance(v,str) and v in MUTATIONS} if isinstance(raw,dict) else {}
     raw=sv.get("hive_jobs",{})
-    jobs={k:max(0,min(4,raw.get(k,0))) for k in JOBS if isinstance(raw,dict) and isinstance(raw.get(k,0),int)}
-    sv["hive_jobs"]=jobs if len(jobs)==3 and sum(jobs.values())==4 else defaults()["hive_jobs"]
+    cap_workers=workers(sv)
+    jobs={k:max(0,min(cap_workers,raw.get(k,0))) for k in JOBS if isinstance(raw,dict) and isinstance(raw.get(k,0),int)}
+    if len(jobs)!=3 or sum(jobs.values())!=cap_workers:
+        jobs=defaults()["hive_jobs"];jobs["harvest"]+=cap_workers-4
+    sv["hive_jobs"]=jobs
     raw=sv.get("chronicles",[])
     sv["chronicles"]=list(dict.fromkeys(k for k in raw if isinstance(k,str) and k in LAND)) if isinstance(raw,list) else []
+    for field in ("conquest_claimed","chronicle_read"):
+        raw=sv.get(field,[]);sv[field]=list(dict.fromkeys(k for k in raw if isinstance(k,str) and k in LAND)) if isinstance(raw,list) else []
     sv["deck"]=fit_deck(sv,sv.get("deck",[]),cap)
 def weight(sv,key):return 2 if key in sv.get("legend_awakened",[]) else 1
 def deck_used(sv,deck=None):return sum(weight(sv,k) for k in (sv.get("deck",[]) if deck is None else deck))
@@ -52,6 +115,7 @@ def awaken(sv,key,max_lv,cap):
     if key not in LEGENDS or key in sv.get("legend_awakened",[]) or sv["owned"].get(key,0)<max_lv or sv["pollen"]<40 or sv["frag"]<60:return False
     if key in sv["deck"] and deck_used(sv)+1>cap:return False
     sv["pollen"]-=40;sv["frag"]-=60;sv.setdefault("legend_awakened",[]).append(key)
+    sv.setdefault("legend_levels",{})[key]=1
     return True
 def gene(sv,key,gene):
     if key not in sv["owned"] or gene not in MUTATIONS or sv["owned"][key]<5 or sv["frag"]<12 or sv.get("lab_genes",{}).get(key)==gene:return False
@@ -59,27 +123,39 @@ def gene(sv,key,gene):
     return True
 def enhance(sv,d,legend=True):
     k=d["key"];gene=sv.get("lab_genes",{}).get(k)
-    if gene=="shell":d["hp"]*=1.15
-    elif gene=="swift":d["speed"]*=1.15
-    elif gene=="nectar":d["lab_nectar"]=True
+    lv=gene_level(sv,gene)
+    if gene=="shell":d["hp"]*=1+.15+.05*(lv-1)
+    elif gene=="swift":d["speed"]*=1+.15+.05*(lv-1)
+    elif gene=="nectar":d["lab_nectar"]=.012+.006*(lv-1)
+    elif gene=="focus":d["range"]+=8+4*(lv-1)
+    elif gene=="fury":d["atkcd"]*=1-(.08+.04*(lv-1))
+    elif gene=="resin":d["lab_resist"]=.08+.04*(lv-1)
     if legend and k in sv.get("legend_awakened",[]):
-        d["legend_power"]=k;d["hp"]*=1.25;d["atk"]*=1.15;d["scale"]=max(1.15,d.get("scale") or 1.0);d["cd"]*=1.35
+        lv=legend_level(sv,k);path=sv.get("legend_paths",{}).get(k,-1)
+        d["legend_power"]=k;d["legend_level"]=lv;d["legend_path"]=path
+        d["hp"]*=1.25+.08*(lv-1);d["atk"]*=1.15+.05*(lv-1);d["scale"]=max(1.15,d.get("scale") or 1.0);d["cd"]*=1.35
+        if k=="giant" and path==0:d["legend_resist"]=.12
+        if k=="killer" and path==1:d["speed"]*=1.20;d["atkcd"]*=.88
     return d
 def after_attack(g,u,t):
     if u.side!=0:return
-    if u.d.get("lab_nectar"):u.hp=min(u.max,u.hp+u.max*.012)
+    if u.d.get("lab_nectar"):u.hp=min(u.max,u.hp+u.max*u.d["lab_nectar"])
     k=u.d.get("legend_power")
     if not k:return
     u.legend_hits=getattr(u,"legend_hits",0)+1
     if u.legend_hits%3:return
+    lv=u.d.get("legend_level",1);path=u.d.get("legend_path",-1)
     if k=="giant":
-        g.splash(u,t.x,100,.7,exclude=t);g.spawn_fx("fx_ring_big",t.x,u.y+4,fps=14)
+        g.splash(u,t.x,150 if path==1 else 100,.7+.12*(lv-1),exclude=t)
+        if path==0:u.hp=min(u.max,u.hp+u.max*.035)
+        g.spawn_fx("fx_ring_big",t.x,u.y+4,fps=14)
     elif k=="killer":
-        if t.hp>0:g.hurt(u,t,u.d["atk"]*.65)
+        if t.hp>0:g.hurt(u,t,u.d["atk"]*(.65+.15*(lv-1)+(.35 if path==0 else 0)))
         g.spawn_fx("fx_slash_g",t.x,u.y-u.d["hover"],fps=14)
     elif k=="queen":
         for ally in g.cats:
-            if abs(ally.x-u.x)<160:ally.hp=min(ally.max,ally.hp+ally.max*.07)
+            if abs(ally.x-u.x)<(230 if path==1 else 160):ally.hp=min(ally.max,ally.hp+ally.max*(.07+.025*(lv-1)))
+        if path==0:g.cat_base.hp=min(g.cat_base.max,g.cat_base.hp+g.cat_base.max*.012)
         g.spawn_fx("fx_royal",u.x,u.y-u.d["hover"]-20,fps=11)
 def unlocked(sv,k):
     return all(sv.get("conquest",{}).get(p,0)>0 for p in LAND[k][2])
@@ -105,17 +181,15 @@ def bonuses(sv):
     for k,rank in sv.get("conquest",{}).items():
         if k in LAND:out[LAND[k][6]]+=LAND[k][7]*rank
     if sv.get("hive_active"):
-        out["income"]+=sv.get("hive_jobs",{}).get("harvest",0)*.01
-        out["base_hp"]+=sv.get("hive_jobs",{}).get("guard",0)*.015
+        out["income"]+=sv.get("hive_jobs",{}).get("harvest",0)*.01*room_level(sv,"harvest")
+        out["base_hp"]+=sv.get("hive_jobs",{}).get("guard",0)*.015*room_level(sv,"guard")
     return dict(out)
 def job_move(sv,job):
-    jobs=sv["hive_jobs"];other=JOBS[(JOBS.index(job)+1)%3]
-    if jobs[job]>0:jobs[job]-=1;jobs[other]+=1;sv["hive_active"]=True;return True
-    return False
+    return transfer_worker(sv,job,JOBS[(JOBS.index(job)+1)%3]) if job in JOBS else False
 def research_reward(sv,kills,win):
     # Materials come from completed battles, never from an unattended timer.
     if not win:return 0
-    gain=min(4,int(kills)//35)*sv["hive_jobs"]["study"]
+    gain=min(4,int(kills)//35)*sv["hive_jobs"]["study"]*room_level(sv,"study")
     sv["frag"]+=gain
     return gain
 def draw_conquest(g,n):
