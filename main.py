@@ -5603,6 +5603,8 @@ class Unit:
             col=expansion.LEGENDS[self.d["legend_power"]][4]
             pygame.draw.ellipse(screen,col,(int(x-self.r*1.25),int(self.y-5),int(self.r*2.5),12),2)
             draw_star(int(x-20),int(rect.top-8),6,True)
+            for i in range(3):
+                pygame.draw.circle(screen,col if i<getattr(self,"legend_hits",0)%3 else (73,63,45),(int(x)-9+i*9,int(rect.top)-20),3)
         if self.side==0 and self.branch_shield>0:
             pygame.draw.arc(screen,(242,205,127),rect.inflate(8,6),.2,2.95,2)
         self.last_img, self.last_c = img, rect.center
@@ -6342,7 +6344,8 @@ class GameUI:
         self.draw_bases()
         if self.stage.get("defense"):
             remaining=max(0,math.ceil(self.stage["defense"]-self.time))
-            txt(expansion.L("Defensa: ","Defense: ")+str(remaining)+" s",W//2,72,FONT_M,C_GOLD,center=True)
+            lab=expansion.L("Caça: ","Hunt: ")+str(self.kills)+"/"+str(self.stage["hunt_goal"])+" · " if self.stage.get("hunt_goal") else expansion.L("Defensa: ","Defense: ")
+            txt(lab+str(remaining)+" s",W//2,72,FONT_M,C_GOLD,center=True)
         for u in sorted(self.cats + self.enemies, key=lambda u: u.y):
             u.draw(self)
         for s in self.shots:
@@ -6486,12 +6489,16 @@ class GameUI:
         self._bg(d.get("bg", "bg_meadow"))
         self._veil(0.45, (10, 8, 6))
         a = self.anim
+        speaker=d.get("speakers",[PROTA]*len(d["lines"]))[min(d["i"],len(d["lines"])-1)]
         self._glow(190, 330, 150, (255, 214, 90), 60 + 20 * math.sin(a * 2))
-        self._walker("honey", 190, 400 + math.sin(a * 3) * 5, 250, 180, rate=12)
+        self._walker("queen" if speaker=="Melissa" else "honey", 190, 400 + math.sin(a * 3) * 5, 250, 180, rate=12)
+        if d.get("chapter"):
+            txt_fit(d["chapter"],W//2,54,W-320,(FONT_B,FONT_M),C_GOLD,center=True)
+            txt(str(min(d["i"]+1,len(d["lines"])))+"/"+str(len(d["lines"])),W//2,91,FONT,C_TXT,center=True)
         panel = pygame.Rect(340, 250, 620, 200)
         pygame.draw.rect(screen, C_BORDER, panel.inflate(8, 8), border_radius=14)
         pygame.draw.rect(screen, (252, 246, 228), panel, border_radius=12)
-        txt(PROTA, panel.x + 20, panel.y + 12, FONT_M, (150, 90, 20), shadow=False)
+        txt(speaker, panel.x + 20, panel.y + 12, FONT_M, (150, 90, 20), shadow=False)
         line = d["lines"][min(d["i"], len(d["lines"]) - 1)]
         n = len(line) if d.get("full") else int(d["t"] * 30)
         left = n
@@ -6629,6 +6636,40 @@ class GameUI:
         if not expansion.unlocked(self.sv,key) or not self.sv["deck"]:return
         i,stage=expansion.make_stage(self.sv,key,STAGES)
         self.start(i,stage)
+
+    def claim_territory(self,key):
+        if self.state=="conquest" and expansion.claim_territory(self.sv,key):
+            self.say(expansion.L("Tresor: +24 fragments i +8 pol·len","Treasure: +24 shards and +8 pollen"))
+            sfx("levelup");self.save()
+
+    def transfer_worker(self,source,target):
+        if self.state=="living_hive" and expansion.transfer_worker(self.sv,source,target):self.save()
+
+    def upgrade_room(self,job):
+        if self.state=="living_hive" and expansion.upgrade_room(self.sv,job):
+            sfx("levelup");self.save()
+
+    def train_legend(self,key):
+        if self.state=="legends" and expansion.train_legend(self.sv,key):
+            sfx("levelup");self.save()
+
+    def choose_legend_path(self,key,choice):
+        if self.state=="legends" and expansion.choose_path(self.sv,key,choice):
+            sfx("click");self.save()
+
+    def research_gene(self,key):
+        if self.state=="laboratory" and expansion.research_gene(self.sv,key):
+            sfx("levelup");self.save()
+
+    def start_chapter(self,key):
+        if key not in self.sv.get("chronicles",[]):return
+        def close():
+            expansion.read_chapter(self.sv,key)
+            self.save()
+            self.go("chronicles")
+        self.start_dialogue(expansion.chronicle_lines(key),close,STAGES[expansion.LAND[key][1]]["bg"])
+        self.dlg["speakers"]=expansion.chronicle_speakers(key)
+        self.dlg["chapter"]=expansion.L(*expansion.CHAPTERS[key][0][1:])
 
     def move_worker(self,job):
         if expansion.job_move(self.sv,job):
@@ -8937,6 +8978,7 @@ class Game(GameUI):
         self.evo_tree = None
         self.evo_pending = None
         self.codex_detail = None
+        if state == "chronicles" and not hasattr(self,"chronicle_page"):self.chronicle_page=0
         if state == "relics":
             relics.unlock(self.sv)
             self.relic_page=0
@@ -9894,7 +9936,7 @@ class Game(GameUI):
         if getattr(t,"guardian_key",None) not in (None,"amber"):
             amt*=guardians.damage_factor(t,u)
         if not isinstance(t,Base) and t.side==0:
-            amt*=1-self.relic_bonus("resist")
+            amt*=max(.10,(1-self.relic_bonus("resist"))*(1-t.d.get("lab_resist",0))*(1-t.d.get("legend_resist",0)))
         if not isinstance(t,Base) and t.side==0 and u.d.get("id") in guardians.IDS:
             t.damage(amt,allow_knock=False)
         else:
@@ -10373,6 +10415,7 @@ class Game(GameUI):
                 self.sv.get("branches",{}).pop(k,None)
                 self.sv["mut"].pop(k, None)              # la mutació depèn de l'evolució: també es perd
                 self.sv.get("lab_genes",{}).pop(k,None)
+                self.sv.get("legend_levels",{}).pop(k,None);self.sv.get("legend_paths",{}).pop(k,None)
                 if k in self.sv.get("legend_awakened",[]):self.sv["legend_awakened"].remove(k)
                 self.sv["captured"][k] = 0
         if not self.sv["owned"]:
@@ -10724,8 +10767,10 @@ class Game(GameUI):
             self.relic_revived=True
             self.cat_base.hp=min(self.cat_base.max,self.cat_base.hp+self.cat_base.max*self.relic_bonus("revive"))
             self.banner_say("LLAVOR IMMORTAL!", "heal")
-        if self.stage.get("defense") and self.time>=self.stage["defense"] and self.cat_base.hp>0:
+        if self.stage.get("hunt_goal") and self.kills>=self.stage["hunt_goal"] and self.cat_base.hp>0:
             self.finish(True)
+        elif self.stage.get("defense") and self.time>=self.stage["defense"] and self.cat_base.hp>0:
+            self.finish(not self.stage.get("hunt_goal"))
         elif self.enemy_base.hp <= 0 and not self.stage.get("survival") and not self.stage.get("defense"):
             self.finish(True)
         elif self.cat_base.hp <= 0:
