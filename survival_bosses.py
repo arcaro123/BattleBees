@@ -78,6 +78,13 @@ def damage_factor(boss,attacker=None):
         return 1.45 if boss.guardian_exposed>0 else .80
     return 1.
 
+def summon_behind(g,b,n,eid,index):
+    """Spawn on the enemy-hive side, just beyond the guardian collision body."""
+    g.spawn_enemy(eid)
+    u=g.enemies[-1]
+    u.x=min(n["ENEMY_BASE_X"],b.x+b.r+u.r+8+index*12)
+    return u
+
 def special(g,b,n):
     k=b.guardian_key;s=SPECS[k];phase=b.guardian_phase
     near=lambda r:[u for u in g.cats if u.hp>0 and abs(u.x-b.x)<=r]
@@ -90,8 +97,7 @@ def special(g,b,n):
         b.guardian_veil=1.6
         b.x=min(n["ENEMY_BASE_X"]-80,max(n["CAT_BASE_X"]+180,b.x+90))
         for i in range(min(phase+1,4)):
-            g.spawn_enemy("ghost_wasp")
-            u=g.enemies[-1];u.x=max(n["CAT_BASE_X"]+100,b.x-80-i*38)
+            u=summon_behind(g,b,n,"ghost_wasp",i)
             u.hp=u.max=max(450,b.max*.017);u.d["atk"]=b.d["atk"]*.27
             u.guardian_echo=True;b.guardian_summons.append(u)
         for u in near(s["radius"]):g.hurt(b,u,b.d["atk"]*.65)
@@ -102,7 +108,7 @@ def special(g,b,n):
             g.hurt(b,u,b.d["atk"]*.75);u.stun_t=max(u.stun_t,1.3+.35*phase)
             g.spawn_fx("fx_ring_big",u.x,n["GROUND"]+8,fps=12)
         for i in range(min(3,phase)):
-            g.spawn_enemy("beetle");u=g.enemies[-1];u.x=b.x-i*35
+            u=summon_behind(g,b,n,"beetle",i)
             u.hp=u.max=max(500,b.max*.014);u.d["atk"]=b.d["atk"]*.24
             b.guardian_summons.append(u)
         g.banner_say("NUCLI EXPOSAT!", "warn")

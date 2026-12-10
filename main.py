@@ -4084,7 +4084,6 @@ import localization as loc
 import hive_expansion as expansion
 import legend_art
 import hive_ui
-import admin_lab
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -5992,7 +5991,6 @@ class GameUI:
             txt(f[0], W - 12, 52 + (1 - a) * -6 + k * 22, FONT, (min(255, int(250 * a + 40)), min(255, int(236 * a + 30)), min(255, int(150 * a + 20))), right=True)
         if back:
             target=hive_ui.PARENT.get(self.state,back_to) if back_to=="base" else back_to
-            if admin_lab.active(self) and self.state not in ("admin","play"):target="admin"
             self.ui_button(pygame.Rect(8,H-45,80,42),"<",lambda:self.go(target),font=FONT_B)
         if self.state in ("base","capsules","legends","laboratory","living_hive"):
             self.draw_fragment_count()
@@ -6364,7 +6362,6 @@ class GameUI:
     def draw_play(self):
         self.draw_world_bg()
         self.draw_bases()
-        if admin_lab.active(self):txt("ADMIN · PROVA TEMPORAL",W//2,82,FONT_S,C_GOLD,center=True)
         if self.stage.get("defense"):
             remaining=max(0,math.ceil(self.stage["defense"]-self.time))
             lab=expansion.L("Caça: ","Hunt: ")+str(self.kills)+"/"+str(self.stage["hunt_goal"])+" · " if self.stage.get("hunt_goal") else expansion.L("Defensa: ","Defense: ")
@@ -6540,7 +6537,6 @@ class GameUI:
         self.dlg_finish()
 
     def draw_pause(self):
-        if admin_lab.active(self):return admin_lab.pause(self,globals())
         veil = pygame.Surface((W, H), pygame.SRCALPHA)
         veil.fill((0, 0, 0, 170))
         screen.blit(veil, (0, 0))
@@ -6705,7 +6701,7 @@ class GameUI:
             sfx("levelup");self.save()
 
     def awaken_legend(self,key):
-        if self.sv["progress"]<24 and not admin_lab.active(self):return
+        if self.sv["progress"]<24:return
         if expansion.awaken(self.sv,key,MAX_LV,self.deck_size):
             sfx("levelup");self.save()
             self.say(expansion.L("Abella mítica desbloquejada!","Mythic bee unlocked!"))
@@ -6802,9 +6798,6 @@ class GameUI:
     def draw_hive_menu(self):hive_ui.draw_group(self,globals(),"hive_menu")
     def draw_market_menu(self):hive_ui.draw_group(self,globals(),"market_menu")
 
-    def draw_admin(self):admin_lab.draw(self,globals())
-    def enter_admin(self):admin_lab.enter(self,globals())
-    def exit_admin(self):admin_lab.exit(self,globals())
 
     def draw_stages(self):
         self.chrome("Comença: tria nivell", theme="stages")
@@ -7391,8 +7384,6 @@ class GameUI:
 
     def draw_options(self):
         self.chrome("Opcions", theme="options", back_to="title")
-        self.ui_button(pygame.Rect(22,76,200,48),"Mode admin",self.enter_admin,not admin_lab.active(self),FONT)
-        txt("Banc de proves local",122,133,FONT_S,C_TXT,center=True)
         o = self.sv["opts"]
         txt("Idioma",870,84,FONT,C_GOLD,center=True)
         self.ui_button(pygame.Rect(784,114,172,46),"Català",lambda:self.choose_language("ca"),o.get("language")!="ca",FONT)
@@ -9036,7 +9027,7 @@ class Game(GameUI):
 
     # --- utilitats generals
     def save(self):
-        if not self.headless and not admin_lab.active(self):
+        if not self.headless:
             write_save(self.sv)
 
     def go(self, state):
@@ -9046,7 +9037,7 @@ class Game(GameUI):
         self.trans = dict(t=0.0, dur=0.55, style=style, color=color, label=None, apply=lambda: self._go(state), done=False)
 
     def _go(self, state):
-        if state=="legends" and self.sv["progress"]<24 and not admin_lab.active(self):state="base"
+        if state=="legends" and self.sv["progress"]<24:state="base"
         self.state = state
         self.paused = False
         self.confirm_reset = False
@@ -9686,7 +9677,6 @@ class Game(GameUI):
         return False
 
     def abandon(self):
-        if admin_lab.active(self):self._go("admin");return
         if self.stage.get("conquest"):
             self.paused=False;return self.finish(False)
         if self.stage.get("survival") or (self.stage.get("boss") and not self.headless):
@@ -9958,7 +9948,6 @@ class Game(GameUI):
             self.money -= cost
             self.relic_deployments=0 if cost==0 else self.relic_deployments+1
             d = expansion.enhance(self.sv,evolution.permanent(d0,self.sv["owned"].get(d0["key"],1),self.sv,MUTATIONS,EVO_MULT))
-            d=admin_lab.adjust(d,self)
             self.cds[i] = d["cd"] * (1 - 0.03 * self.hive_lv("cdr")) * self.wallet_cd() * (1-self.skin_bonus("bee_cd")) * (1-self.relic_bonus("cd"))
             spotlight = 1.25 if d["key"] in self.spot else 1.0
             d["hp"] *= spotlight * (1.08 if self.synergy() else 1.0) * (1+self.relic_bonus("hp"))
@@ -10145,11 +10134,10 @@ class Game(GameUI):
         d = dict(ENEMIES[eid])
         d["id"] = eid
         d["atk"] = d["atk"] * self.stage.get("amult", 1.0)
-        if self.stage.get("survival") and not self.stage.get("admin_arena"):
+        if self.stage.get("survival"):
             cleared=self.surv_guardians
             d["speed"]*=1+min(.25,.055*cleared)
             d["atkcd"]*=1-min(.25,.05*cleared)
-        d=admin_lab.adjust(d,self,enemy=True)
         self.enemies.append(Unit(d, 1, self.stage["mult"]))
         if d["hover"] >= 30:
             self.air_spawned += 1
@@ -10253,7 +10241,11 @@ class Game(GameUI):
         self.haz.clear()
         self.shots.clear()
         self.events.clear()
-        # Arrival is visual only: the existing formation stays in place.
+        # Recall living allies to the hive deployment point on each guardian arrival.
+        for u in living:
+            u.entry_push = (u.x, min(u.x, CAT_BASE_X + 50), .90)
+            u.moving = False
+            u.lunge = u.kb_t = u.kb_v = 0.
         for x in range(CAT_BASE_X+85,ENEMY_BASE_X,110):
             self.spawn_fx("fx_ring_big",x,GROUND+8,fps=15)
             self.puff(x,GROUND-5,(243,175,63),12)
@@ -10263,7 +10255,6 @@ class Game(GameUI):
         spec=guardians.SPECS[key];eid=spec["id"]
         # The cumulative ladder already incorporates each guardian tier.
         d = dict(ENEMIES[eid], id=eid, hp=hp, atk=atk, base_atk=atk,relic_boss=key)
-        d=admin_lab.adjust(d,self,enemy=True);d["base_atk"]=d["atk"]
         boss = Unit(d, 1)
         guardians.initialize(boss,key)
         boss.cd = 1.0
@@ -10318,10 +10309,6 @@ class Game(GameUI):
 
     def update_level(self, dt):
         st = self.stage
-        if st.get("admin_arena"):
-            if self.surv_guardian is not None:self.update_survival_guardian(dt)
-            self.banner[1]=max(0.,self.banner[1]-dt);self.flash=max(0.,self.flash-dt)
-            return
         if st.get("defense"):
             self.defense_wave-=dt
             if self.defense_wave<=0 and len(self.enemies)<st["cap"]:
@@ -10586,9 +10573,6 @@ class Game(GameUI):
         self.dmg_by, self.spawned_by = {}, {}
 
     def finish(self, win):
-        if admin_lab.active(self):
-            self._battle_finished=True;self._go("admin")
-            self.say("Prova completada: victòria" if win else "Prova completada: derrota");return
         if getattr(self,"_battle_finished",False):
             return
         self._battle_finished = True
@@ -10895,7 +10879,7 @@ class Game(GameUI):
         elif self.enemy_base.hp <= 0 and not self.stage.get("survival") and not self.stage.get("defense"):
             self.finish(True)
         elif self.cat_base.hp <= 0:
-            if not self.headless and not admin_lab.active(self) and self.continues < CONT_MAX:
+            if not self.headless and self.continues < CONT_MAX:
                 self.cont_prompt = True
                 sfx("lose")
             else:
@@ -11457,8 +11441,6 @@ async def _main_inner():
                         g.toggle_opt("fullscreen")
                     elif g.trans:
                         pass                     # com amb el ratolí: res durant les transicions
-                    elif ev.key==pygame.K_F8 and admin_lab.active(g):
-                        g._go("admin")
                     elif g.state in ("intro", "tutorial"):
                         g.story_key(ev.key)
                     elif g.state == "dialogue" and ev.key == pygame.K_ESCAPE:
@@ -11471,10 +11453,7 @@ async def _main_inner():
                         if g.state == "play":
                             g.toggle_pause()
                         elif ev.key == pygame.K_ESCAPE:
-                            if admin_lab.active(g):
-                                if g.state=="admin":g.exit_admin()
-                                else:g._go("admin")
-                            elif g.state in ("capsule_open", "capsule_multi"):
+                            if g.state in ("capsule_open", "capsule_multi"):
                                 g.go("capsules")
                             elif g.state == "base" or g.state in ("stats", "options", "help"):
                                 g.go("title")

@@ -19,7 +19,7 @@ for i in range(10):
     before=[(u.x,u.hp) for u in g.cats]
     g.update_level(B.STEP);b=g.surv_guardian
     assert [(u.x,u.hp) for u in g.cats]==before
-    assert all(u.entry_push is None for u in g.cats)
+    assert all(u.entry_push == (u.x,min(u.x,B.CAT_BASE_X+50),.90) for u in g.cats)
     assert b.guardian_key==key and b.d["id"]==S.SPECS[key]["id"]
     b.x=680
     # Actual game render at the normal viewport, not a mockup.
@@ -47,8 +47,10 @@ for i in range(10):
                 assert [u.x for u in g.cats]==before and all(u.kb_t==0 for u in g.cats)
             elif key=="void":
                 assert b.guardian_veil>0 and b.guardian_summons and S.damage_factor(b)==.15
+                assert all(b.x < u.x <= B.ENEMY_BASE_X for u in b.guardian_summons)
             elif key=="forest":
                 assert b.guardian_exposed>0 and b.guardian_summons
+                assert all(b.x < u.x <= B.ENEMY_BASE_X for u in b.guardian_summons)
                 assert S.damage_factor(b)==1.45
             else:
                 assert b.d["hover"]==78

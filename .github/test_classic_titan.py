@@ -24,14 +24,17 @@ old_x=[u.x for u in g.cats]
 g.time=1800;g.update_level(B.STEP)
 boss=g.surv_guardian;assert boss and g.surv30_started and boss.max>=32000 and boss.d["atk"]>=145
 assert [u.x for u in g.cats]==old_x
-assert all(u.entry_push is None for u in g.cats)
+assert all(u.entry_push == (u.x,B.CAT_BASE_X+50,.90) for u in g.cats)
 # A large hit that would ordinarily trigger a health-threshold knockback.
 u=g.cats[0];u.kb_done=0;u.hp=u.max
 g.hurt(boss,u,u.max*.65)
 assert u.kb_t==0 and u.x==old_x[0]
 u.hp=u.max
 assert old_hp==[u.hp for u in g.cats]
+for u in g.cats:u.update(g,.90)
+assert all(u.entry_push is None and abs(u.x-(B.CAT_BASE_X+50))<1e-6 for u in g.cats)
+assert old_hp==[u.hp for u in g.cats]
 boss.hp=boss.max*.30;g.update_survival_guardian(B.STEP)
 assert g.surv_guardian_phase==3 and boss.d["atkcd"]==.87 and boss.d["speed"]==88
 boss.hp=0;g.update(B.STEP);assert g.surv_next_guardian==2400
-print("Minute 20 prompt/reward, minute 30 Titan, no entry or damage knockback and phase three passed.")
+print("Minute 20 prompt/reward, minute 30 Titan, animated hive recall and no damage knockback and phase three passed.")
