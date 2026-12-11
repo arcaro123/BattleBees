@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import pygame
 import empire_world
 import empire_story
+import empire_finale as finale
 
 STATES=("ant_story","ant_battle","ant_result")
 # cost, cooldown, speed, range, attack interval, radius, special
@@ -31,6 +32,8 @@ MISSIONS={
         spawns=(("corrupt_worker",5,8),("corrupt_guard",30,23),("corrupt_shooter",55,24)),
         name=("El retorn a casa","The return home")),
 }
+ENEMIES.update(finale.ENEMIES)
+MISSIONS.update(finale.missions())
 LEFT,RIGHT=105,975
 FLOOR=388
 STEP=1/30
@@ -65,6 +68,10 @@ class Battle:
         self.units=[];self.timers=[v[1] for v in self.spec["spawns"]];self.kills=0;self.deployed=0
         self.rally_cd=0.;self.medic_cd=0.;self.rally=0.;self.pause=False;self.speed=1
         self.outcome=None;self.acc=0.;self.effects=[]
+        self.objective=self.spec.get("objective","siege");self.goal=self.spec.get("goal",0)
+        self.nodes=0;self.boss=None;self.boss_phase=0;self.boss_timer=0.;self.windup=0.
+        self.wave_timer=18.;self.hazard=None;self.alliance_timer=15.;self.notice="";self.notice_t=0.
+        self.events=[]
     @property
     def cap(self):return 10+(self.rooms["nursery"]-1)//2
     @property
@@ -96,28 +103,93 @@ class Battle:
         self.medic_cd=38.;return True
     def spawn_enemy(self,key):
         _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
-        self.units.append(Unit(key,1,RIGHT-65,hp,hp,atk,speed,rng,interval,radius,lane=len(self.units)%3))
+        u=Unit(key,1,RIGHT-65,hp,hp,atk,speed,rng,interval,radius,lane=len(self.units)%3)
+        self.units.append(u);return u
     def hit(self,u,t,amount):
         if t.hp<=0:return
         if t.mark>0:amount*=1.12
+        if t is self.boss and self.windup>0 and self.boss_phase>=3:amount*=.85
         if t.side==0 and any(a.side==0 and a.key=="shield" and a.hp>0 and a is not t and 0<=a.x-t.x<=100 for a in self.units):amount*=.8
         if t.side==0 and t.key=="guard":amount*=.88
         t.hp=max(0.,t.hp-amount);t.flash=.12
         self.effects.append((t.x,t.lane,.22,u.side))
         if t.hp<=0 and t.side==1:self.kills+=1;self.food=min(self.maxfood,self.food+15)
     def attack(self,u,t):
-        skill=SPECS[u.key][-1] if u.side==0 else "basic"
+        skill=SPECS[u.key][-1] if u.side==0 and u.key in SPECS else "basic"
         damage=u.atk*(1.22 if u.side==0 and self.rally>0 else 1.)
         if t is None:
-            if u.side==0:self.enemy_hp=max(0.,self.enemy_hp-damage)
+            if u.side==0:
+                if self.objective=="defend":return
+                if self.objective=="boss" and (self.boss is None or self.boss.hp>0):self.enemy_hp=max(1.,self.enemy_hp-damage)
+                else:self.enemy_hp=max(0.,self.enemy_hp-damage)
             else:self.hp=max(0.,self.hp-damage)
             return
         self.hit(u,t,damage)
         if skill=="mark":t.mark=4.
-        elif skill=="acid":t.slow=2.
+        elif skill=="acid" or u.key=="root_wisp":t.slow=2.
         elif skill in ("fire","royal"):
             other=sorted((a for a in self.units if a.side!=u.side and a is not t and a.hp>0 and abs(a.x-t.x)<=55),key=lambda a:abs(a.x-t.x))[:2]
             for a in other:self.hit(u,a,damage*.45)
+    def announce(self,code):
+        self.notice=code;self.notice_t=3.;self.events.append("warn")
+    def update_objective(self,dt):
+        self.notice_t=max(0.,self.notice_t-dt)
+        if self.objective in ("siege","nodes") and self.goal:
+            reached=min(self.goal,int((1-self.enemy_hp/self.enemy_maxhp)*self.goal+1e-8))
+            if reached>self.nodes:
+                self.nodes=reached;self.announce("node")
+                if self.enemy_hp>0 and sum(u.side==1 for u in self.units)<8:self.spawn_enemy("corrupt_guard" if self.level<=45 else "root_sentinel")
+        if self.objective=="roots":
+            self.wave_timer-=dt
+            if self.hazard is not None:
+                x,left=self.hazard;left-=dt
+                if left<=0:
+                    for u in self.units:
+                        if u.side==0 and abs(u.x-x)<=75:u.slow=max(u.slow,3.)
+                    self.hazard=None;self.events.append("impact")
+                else:self.hazard=(x,left)
+            elif self.wave_timer<=0:
+                allies=[u for u in self.units if u.side==0 and u.hp>0]
+                x=max((u.x for u in allies),default=540)
+                self.hazard=(max(220,min(860,x)),1.6);self.wave_timer=18.;self.announce("root")
+        # From level 46, allied bees provide temporary story support automatically.
+        if self.level>=46:
+            self.alliance_timer-=dt
+            if self.alliance_timer<=0:
+                self.alliance_timer=34.
+                if sum(u.side==0 and u.hp>0 for u in self.units)<self.cap:
+                    self.units.append(Unit("allied_bee",0,LEFT+65,280,280,30,78,105,1.3,18,lane=1))
+                    self.announce("alliance")
+        if self.level not in finale.BOSSES:return
+        key,phases,arrival=finale.BOSSES[self.level]
+        if self.boss is None:
+            if self.time>=arrival or self.enemy_hp<=1:
+                self.boss=self.spawn_enemy(key);self.boss_phase=1;self.boss_timer=8.
+                self.announce("boss")
+            return
+        b=self.boss
+        if b.hp<=0:return
+        phase=min(phases,1+int((1-b.hp/b.maxhp)*phases))
+        if phase>self.boss_phase:
+            self.boss_phase=phase
+            self.boss_timer=min(self.boss_timer,3.)
+            self.announce("phase")
+        if self.windup>0:
+            self.windup=max(0.,self.windup-dt)
+            if self.windup>0:return
+            if self.level==45 and phase%2==1 or self.level==50 and phase in (2,4):
+                enemy="corrupt_worker" if self.level==45 else "root_worker"
+                for i in range(min(phase+1,max(0,9-sum(u.side==1 and u.hp>0 for u in self.units)))):
+                    a=self.spawn_enemy(enemy);a.x=min(RIGHT-40,b.x+b.radius+a.radius+8+i*12)
+            else:
+                for u in sorted((u for u in self.units if u.side==0 and u.hp>0 and abs(u.x-b.x)<=125),key=lambda u:abs(u.x-b.x))[:4]:
+                    self.hit(b,u,b.atk*(.8+.12*phase));u.slow=max(u.slow,1.4)
+            self.events.append("impact");self.boss_timer=max(5.,11.-phase)
+        else:
+            self.boss_timer-=dt
+            if self.boss_timer<=0:
+                self.windup=1.5;self.announce("special")
+
     def step(self,dt):
         if self.outcome is not None or self.pause:return
         self.time+=dt;self.food=min(self.maxfood,self.food+self.income*dt)
@@ -127,6 +199,7 @@ class Battle:
         for j,(key,start,interval) in enumerate(self.spec["spawns"]):
             if self.time>=self.timers[j] and sum(a.side==1 and a.hp>0 for a in self.units)<9:
                 self.spawn_enemy(key);self.timers[j]=self.time+interval
+        self.update_objective(dt)
         for u in tuple(self.units):
             if u.hp<=0:continue
             u.cd=max(0.,u.cd-dt);u.skill_cd=max(0.,u.skill_cd-dt)
@@ -151,7 +224,11 @@ class Battle:
                 u.x=max(LEFT+40,min(RIGHT-40,u.x))
         self.units=[u for u in self.units if u.hp>0]
         if self.hp<=0:self.outcome=False
-        elif self.enemy_hp<=0:self.outcome=True
+        elif self.objective=="defend":
+            if self.time>=self.goal:self.outcome=True
+        elif self.objective=="rescue":
+            if self.kills>=self.goal:self.outcome=True
+        elif self.enemy_hp<=0 and (self.objective!="boss" or self.boss is not None and self.boss.hp<=0):self.outcome=True
     def advance(self,dt):
         if self.pause or self.outcome is not None:return
         self.acc+=min(.1,max(0.,dt))*self.speed
@@ -227,11 +304,14 @@ _CACHE={}
 def surface(n,key,i):
     ix=i%8
     if key in SPECS:return empire_world.menu_ant(key)[ix]
+    if key=="allied_bee":return n["IMG"]["ally_honey"][ix%len(n["IMG"]["ally_honey"])]
     orig=ENEMIES[key][0];frames=n["IMG"]["ally_"+orig];ix%=len(frames)
     cachekey=(key,ix,id(frames))
     if cachekey not in _CACHE:
         im=pygame.transform.flip(frames[ix],True,False).copy()
         im.fill((153,111,208,255),special_flags=pygame.BLEND_RGBA_MULT)
+        if key in ("corrupt_queen","origin"):
+            im=pygame.transform.scale(im,(220,155) if key=="corrupt_queen" else (250,185))
         _CACHE[cachekey]=im
     return _CACHE[cachekey]
 def draw(g,n,empire):
@@ -246,12 +326,13 @@ def draw(g,n,empire):
         d=getattr(g,"ant_story",None)
         screen.fill((34,26,30))
         if d is None:return
-        screen.blit(n["IMG"]["bg_empire_40_sky"],(0,0))
+        screen.blit(finale.scenery(d["level"]),(0,0))
         veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((15,12,16,145));screen.blit(veil,(0,0))
         speaker=d["speakers"][d["index"]];line=d["lines"][d["index"]]
         portrait="royal" if speaker in ("Reina de Formicària","Queen of Formicaria") else "guard"
         if speaker in ("Flor","Melissa"):
             fr=n["IMG"]["ally_"+("honey" if speaker=="Flor" else "queen")]
+        elif speaker in ("Origen","Origin"):fr=[surface(n,"origin",i) for i in range(8)]
         else:fr=empire_world.menu_ant(portrait)
         im=n["fit"](fr[int(g.anim*7)%6],245,170)
         screen.blit(im,im.get_rect(center=(185,295)))
@@ -264,18 +345,34 @@ def draw(g,n,empire):
         btn((910,20,146,40),"Salta","Skip",lambda:next_line(g,True));return
     if b is None:screen.fill((28,27,29));btn((20,490,110,40),"Torna","Back",lambda:g._go("ant_campaign"));return
     # Surface battlefield: distinct colony UI, no bee resources or abilities.
-    screen.blit(n["IMG"]["bg_meadow_sky"],(0,0));screen.blit(n["IMG"]["bg_meadow_mid"],(0,0));screen.blit(n["IMG"]["bg_meadow_ground"],(0,0))
+    screen.blit(finale.scenery(b.level),(0,0))
     im=n["IMG"]["base_empire_36"];screen.blit(im,im.get_rect(midbottom=(LEFT,FLOOR+23)))
-    enemy=n["IMG"]["base_hive_eternal"];screen.blit(enemy,enemy.get_rect(midbottom=(RIGHT,FLOOR+23)))
+    enemy=finale.citadel(b.level);screen.blit(enemy,enemy.get_rect(midbottom=(RIGHT,FLOOR+23)))
     bar(20,66,182,12,b.hp/b.maxhp,(97,188,126));bar(878,66,182,12,b.enemy_hp/b.enemy_maxhp,(183,111,212))
     txt(f"{int(b.hp)}/{int(b.maxhp)}",111,83,S,fg,center=True);txt(f"{int(b.enemy_hp)}/{int(b.enemy_maxhp)}",969,83,S,fg,center=True)
     for u in sorted(b.units,key=lambda a:a.lane):
         i=int(g.anim*10)%6 if u.moving else 6 if u.cd>u.interval*.75 else 0
         im=surface(n,u.key,i);y=FLOOR+u.lane*8
+        if u.flash>0:
+            im=im.copy();im.fill((65,45,65,0),special_flags=pygame.BLEND_RGBA_ADD)
         screen.blit(im,im.get_rect(midbottom=(int(u.x),y)))
         if u.hp<u.maxhp:bar(int(u.x)-18,y-im.get_height()-8,36,4,u.hp/u.maxhp,(103,190,124) if u.side==0 else (193,99,153))
         if u.mark>0:pygame.draw.circle(screen,(249,192,87),(int(u.x),y-im.get_height()-15),4)
     for x,l,t,side in b.effects:pygame.draw.circle(screen,(238,199,111) if side==0 else (183,119,220),(int(x),FLOOR+l*8-20),max(2,int(14*t/.22)),2)
+    if b.hazard:
+        x,left=b.hazard;pygame.draw.ellipse(screen,(143,220,154),(int(x)-75,FLOOR-7,150,22),3)
+    if b.boss and b.boss.hp>0:
+        bar(355,66,370,12,b.boss.hp/b.boss.maxhp,(208,114,221))
+        txt(L("Reina Corrompuda","Corrupted Queen") if b.level==45 else L("Cor de l’Origen","Heart of Origin"),540,84,S,gold,center=True)
+        txt(L("Fase","Phase")+f" {b.boss_phase}/{b.goal}",540,104,S,fg,center=True)
+        if b.windup>0:pygame.draw.ellipse(screen,(238,156,217),(int(b.boss.x)-125,FLOOR-7,250,25),3)
+    else:
+        objectives={"rescue":(L("Obreres alliberades","Workers freed"),f"{min(b.kills,b.goal)}/{b.goal}"),"defend":(L("Resisteix","Hold out"),str(max(0,math.ceil(b.goal-b.time)))+" s"),"nodes":(L("Nodes recuperats","Nodes recovered"),f"{b.nodes}/{b.goal}"),"siege":(L("Muralles superades","Walls breached"),f"{b.nodes}/{b.goal}")}
+        if b.objective in objectives and b.goal:
+            a,c=objectives[b.objective];txt(a+" · "+c,540,70,M,gold,center=True)
+    if b.notice_t>0:
+        messages={"node":("SECTOR RECUPERAT","SECTOR RECOVERED"),"root":("POLS DE L’ARREL","ROOT PULSE"),"alliance":("REFORÇ ALIAT","ALLIED REINFORCEMENT"),"boss":("ARRIBA EL GUARDIÀ","GUARDIAN APPROACHES"),"phase":("NOVA FASE","NEW PHASE"),"special":("HABILITAT DEL GUARDIÀ","GUARDIAN ABILITY")}
+        txt(L(*messages[b.notice]),540,130,S,gold,center=True)
     pygame.draw.rect(screen,(49,36,33),(0,0,1080,54));pygame.draw.rect(screen,(49,36,33),(0,440,1080,100))
     txt("FORMICÀRIA",20,10,M,gold)
     tf(f"{b.level}. "+L(*b.spec["name"]),540,16,460,(M,F),fg,center=True)
