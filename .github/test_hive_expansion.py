@@ -182,15 +182,19 @@ assert dict(B.CAPSULES[2]["odds"])=={"common":.45,"rare":.50,"legend":.05}
 assert dict(B.CAPSULES[1]["odds"])=={"common":.15,"rare":.30,"legend":.55}
 assert B.default_save()["pity"]=={"0":0,"1":0,"2":0}
 g.sv["mel"]=300000;g.sv["pollen"]=100
+# A max-level duplicate grants 150 honey; include that legitimate random reward.
 before=(g.sv["mel"],g.sv["pollen"])
 g.open_capsules(2,1,"mel")
-assert (g.sv["mel"],g.sv["pollen"])==(before[0]-15000,before[1])
+assert (g.sv["mel"],g.sv["pollen"])==(before[0]-15000+150*(g.cap["res"]=="max"),before[1])
+before=(g.sv["mel"],g.sv["pollen"])
 g.open_capsules(2,1,"pollen")
-assert g.sv["pollen"]==before[1]-8
+assert (g.sv["mel"],g.sv["pollen"])==(before[0]+150*(g.cap["res"]=="max"),before[1]-8)
+before=(g.sv["mel"],g.sv["pollen"])
+previous_cap=g.cap
 g.open_capsules(1,1,"mel")
-assert g.sv["mel"]==before[0]-15000
+assert (g.sv["mel"],g.sv["pollen"])==before and g.cap is previous_cap
 g.open_capsules(1,1)
-assert g.sv["pollen"]==before[1]-48
+assert (g.sv["mel"],g.sv["pollen"])==(before[0]+150*(g.cap["res"]=="max"),before[1]-40)
 g.sv["owned"]={b["key"]:B.MAX_LV for b in B.BEE_UNITS}
 g.sv["mel"]=100000;g.sv["pollen"]=10000
 for lang in ("ca","en"):
