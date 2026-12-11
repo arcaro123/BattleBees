@@ -153,3 +153,46 @@ def music(level,phase=0):
     if level==45:return "empire_queen_final" if phase>=3 else "empire_queen"
     if level==50:return "empire_origin_final" if phase>=4 else "empire_origin"
     return "empire_rebellion" if level<=45 else "empire_alliance"
+
+_BOSS_ART={}
+def boss_frame(key,index,phase,original):
+    """Native boss art: animated royal crown and the Origin's own organic core."""
+    index%=8;phase=max(1,min(5,phase));cache=(key,index,phase)
+    if cache in _BOSS_ART:return _BOSS_ART[cache]
+    w,h=(220,155) if key=="corrupt_queen" else (250,185)
+    s=pygame.Surface((w//2,h//2),pygame.SRCALPHA)
+    cx,cy=s.get_width()//2,s.get_height()//2
+    pulse=math.sin(index*math.tau/6)
+    col=(205+phase*8,105+phase*12,230)
+    dark=(46,23,56);edge=(104,56,132)
+    if key=="corrupt_queen":
+        im=pygame.transform.scale(original,(95,66))
+        s.blit(im,im.get_rect(center=(cx,cy+3)))
+        pygame.draw.polygon(s,dark,[(cx-25,cy-17),(cx-24,cy-31),(cx-13,cy-25),(cx,cy-36),(cx+13,cy-25),(cx+24,cy-31),(cx+25,cy-17)])
+        pygame.draw.polygon(s,col,[(cx-22,cy-19),(cx-22,cy-28),(cx-12,cy-22),(cx,cy-32),(cx+12,cy-22),(cx+22,cy-28),(cx+22,cy-19)])
+        pygame.draw.polygon(s,(250,220,164),[(cx,cy-30),(cx+5,cy-23),(cx,cy-18),(cx-5,cy-23)])
+        for j in range(phase):
+            x=cx-14+j*14
+            pygame.draw.circle(s,col,(x,cy+23),3)
+    else:
+        # Distinct floating crystalline heart, six animated root arms.
+        for j in range(6):
+            ang=j*math.tau/6
+            r=27+phase*2
+            x=cx+int(math.cos(ang)*r);y=cy+int(math.sin(ang)*r*.7)
+            x2=cx+int(math.cos(ang+.24*pulse)*(r+23));y2=cy+int(math.sin(ang+.24*pulse)*(r+23)*.73)
+            pygame.draw.lines(s,dark,False,[(cx,cy),(x,y),(x2,y2)],8)
+            pygame.draw.lines(s,edge,False,[(cx,cy),(x,y),(x2,y2)],5)
+            pygame.draw.lines(s,col,False,[(x,y),(x2,y2)],2)
+            pygame.draw.polygon(s,col,[(x2,y2-5),(x2+5,y2),(x2,y2+5),(x2-5,y2)])
+        r=23+int(pulse*2)
+        pts=[(cx+int(math.cos(j*math.pi/3)*r),cy+int(math.sin(j*math.pi/3)*r)) for j in range(6)]
+        pygame.draw.polygon(s,dark,pts);pygame.draw.polygon(s,col,pts,3)
+        pygame.draw.polygon(s,edge,[(cx,cy-r+5),(cx+r-6,cy),(cx,cy+r-5),(cx-r+6,cy)])
+        pygame.draw.polygon(s,(250,218,250),[(cx,cy-12),(cx+10,cy),(cx,cy+12),(cx-10,cy)])
+        pygame.draw.circle(s,(255,249,224),(cx,cy),4+phase)
+        for j in range(phase):
+            ang=j*math.tau/5+index*.1
+            pygame.draw.circle(s,col,(cx+int(math.cos(ang)*36),cy+int(math.sin(ang)*29)),3)
+    out=pygame.transform.scale(s,(w,h));_BOSS_ART[cache]=out
+    return out
