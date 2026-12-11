@@ -38,7 +38,8 @@ def accrue(sv,now=None):
     if not unlocked(sv):return
     now=time.time() if now is None else now
     d=data(sv)
-    if not d["last"] or now<d["last"]:d["last"]=now;return
+    if not d["last"]:d["last"]=now;return
+    if now<d["last"]:return  # clock rollback cannot generate extra production
     dt=min(24.,(now-d["last"])/3600.)
     h,a=rate(sv)
     d["stored_mel"]=min(12000.,d["stored_mel"]+dt*h)
