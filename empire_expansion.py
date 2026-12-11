@@ -3,7 +3,7 @@ First development milestone: navigation and management, not combat.
 """
 import pygame
 
-PREVIEW=True  # Development branch only; story unlock will be level 40.
+PREVIEW=False  # Formicaria unlocks after the level 40 story battle.
 CHAPTERS=(
 ("Sota la superfície","Below the surface",(
 ("La llavor negra","The black seed"),("El túnel prohibit","The forbidden tunnel"),
@@ -50,7 +50,7 @@ ANTS={
 ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress")}
 STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options")
 def defaults():
-    return dict(faction="bees", ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
+    return dict(faction="bees", handoff_done=False, ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
                 deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0}))
 
 def normalize(sv):
@@ -72,19 +72,20 @@ def normalize(sv):
                     for k in p[group]:
                         v=a[group].get(k)
                         if isinstance(v,int) and v>=0:p[group][k]=min(10,max(1,v)) if group=="rooms" else v
+        data["handoff_done"]=bool(raw.get("handoff_done",False)) and can_enter(sv)
         if raw.get("faction")=="ants" and can_enter(sv):data["faction"]="ants"
     sv["empire"]=data
     return data
 
 def can_enter(sv):
-    return sv.get("progress",0)>=(30 if PREVIEW else 40)
+    return sv.get("progress",0)>=40
 
 def profile(g):
     return g.sv["empire"]["ants"]
 
 def enter(g):
     if not can_enter(g.sv) or g.state=="play":return False
-    g.sv["empire"]["faction"]="ants";g._go("ant_base");g.save()
+    g.sv["empire"]["faction"]="ants";g.sv["empire"]["handoff_done"]=True;g._go("ant_base");g.save()
     return True
 
 def leave(g):
@@ -213,3 +214,112 @@ def draw(g,n):
     else:
         title("Taller" if state=="ant_lab" else "Missions","Workshop" if state=="ant_lab" else "Quests")
         center(L("Contingut en desenvolupament","Content in development"),W//2,235,M,muted)
+
+# Chapter I–II: campaign content. Existing animated creature sprites are reused
+# in this prototype; distinct finished character art will replace them later.
+ENEMY_PLAN={
+    "empire_burrower":("termite","Excavadora de l'arrel","Root burrower",dict(hp=320,atk=23,speed=85,range=18,style="burrow",reward=35,scale=1.15)),
+    "empire_spore":("moth","Arna bioluminescent","Glowing moth",dict(hp=430,atk=30,range=150,reward=48,scale=1.10)),
+    "empire_guard":("ant","Guàrdia imperial","Imperial guard",dict(hp=1250,atk=32,speed=35,r=29,style="bash",reward=85,scale=1.48)),
+    "empire_runner":("fireant","Exploradora imperial","Imperial scout",dict(hp=270,atk=27,speed=118,reward=36,scale=1.08)),
+    "empire_acid":("ant","Formiga d'àcid","Acid ant",dict(hp=480,atk=34,range=145,ranged=True,style="orb",proj="proj_orb",reward=54,scale=1.18)),
+    "empire_sentinel":("stag","Centinella de cristall","Crystal sentinel",dict(hp=2300,atk=48,speed=28,r=35,reward=150,scale=1.20)),
+    "empire_depth":("rhino","Guardià de les Profunditats","Guardian of the depths",dict(hp=11500,atk=82,speed=30,range=42,r=62,reward=900,scale=1.55)),
+    "empire_queen":("ant","Reina de Formicària","Queen of Formicaria",dict(hp=16000,atk=95,speed=24,range=68,r=65,style="stomp",reward=1200,scale=2.65)),
+}
+def enemy_definitions(existing):
+    return {key:dict(existing[src],sprite=src,name=ca,**{})|overrides for key,(src,ca,en,overrides) in ENEMY_PLAN.items()}
+
+# The ten fights use existing biome assets and game-engine hazards.
+# Entries: background, fortress, ambience, recurring enemies, timed reinforcements, optional hazard.
+CAMPAIGN_ROWS=(
+("bg_cave","base_crystal","spores",(("empire_burrower",5,8),("ghost_wasp",14,12),("empire_spore",22,13)),((75,"empire_burrower",5),),None),
+("bg_mine","base_mine","dust",(("empire_burrower",3,6),("centipede",18,16),("bat",12,11)),((85,"empire_sentinel",1),),"rock"),
+("bg_cave","base_crystal","spores",(("empire_spore",5,7),("firefly",12,9),("widow",22,14)),((95,"empire_spore",6),),None),
+("bg_swamp","base_swamp","fireflies",(("frog",5,9),("dragonfly",12,7),("empire_spore",20,11)),((80,"toad_king",1),),None),
+("bg_cave","base_crystal","spores",(("empire_burrower",5,10),("empire_spore",15,13)),((65,"empire_sentinel",1),),"rock"),
+("bg_ruins","base_obelisk","dust",(("empire_guard",4,10),("empire_runner",8,7),("empire_acid",24,13)),((90,"empire_guard",4),),None),
+("bg_ruins","base_obelisk","dust",(("empire_runner",3,6),("empire_guard",10,10),("empire_acid",20,12)),((55,"empire_guard",3),(115,"empire_runner",6)),None),
+("bg_mine","base_mine","dust",(("empire_sentinel",12,18),("empire_acid",7,10),("empire_guard",20,13)),((100,"empire_sentinel",2),),"rock"),
+("bg_ruins","base_obelisk","dust",(("empire_acid",5,8),("empire_runner",14,7),("empire_sentinel",28,20)),((90,"empire_guard",5),),None),
+("bg_lair","base_obelisk","spores",(("empire_guard",5,12),("empire_acid",15,13),("empire_runner",20,12)),((85,"empire_sentinel",1),),None),
+)
+STORY=(
+(("La llavor negra ha obert una esquerda sota el rusc. No és una resta de la guerra: està viva.","The black seed has opened a crack beneath the hive. It is not a remnant of the war: it is alive."),
+ ("Flor: Seguim les arrels abans que arribin a les cambres del rusc.","Flor: Follow the roots before they reach the hive chambers.")),
+(("Aquest túnel no és natural. Algú ha construït aquestes galeries.","This tunnel is not natural. Someone built these galleries."),
+ ("Les excavadores surten de la terra. No deixis el rusc sense defensa.","Burrowers emerge from the earth. Keep the hive defended.")),
+(("Els cristalls il·luminen una fauna que mai havia vist el sol.","Crystals illuminate creatures that have never seen sunlight."),
+ ("Les arnes s'amaguen entre els reflexos; necessitarem tiradores.","Moths hide among the reflections; we need ranged units.")),
+(("El llac talla el pas. Cal resistir fins que les exploradores trobin un camí segur.","The lake blocks our path. Hold out until the scouts find a safe crossing."),),
+(("Una criatura colossal custodia les portes. No podrem avançar sense superar-la.","A colossal creature guards the gates. We cannot pass without defeating it."),),
+(("Hem trobat una ciutat subterrània. Les formigues creuen que som nosaltres qui portem la corrupció.","We found an underground city. The ants believe we brought the corruption."),),
+(("Les patrulles protegeixen els carrers amb formacions de guàrdies i exploradores.","Patrols protect the streets with formations of guards and scouts."),),
+(("L'ambre negre circula per les màquines de la fàbrica. Les formigues també estan sent afectades.","Black amber runs through the factory machines. The ants are affected too."),),
+(("Els arxius parlen d'una arrel antiga que domina la voluntat de les colònies.","The archives describe an ancient root that controls the will of colonies."),
+ ("Recuperem les proves abans que les sentinelles ens encerclin.","Recover the evidence before the sentinels surround us.")),
+(("La reina de Formicària ens espera. Si aconseguim que ens escolti, encara podrem salvar la superfície.","The Queen of Formicaria awaits. If we can make her listen, we may still save the surface."),),
+)
+HANDOFF=(
+("Reina de Formicària: No sou els nostres enemics. L'arrel està controlant la vostra reina.","Queen of Formicaria: You are not our enemies. The root is controlling your queen."),
+("Flor: Les abelles que queden a la superfície no ens deixaran entrar al Gran Rusc.","Flor: The bees on the surface will not let us enter the Great Hive."),
+("Reina de Formicària: Pren el comandament de les nostres colònies. Formicària t'obre les seves portes.","Queen of Formicaria: Take command of our colonies. Formicaria opens its gates to you."),
+)
+def make_campaign():
+    out=[]
+    for i,(bg,base,amb,spawns,events,hazard) in enumerate(CAMPAIGN_ROWS):
+        num,ca,en=LEVELS[i]
+        st=dict(name=f"{num}. {ca}",diff=num,rec=15,par=580+i*12,
+                base_hp=55000+4000*i,mult=5.8+.28*i,amult=4.+.16*i,cap=14+(i>=5),
+                boss=False,cat_hp=8500+300*i,bg=bg,base=base,base_off=6,amb=amb,clouds=False,
+                spawns=[(key,start,interval,99) for key,start,interval in spawns],
+                events=[dict(t=t,units=[(key,count)],msg="ALERTA: "+(ENEMY_PLAN[key][1] if key in ENEMY_PLAN else "Reforços")) for t,key,count in events],
+                empire_level=num)
+        if hazard:st["hazard"]=dict(kind=hazard,every=10,count=2,dmg=240+i*8)
+        if num==34:
+            st.update(defense=150,defense_pool=["frog","dragonfly","empire_spore"],base_hp=10**9,spawns=[])
+        if num==39:st.update(hunt_goal=45,defense_pool=["empire_acid","empire_runner","empire_sentinel"])
+        if num in (35,40):st["empire_boss"]="empire_depth" if num==35 else "empire_queen"
+        out.append(st)
+    return out
+
+REWARDS=tuple((54000+3500*i,155+6*i) for i in range(10))
+def tick_boss(g,dt,n):
+    key=g.stage.get("empire_boss")
+    if not key:return
+    b=getattr(g,"empire_boss_unit",None)
+    if b is None:
+        if g.time<45 and g.enemy_base.hp>0:return
+        g.spawn_enemy(key);b=g.enemies[-1];g.empire_boss_unit=b
+        b.empire_phase=1;b.empire_timer=7.;b.empire_windup=0.
+        b.empire_atk=b.d["atk"];b.empire_speed=b.d["speed"]
+        g.banner_say("ALERTA: "+b.d["name"],"roar")
+        return
+    if b.hp<=0:return
+    phase=1+int(b.hp/b.max<=.66)+int(b.hp/b.max<=.33)
+    if phase>b.empire_phase:
+        b.empire_phase=phase
+        b.d["atk"]=b.empire_atk*(1+.15*(phase-1));b.d["speed"]=b.empire_speed*(1+.12*(phase-1))
+        g.banner_say("FASE "+str(phase)+": "+b.d["name"],"roar")
+        g.add_shake(.3)
+    if b.empire_windup>0:
+        b.empire_windup=max(0.,b.empire_windup-dt)
+        if b.empire_windup>0:return
+        if key=="empire_queen":
+            for j in range(min(phase+1,max(0,g.stage["cap"]-len(g.enemies)))):
+                g.spawn_enemy("empire_guard" if j==0 else "empire_runner")
+                u=g.enemies[-1];u.x=min(n["ENEMY_BASE_X"],b.x+b.r+u.r+8+j*10)
+        else:
+            for u in g.cats:
+                if u.hp>0 and abs(u.x-b.x)<=150:
+                    g.hurt(b,u,b.d["atk"]*.85);u.stun_t=max(u.stun_t,.6)
+        g.spawn_fx("fx_ring_big",b.x,n["GROUND"]+8,fps=12)
+        g.add_shake(.32);b.empire_timer=8.-phase
+    else:
+        b.empire_timer-=dt
+        if b.empire_timer<=0:
+            b.empire_windup=1.2
+            g.banner_say("REFORÇOS IMPERIALS!" if key=="empire_queen" else "ONADA DE CRISTALL!","warn")
+def boss_pending(g):
+    b=getattr(g,"empire_boss_unit",None)
+    return bool(g.stage.get("empire_boss")) and (b is None or b.hp>0)
