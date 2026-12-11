@@ -51,10 +51,10 @@ ANTS={
 "royal":("Guàrdia imperial","Imperial guard","Tanc","Tank",920,52,800,(187,136,51)),
 }
 ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress")}
-STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options")
+STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges")
 def defaults():
     return dict(faction="bees", handoff_done=False, great_hive=great_hive.defaults(), ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
-                deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0,"wins":0,"losses":0,"kills":0},research={},claimed=[]))
+                deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0,"wins":0,"losses":0,"kills":0},research={},claimed=[],challenges=[]))
 
 def normalize(sv):
     raw=sv.get("empire")
@@ -79,6 +79,7 @@ def normalize(sv):
             if isinstance(a.get("research"),dict):
                 p["research"]={k:min(3,v) for k,v in a["research"].items() if k in TECH and isinstance(v,int) and v>0}
             if isinstance(a.get("claimed"),list):p["claimed"]=list(dict.fromkeys(k for k in a["claimed"] if isinstance(k,str) and k in QUESTS))
+            if isinstance(a.get("challenges"),list):p["challenges"]=list(dict.fromkeys(k for k in a["challenges"] if k in ("43","49","50")))
         data["handoff_done"]=bool(raw.get("handoff_done",False)) and can_enter(sv)
         if raw.get("faction")=="ants" and can_enter(sv):data["faction"]="ants"
     sv["empire"]=data
@@ -207,7 +208,9 @@ def draw(g,n):
             available=num in ant_battle.MISSIONS and num<=41+p["progress"]
             status=L("Superat","Completed") if num<41+p["progress"] else L("Jugar","Play") if available else L("Bloquejat","Locked")
             button((r.x+8,y+100,r.w-16,33),status,status,lambda num=num:ant_battle.begin(g,num,__import__(__name__)),available,available)
-        if p["progress"]>=10:center(L("Campanya completada · Les dues colònies són lliures","Campaign complete · Both colonies are free"),W//2,465,S,gold)
+        if p["progress"]>=10:
+            center(L("Campanya completada","Campaign complete"),W//2,440,S,gold)
+            button((400,470,280,40),"Desafiaments imperials","Imperial challenges",go("ant_challenges"),True,True)
     elif state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
         headings={"ant_upgrade":("Millora","Upgrade"),"ant_equip":("Equipa","Equip"),"ant_shop":("Botiga","Shop"),"ant_codex":("Bestiari","Bestiary")}
         title(*headings[state])
@@ -234,6 +237,22 @@ def draw(g,n):
             center(L(ca,en),r.centerx,r.y+38,M,gold)
             center(f"{L('Nivell','Level')} {lv}/10",r.centerx,r.y+125,F)
             button((r.x+15,r.bottom-62,r.w-30,44),f"Millora · {150*lv}",f"Upgrade · {150*lv}",lambda k=k:room(g,k),lv<10 and p["food"]>=150*lv)
+    elif state=="ant_challenges":
+        title("Desafiaments imperials","Imperial challenges")
+        if p["progress"]<10:
+            center(L("Completa la campanya per desbloquejar-los","Complete the campaign to unlock challenges"),540,220,M,gold)
+        else:
+            for i,(lv,ca,en,desc,descen) in enumerate((
+                (43,"Setge implacable","Relentless siege","Muralles més resistents","Stronger walls"),
+                (49,"Resistència suprema","Ultimate defense","Resisteix 195 segons","Hold out for 195 seconds"),
+                (50,"L'Origen renascut","Origin reborn","Cap i reforços més forts","Stronger boss and reinforcements"))):
+                r=pygame.Rect(24+i*348,80,336,340);panel(r)
+                im=n["fit"](ant_battle.finale.scenery(lv),314,160)
+                screen.blit(im,im.get_rect(center=(r.centerx,165)))
+                center(L(ca,en),r.centerx,265,M,gold)
+                center(L(desc,descen),r.centerx,296,S,fg)
+                center(L("Superat","Completed") if str(lv) in p["challenges"] else L("Primera victòria: cristalls","First win: crystals"),r.centerx,326,S,muted)
+                button((r.x+12,365,r.w-24,42),"Jugar","Play",lambda lv=lv:ant_battle.begin_challenge(g,lv,__import__(__name__)),True,True)
     elif state=="ant_stats":
         title("Estadístiques imperials","Imperial statistics")
         for i,(ca,en,v) in enumerate((("Formigues reclutades","Ants recruited",len(p["owned"])),("Millores","Upgrades",p["stats"]["upgrades"]),("Nivells superats","Levels cleared",p["progress"]),("Victòries","Wins",p["stats"]["wins"]),("Enemics superats","Enemies defeated",p["stats"]["kills"]))):
