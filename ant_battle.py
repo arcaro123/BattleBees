@@ -132,6 +132,7 @@ class Battle:
             for a in other:self.hit(u,a,damage*.45)
     def announce(self,code):
         self.notice=code;self.notice_t=3.;self.events.append("warn")
+        if len(self.events)>12:self.events=self.events[-12:]
     def update_objective(self,dt):
         self.notice_t=max(0.,self.notice_t-dt)
         if self.objective in ("siege","nodes") and self.goal:
@@ -182,8 +183,9 @@ class Battle:
                 for i in range(min(phase+1,max(0,9-sum(u.side==1 and u.hp>0 for u in self.units)))):
                     a=self.spawn_enemy(enemy);a.x=min(RIGHT-40,b.x+b.radius+a.radius+8+i*12)
             else:
-                for u in sorted((u for u in self.units if u.side==0 and u.hp>0 and abs(u.x-b.x)<=125),key=lambda u:abs(u.x-b.x))[:4]:
-                    self.hit(b,u,b.atk*(.8+.12*phase));u.slow=max(u.slow,1.4)
+                radius=155 if self.level==50 and phase==5 else 125
+                for u in sorted((u for u in self.units if u.side==0 and u.hp>0 and abs(u.x-b.x)<=radius),key=lambda u:abs(u.x-b.x))[:5 if phase==5 else 4]:
+                    self.hit(b,u,b.atk*(.8+.12*phase));u.slow=max(u.slow,3. if self.level==50 and phase==3 else 1.4)
             self.events.append("impact");self.boss_timer=max(5.,11.-phase)
         else:
             self.boss_timer-=dt
@@ -310,8 +312,6 @@ def surface(n,key,i):
     if cachekey not in _CACHE:
         im=pygame.transform.flip(frames[ix],True,False).copy()
         im.fill((153,111,208,255),special_flags=pygame.BLEND_RGBA_MULT)
-        if key in ("corrupt_queen","origin"):
-            im=pygame.transform.scale(im,(220,155) if key=="corrupt_queen" else (250,185))
         _CACHE[cachekey]=im
     return _CACHE[cachekey]
 def draw(g,n,empire):
@@ -332,7 +332,7 @@ def draw(g,n,empire):
         portrait="royal" if speaker in ("Reina de Formicària","Queen of Formicaria") else "guard"
         if speaker in ("Flor","Melissa"):
             fr=n["IMG"]["ally_"+("honey" if speaker=="Flor" else "queen")]
-        elif speaker in ("Origen","Origin"):fr=[surface(n,"origin",i) for i in range(8)]
+        elif speaker in ("Origen","Origin"):fr=[finale.boss_frame("origin",i,5,surface(n,"origin",i)) for i in range(8)]
         else:fr=empire_world.menu_ant(portrait)
         im=n["fit"](fr[int(g.anim*7)%6],245,170)
         screen.blit(im,im.get_rect(center=(185,295)))
@@ -352,7 +352,9 @@ def draw(g,n,empire):
     txt(f"{int(b.hp)}/{int(b.maxhp)}",111,83,S,fg,center=True);txt(f"{int(b.enemy_hp)}/{int(b.enemy_maxhp)}",969,83,S,fg,center=True)
     for u in sorted(b.units,key=lambda a:a.lane):
         i=int(g.anim*10)%6 if u.moving else 6 if u.cd>u.interval*.75 else 0
-        im=surface(n,u.key,i);y=FLOOR+u.lane*8
+        im=surface(n,u.key,i)
+        if u is b.boss:im=finale.boss_frame(u.key,i,b.boss_phase,im)
+        y=FLOOR+u.lane*8
         if u.flash>0:
             im=im.copy();im.fill((65,45,65,0),special_flags=pygame.BLEND_RGBA_ADD)
         screen.blit(im,im.get_rect(midbottom=(int(u.x),y)))
@@ -365,7 +367,9 @@ def draw(g,n,empire):
         bar(355,66,370,12,b.boss.hp/b.boss.maxhp,(208,114,221))
         txt(L("Reina Corrompuda","Corrupted Queen") if b.level==45 else L("Cor de l’Origen","Heart of Origin"),540,84,S,gold,center=True)
         txt(L("Fase","Phase")+f" {b.boss_phase}/{b.goal}",540,104,S,fg,center=True)
-        if b.windup>0:pygame.draw.ellipse(screen,(238,156,217),(int(b.boss.x)-125,FLOOR-7,250,25),3)
+        if b.windup>0:
+            radius=155 if b.level==50 and b.boss_phase==5 else 125
+            pygame.draw.ellipse(screen,(238,156,217),(int(b.boss.x)-radius,FLOOR-7,2*radius,25),3)
     else:
         objectives={"rescue":(L("Obreres alliberades","Workers freed"),f"{min(b.kills,b.goal)}/{b.goal}"),"defend":(L("Resisteix","Hold out"),str(max(0,math.ceil(b.goal-b.time)))+" s"),"nodes":(L("Nodes recuperats","Nodes recovered"),f"{b.nodes}/{b.goal}"),"siege":(L("Muralles superades","Walls breached"),f"{b.nodes}/{b.goal}")}
         if b.objective in objectives and b.goal:
