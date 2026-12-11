@@ -139,7 +139,7 @@ SCENES = [
   [
    [
     "Ariadna",
-    "Sóc Ariadna, capitana de Formicària. Fa generacions que no rebem visites de la superfície.",
+    "Soc Ariadna, capitana de Formicària. Fa generacions que no rebem visites de la superfície.",
     "I am Ariadna, captain of Formicaria. We have had no visitors from the surface for generations."
    ],
    [
@@ -242,7 +242,7 @@ SCENES = [
    ],
    [
     "Ariadna",
-    "Benvinguda a Formicària. La teva antiga col·lecció estarà segura, però ara combatreu amb nosaltres.",
+    "Benvinguda a Formicària. La teva antiga col·lecció estarà segura, però ara combatràs amb nosaltres.",
     "Welcome to Formicaria. Your former collection is safe, but now you fight alongside us."
    ]
   ]

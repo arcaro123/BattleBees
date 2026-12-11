@@ -44,7 +44,7 @@ LABELS={
 "SUPERVIVÈNCIA INFINITA":"ENDLESS SURVIVAL","Victòria":"Victory","Espai lliure":"Empty slot","Clica per desequipar":"Click to unequip",
 "Desequipa":"Unequip","Comuna":"Common","Rara":"Rare","Èpica":"Epic","Llegenda":"Legendary","Mítica":"Mythic",
 "Els efectes s'apliquen a la pròxima partida.":"Effects apply to the next battle.",
-"Enemics i càpsules d'ambre":"Enemies and amber capsules","Torna":"Back","Tornar":"Back","Pausa":"Pause","Reprendre":"Resume","Abandonar":"Abandon",
+"Enemics i boles d'ambre":"Enemies and amber capsules","Torna":"Back","Tornar":"Back","Pausa":"Pause","Reprendre":"Resume","Abandonar":"Abandon",
 "Equipa almenys una abella!":"Equip at least one bee!","Partida esborrada.":"Save reset.","Idioma":"Language",
 "Segell de cera":"Wax seal","Gra de pol·len":"Pollen grain","Espina del prat":"Meadow thorn","Closca de roure":"Oak shell","Gota de mel":"Honey drop",
 "Ala de seda":"Silk wing","Lent de cristall":"Crystal lens","Arrel viva":"Living root","Ullal del bosc":"Forest fang","Vas de cera antiga":"Ancient wax vessel",
@@ -53,7 +53,7 @@ LABELS={
 "Corona de l'eixam":"Swarm crown","Ull de l'eternitat":"Eye of eternity","Pols de relíquia":"Relic dust","Millorar relíquia":"Upgrade relic",
 "Abella de Mel":"Honey bee","Talladora de Fulles":"Leafcutter bee","Borinot":"Bumblebee","Abella sense agulló":"Stingless bee","Abella guardiana":"Guardian bee",
 "Abella Fustera":"Carpenter bee","Abella de la Suor":"Sweat bee","Abella Paletera":"Mason bee","Abella de les orquídies":"Orchid bee","Abella cuc":"Cuckoo bee",
-"Abella zumbadora":"Blue-banded bee","Abella minera":"Mining bee","Abella cardadora":"Wool carder bee","Borinot àrtic":"Arctic bumblebee",
+"Abella brunzidora":"Blue-banded bee","Abella minera":"Mining bee","Abella cardadora":"Wool carder bee","Borinot àrtic":"Arctic bumblebee",
 "Abella nodrissa":"Nurse bee","Abella africanitzada":"Africanized bee","Abella gegant de Wallace":"Wallace's giant bee","Abella de l'Himàlaia":"Himalayan bee",
 "Abella de la Llum":"Light bee","Tità de l'Ambre":"Amber Titan","Colós d'Obsidiana":"Obsidian Colossus","Devoradora del Buit":"Void Devourer",
 "Cor del Bosc Mort":"Heart of the Dead Forest","Drac de l'Eternitat":"Eternity Dragon",
@@ -88,7 +88,7 @@ STORIES={
 LABELS.update({
 "Genera abelles":"Deploy bees","Les abelles surten del teu rusc i avancen soles":"Bees leave your hive and advance automatically","cap al niu enemic.":"towards the enemy nest.",
 "Prem 1-6 o clica un botó per generar-ne.":"Press 1–6 or click a button to deploy them.","Cada abella costa diners i triga a recarregar-se.":"Each bee costs money and has a cooldown.",
-"Màxim 20 abelles alhora (30 a Supervivència).":"Up to 20 bees at once (30 in Survival).","Diners i moneder":"Money and wallet","Els diners pugen sols i en derrotar enemics.":"Earn money over time and by defeating enemies.",
+"Màxim de 20 abelles alhora (30 en supervivència).":"Up to 20 bees at once (30 in Survival).","Diners i moneder":"Money and wallet","Els diners pugen sols i en derrotar enemics.":"Earn money over time and by defeating enemies.",
 "Prem W per millorar el moneder: més ingressos,":"Press W to upgrade your wallet: more income,","menys recàrrega de les abelles i més botí.":"shorter bee cooldowns and more loot.",
 "La trompa de pol·len":"Pollen horn","Quan estigui carregada, prem ESPAI.":"Press SPACE when it is charged.","El rusc bufa un núvol de pol·len que empeny":"The hive releases a pollen cloud that pushes",
 "els enemics molt enrere i els atordeix.":"enemies back and stuns them.","No fa mal a la torre enemiga.":"It does not damage the enemy tower.",
@@ -98,9 +98,9 @@ LABELS.update({
 "Els voladors només els fereixen del tot":"Flying enemies take full damage only from","les tiradores i les antiaèries.":"ranged and anti-air units.",
 "Notícies, esdeveniments i skins":"News, events and skins","Al menú hi ha el botó de Notícies: hi trobaràs":"The News button in the menu shows",
 "esdeveniments per temps limitat (abelles":"limited-time events (boosted bees,","potenciades, hora feliç, cap de setmana...).":"happy hour, weekends...).","Completa'ls per aconseguir skins del rusc.":"Complete them to unlock hive skins.",
-"Rescat i La Cau":"Rescue and the Den","Si perds contra la Vespa Reina, les abelles que":"If you lose against the Wasp Queen, the bees",
+"Rescat i El Cau":"Rescue and the Den","Si perds contra la Vespa Reina, les abelles que":"If you lose against the Wasp Queen, the bees",
 "lluiten queden captives: al Rescat n'has de":"that fought are captured. In Rescue,","triar una i derrotar enemics per alliberar-la.":"choose one and defeat enemies to free it.",
-"La Cau (després de la Reina) domestica enemics.":"The Den (after the Queen) lets you tame enemies.",
+"El Cau (després de la Reina) domestica enemics.":"The Den (after the Queen) lets you tame enemies.",
 "Mutacions":"Mutations","Les abelles evolucionades poden mutar:":"Evolved bees can mutate:","Ferotge, Cuirassa o Veloç. Es pot canviar":"Fierce, Armoured or Swift. You can change them",
 "pagant mel i pol·len cada vegada.":"by spending honey and pollen each time.",
 "Pluja, tempestes i boira":"Rain, storms and fog","A l'exterior pot canviar el temps durant la":"Outdoor weather can change during","batalla: la pluja alenteix un bàndol, la":"battle: rain slows one side, storms bring",
@@ -143,7 +143,7 @@ LABELS.update({
   "Llança fang des de lluny i alenteix.": "Throws mud from afar to slow enemies.",
   "Irisada: les seves espurnes atordeixen.": "Iridescent sparks stun enemies.",
   "Dura de pelar, la seva picada enverina.": "Tough to defeat; its sting poisons.",
-  "Zumbat de pol·len que fa mal en àrea.": "Pollen buzz deals area damage.",
+  "Brunzit de pol·len que infligeix dany en una àrea.": "Pollen buzz deals area damage.",
   "Excava: dany en àrea i atordeix.": "Burrows: area damage and stun.",
   "Embestida territorial: llança enrere.": "Territorial charge knocks enemies back.",
   "Gel que alenteix tots els propers.": "Ice slows nearby enemies.",
@@ -294,7 +294,7 @@ LABELS.update({
   "No hi ha fitxes amb aquest filtre.": "No entries match this filter.",
   "Veure fitxa >": "View details >",
   "Per descobrir": "Undiscovered",
-  "Missió o càpsula": "Quest or capsule",
+  "Missió o bola d'ambre": "Quest or capsule",
   "Derrota'l": "Defeat it",
   "< Llista": "< List",
   "Forma original": "Original form",
@@ -364,7 +364,7 @@ LABELS.update({
   "Cap de setmana d'ambre": "Amber weekend",
   "Aquestes 3 abelles tenen +25% de vida i atac": "These 3 bees have +25% health and attack",
   "+40% de mel en acabar un nivell (de 18 a 22 h)": "+40% honey for clearing a stage (6–10 pm)",
-  "Les abelles repetides donen el doble de fragments": "Duplicate bees grant double shards",
+  "Les abelles duplicades donen el doble de fragments": "Duplicate bees grant double shards",
   "Setmana de la mel": "Honey week",
   "Setmana del pol·len": "Pollen week",
   "Setmana de l'eixam": "Swarm week",
@@ -625,7 +625,7 @@ LABELS.update({
   "ACTIU": "ACTIVE",
   "Rescat": "Rescue",
   "Mascotes": "Pets",
-  "La Cau": "The Den",
+  "El Cau": "The Den",
   "Torres del rusc": "Hive towers",
   "No tens cap abella captiva.": "You have no captured bees.",
   "Gràcies per jugar!": "Thanks for playing!",
@@ -725,7 +725,7 @@ LABELS.update({
     "Guàrdia imperial": "Imperial guard",
     "Exploradora imperial": "Imperial scout",
     "Formiga d'àcid": "Acid ant",
-    "Centinella de cristall": "Crystal sentinel",
+    "Sentinella de cristall": "Crystal sentinel",
     "Guardià de les Profunditats": "Guardian of the depths",
     "Reina de Formicària": "Queen of Formicaria",
     "REFORÇOS IMPERIALS!": "IMPERIAL REINFORCEMENTS!",
@@ -740,3 +740,32 @@ for _key,_label in _EMPIRE_STYLES.items():LABELS[_label]=_EMPIRE_EN_STYLES[_key]
 
 from empire_bees import BRANCH_TRANSLATIONS
 LABELS.update(BRANCH_TRANSLATIONS)
+
+# Backwards-compatible labels after Catalan copyediting.
+if "Sentinella" in LABELS: LABELS.setdefault("Centinella", LABELS["Sentinella"])
+if "sentinella" in LABELS: LABELS.setdefault("centinella", LABELS["sentinella"])
+if "Abella brunzidora" in LABELS: LABELS.setdefault("Abella zumbadora", LABELS["Abella brunzidora"])
+if "Brunzit de pol·len que infligeix dany en una àrea." in LABELS: LABELS.setdefault("Zumbat de pol·len que fa mal en àrea.", LABELS["Brunzit de pol·len que infligeix dany en una àrea."])
+if "brunzir" in LABELS: LABELS.setdefault("zumzejar", LABELS["brunzir"])
+if "El Cau" in LABELS: LABELS.setdefault("La Cau", LABELS["El Cau"])
+if "fossilitzada" in LABELS: LABELS.setdefault("fosilitzada", LABELS["fossilitzada"])
+if "fossilitzat" in LABELS: LABELS.setdefault("fosilitzat", LABELS["fossilitzat"])
+if "Soc Ariadna" in LABELS: LABELS.setdefault("Sóc Ariadna", LABELS["Soc Ariadna"])
+if "si sabem" in LABELS: LABELS.setdefault("si sapiguem", LABELS["si sabem"])
+if "Les formigues també en pateixen els efectes." in LABELS: LABELS.setdefault("Les formigues també estan sent afectades.", LABELS["Les formigues també en pateixen els efectes."])
+if "La teva antiga col·lecció estarà segura, però ara combatràs amb nosaltres." in LABELS: LABELS.setdefault("La teva antiga col·lecció estarà segura, però ara combatreu amb nosaltres.", LABELS["La teva antiga col·lecció estarà segura, però ara combatràs amb nosaltres."])
+if "Les abelles duplicades donen el doble de fragments" in LABELS: LABELS.setdefault("Les abelles repetides donen el doble de fragments", LABELS["Les abelles duplicades donen el doble de fragments"])
+if "(s'obtenen amb abelles duplicades)" in LABELS: LABELS.setdefault("(els donen les repetides)", LABELS["(s'obtenen amb abelles duplicades)"])
+if "Ja tenies l'aspecte:" in LABELS: LABELS.setdefault("Ja tenies la skin:", LABELS["Ja tenies l'aspecte:"])
+if "Recompensa: aspecte " in LABELS: LABELS.setdefault("Recompensa: skin ", LABELS["Recompensa: aspecte "])
+if "Aspecte: " in LABELS: LABELS.setdefault("Skin: ", LABELS["Aspecte: "])
+if "Recàrrega de les abelles:" in LABELS: LABELS.setdefault("Recàrrega abelles:", LABELS["Recàrrega de les abelles:"])
+if "Rècord de supervivència" in LABELS: LABELS.setdefault("Rècord supervivència", LABELS["Rècord de supervivència"])
+if "Desplega abelles amb les tecles 1–6 (costen diners)." in LABELS: LABELS.setdefault("Genera abelles amb 1-6 (costen diners).", LABELS["Desplega abelles amb les tecles 1–6 (costen diners)."])
+if "No has utilitzat la trompa de pol·len" in LABELS: LABELS.setdefault("No has usat la trompa de pol·len", LABELS["No has utilitzat la trompa de pol·len"])
+if "Màxim de 20 abelles alhora (30 en supervivència)." in LABELS: LABELS.setdefault("Màxim 20 abelles alhora (30 a Supervivència).", LABELS["Màxim de 20 abelles alhora (30 en supervivència)."])
+if "Boles d'ambre, Bestiari" in LABELS: LABELS.setdefault("Càpsules, Bestiari", LABELS["Boles d'ambre, Bestiari"])
+if "Missió o bola d'ambre" in LABELS: LABELS.setdefault("Missió o càpsula", LABELS["Missió o bola d'ambre"])
+if "Enemics i boles d'ambre" in LABELS: LABELS.setdefault("Enemics i càpsules d'ambre", LABELS["Enemics i boles d'ambre"])
+if "Boles d'ambre obertes" in LABELS: LABELS.setdefault("Càpsules obertes", LABELS["Boles d'ambre obertes"])
+if "No has utilitzat" in LABELS: LABELS.setdefault("No has usat", LABELS["No has utilitzat"])

@@ -10,7 +10,7 @@ Exportar PNG:   python main.py --export        (guarda tots els sprites a ./spri
 Equilibrar:     python main.py --simulate      (sense gràfics: % de victòries i temps per nivell)
                   opcions: --runs N  --stage S  --lv L  --legends
 
-Menú: Comença, Millora, Equipa, Missions, Càpsules, Bestiari, Estadístiques i Opcions.
+Menú: Comença, Millora, Equipa, Missions, Boles d'ambre, Bestiari, Estadístiques i Opcions.
 La partida es desa sola a ~/.bee_battle/savegame.json (amb còpia de seguretat).
 
 A la batalla:
@@ -4562,11 +4562,11 @@ def news_events(now=None):
                         secs=(nxt - now).total_seconds()))
     mon = datetime.datetime.combine(now.date() + datetime.timedelta(days=7 - now.weekday()), datetime.time(0))
     if now.weekday() >= 5:
-        out.append(dict(id="weekend", title="Cap de setmana d'ambre", desc="Les abelles repetides donen el doble de fragments",
+        out.append(dict(id="weekend", title="Cap de setmana d'ambre", desc="Les abelles duplicades donen el doble de fragments",
                         active=True, secs=(mon - now).total_seconds()))
     else:
         sat = datetime.datetime.combine(now.date() + datetime.timedelta(days=5 - now.weekday()), datetime.time(0))
-        out.append(dict(id="weekend", title="Cap de setmana d'ambre", desc="Les abelles repetides donen el doble de fragments",
+        out.append(dict(id="weekend", title="Cap de setmana d'ambre", desc="Les abelles duplicades donen el doble de fragments",
                         active=False, secs=(sat - now).total_seconds()))
     ev = current_event()
     out.append(dict(id="week", title=ev["name"], desc=ev["desc"], active=True, secs=(mon - now).total_seconds()))
@@ -4722,7 +4722,7 @@ INTRO_SCENES = [
 ]
 WIN_SCENES = [
     (6.0, "La Vespa Reina va deixar anar un últim udol... i el seu niu es va enfonsar entre flaixos de llum.", dict(snd="boom")),
-    (6.0, f"El cel es va aclarir. Els {MAIN_STAGES} territoris van ser alliberats i tots els ruscs van tornar a zumzejar d'alegria.", dict(snd="win")),
+    (6.0, f"El cel es va aclarir. Els {MAIN_STAGES} territoris van ser alliberats i tots els ruscs van tornar a brunzir d'alegria.", dict(snd="win")),
     (7.0, "La Reina Melissa es va recuperar i va coronar la Flor com a Guardiana del Gran Rusc.", dict(snd="levelup")),
     (7.0, "El Prat de Flors va tornar a florir... però de les cendres del niu va esclatar un ou negre. Una nova amenaça acabava de néixer.", dict(snd="reveal")),
     (4.0, "", dict(snd="win")),
@@ -4743,13 +4743,13 @@ RESCUE_NEED = {"common": 120, "rare": 220, "legend": 400}
 INTRO_TOTAL = sum(sc[0] for sc in INTRO_SCENES)
 INTRO_MUSIC = ("calm", "calm", "tense", "tense", "tense", "tense", "epic", "epic", "epic", "calm")
 TUT_CARDS = [
-    ("Genera abelles", ["Les abelles surten del teu rusc i avancen soles", "cap al niu enemic.", "Prem 1-6 o clica un botó per generar-ne.", "Cada abella costa diners i triga a recarregar-se.", "Màxim 20 abelles alhora (30 a Supervivència)."], "clica un botó de la dreta"),
+    ("Genera abelles", ["Les abelles surten del teu rusc i avancen soles", "cap al niu enemic.", "Prem 1-6 o clica un botó per generar-ne.", "Cada abella costa diners i triga a recarregar-se.", "Màxim de 20 abelles alhora (30 en supervivència)."], "clica un botó de la dreta"),
     ("Diners i moneder", ["Els diners pugen sols i en derrotar enemics.", "Prem W per millorar el moneder: més ingressos,", "menys recàrrega de les abelles i més botí."], "millora el moneder"),
     ("La trompa de pol·len", ["Quan estigui carregada, prem ESPAI.", "El rusc bufa un núvol de pol·len que empeny", "els enemics molt enrere i els atordeix.", "No fa mal a la torre enemiga."], "dispara la trompa"),
     ("Habilitats", ["Q: l'Eixam crida abelles gratis. Al Rusc pots", "triar quina abella surt: com més forta, menys.", "E: la Cura sana abelles i rusc.", "Les dues es poden millorar al Rusc."], "prova l'Eixam o la Cura"),
     ("Rols i voladors", ["Tanc, Atacant, Tirador, Control i Suport.", "Amb 3 rols diferents guanyes +8% de vida.", "Els voladors només els fereixen del tot", "les tiradores i les antiaèries."], "respon la pregunta"),
     ("Notícies, esdeveniments i skins", ["Al menú hi ha el botó de Notícies: hi trobaràs", "esdeveniments per temps limitat (abelles", "potenciades, hora feliç, cap de setmana...).", "Completa'ls per aconseguir skins del rusc."], "obre les notícies"),
-    ("Rescat i La Cau", ["Si perds contra la Vespa Reina, les abelles que", "lluiten queden captives: al Rescat n'has de", "triar una i derrotar enemics per alliberar-la.", "La Cau (després de la Reina) domestica enemics."], "tria l'abella a rescatar"),
+    ("Rescat i El Cau", ["Si perds contra la Vespa Reina, les abelles que", "lluiten queden captives: al Rescat n'has de", "triar una i derrotar enemics per alliberar-la.", "El Cau (després de la Reina) domestica enemics."], "tria l'abella a rescatar"),
     ("Mutacions", ["Les abelles evolucionades poden mutar:", "Ferotge, Cuirassa o Veloç. Es pot canviar", "pagant mel i pol·len cada vegada."], "escull una mutació"),
     ("Pluja, tempestes i boira", ["A l'exterior pot canviar el temps durant la", "batalla: la pluja alenteix un bàndol, la", "tempesta porta llamps i la boira redueix", "l'abast. A les coves i al niu de la Reina no."], "fes ploure"),
     ("I després?", ["Guanya nivells per aconseguir abelles i pol·len.", "Millora, evoluciona i muta les abelles; compra", "al Rusc i a la Botiga; obre boles d'ambre; fes missions", "i derrota la Vespa Reina. Bona sort, guardiana!"], ""),
@@ -5782,7 +5782,7 @@ _BUBBLES = [(0.30, 0.52, 3), (-0.30, -0.50, 2), (0.46, 0.18, 2), (-0.44, 0.10, 2
 
 
 def draw_amber(cx, cy, r, tint, cracks=0, shake=(0, 0), glow=0.0):
-    """Gota d'ambre translúcida amb una abella fosilitzada a dins (es pot esquerdar)."""
+    """Gota d'ambre translúcida amb una abella fossilitzada a dins (es pot esquerdar)."""
     cx, cy = cx + shake[0], cy + shake[1]
     rx, ry = r * 0.84, r * 1.14
     rim = _mix(tint, (70, 22, 4), 0.62)
@@ -5807,7 +5807,7 @@ def draw_amber(cx, cy, r, tint, cracks=0, shake=(0, 0), glow=0.0):
         p = (int(cx + bx_ * rx), int(cy + by_ * ry))
         pygame.draw.circle(screen, _mix(tint, (255, 250, 220), 0.5), p, max(2, int(bz * r / 50)))
         pygame.draw.circle(screen, _mix(tint, (90, 40, 6), 0.4), p, max(2, int(bz * r / 50)), 1)
-    # abella fosilitzada (mirant a la dreta, girada)
+    # abella fossilitzada (mirant a la dreta, girada)
     ca, sa = math.cos(-0.42), math.sin(-0.42)
 
     def T(pts):
@@ -6283,7 +6283,7 @@ class GameUI:
         if self.btn_wallet.collidepoint(mp) and not self.paused and self.state == "play":
             w = self.wallet
             lines = [f"Moneder nivell {w}/{WALLET_MAX}", f"Ingressos: {self.income:.0f}/s   Màxim: {int(self.max_money)}",
-                     f"Recàrrega abelles: -{3 * (w - 1)}%   Botí: +{4 * (w - 1)}%",
+                     f"Recàrrega de les abelles: -{3 * (w - 1)}%   Botí: +{4 * (w - 1)}%",
                      "Següent nivell: +6/s, +150 màxim, -3% recàrrega, +4% botí" if w < WALLET_MAX else "Nivell màxim"]
             tw = 16 + max(FONT_S.size(ln)[0] for ln in lines)
             th = 10 + 18 * len(lines)
@@ -7431,7 +7431,7 @@ class GameUI:
             ("Boles d'ambre obertes", f"{st['capsules']}"),
             ("Abelles col·leccionades", f"{len(self.sv['owned'])}/{len(BEE_UNITS)}"),
             ("Bestiari", f"{len(self.sv['seen'])}/{len(bestiary_order())}"),
-            ("Rècord supervivència", "%d:%02d  (%d enemics)" % (int(self.sv.get("surv_best", 0)) // 60, int(self.sv.get("surv_best", 0)) % 60, self.sv.get("surv_kills", 0))),
+            ("Rècord de supervivència", "%d:%02d  (%d enemics)" % (int(self.sv.get("surv_best", 0)) // 60, int(self.sv.get("surv_best", 0)) % 60, self.sv.get("surv_kills", 0))),
             ("Abelles evolucionades", f"{sum(1 for v in self.sv['evo'].values() if v)}"),
             ("Missions cobrades", f"{len(self.sv['claimed'])}/{len(MISSIONS)}"),
         ]
@@ -7550,7 +7550,7 @@ class GameUI:
                        self.buy_slot, (not self.sv["slot6"]) and ph >= SHOP_SLOT_COST, FONT_S)
         r = pygame.Rect(566, y + 8, 414, 88)
         self.card(r)
-        txt(f"Fragments d'ambre: {self.sv['frag']}  (els donen les repetides)", r.x + 12, r.y + 8, FONT_S, C_GOLD)
+        txt(f"Fragments d'ambre: {self.sv['frag']}  (s'obtenen amb abelles duplicades)", r.x + 12, r.y + 8, FONT_S, C_GOLD)
         for i, (rar, nm) in enumerate((("common", "Comuna"), ("rare", "Rara"), ("legend", "Llegend."))):
             self.ui_button(pygame.Rect(r.x + 10 + i * 133, r.y + 36, 126, 44), f"{nm} {FRAG_COST[rar]}", (lambda rr=rar: self.craft_bee(rr)),
                            self.sv["frag"] >= FRAG_COST[rar], FONT_S)
@@ -8453,7 +8453,7 @@ class GameUI:
             self.card(c2, "legend")
             ic = fit(IMG["enemy_frog"][0], 120, 80)
             screen.blit(ic, ic.get_rect(center=(c2.centerx, c2.y + 80)))
-            txt("La Cau", c2.centerx, c2.y + 20, FONT_S, C_GOLD, center=True)
+            txt("El Cau", c2.centerx, c2.y + 20, FONT_S, C_GOLD, center=True)
             txt("Essència 12/40", c2.centerx, c2.y + 150, FONT_S, C_TXT, center=True)
             txt("1500 mel + 12 pol", c2.centerx, c2.y + 176, FONT_S, C_TXT, center=True)
             txt("3 min d'incubació", c2.centerx, c2.y + 200, FONT_S, (176, 166, 140), center=True)
@@ -8552,7 +8552,7 @@ class GameUI:
             if e["active"]:
                 prog = self.ev_progress(e["id"])
                 done = self.ev_key(e["id"]) in self.sv["ev_claimed"]
-                txt(f"Recompensa: skin {SKIN_NAME[sk]} - {goal} ({prog}/{need})", r.x + 330, r.y + 72, FONT_S, (250, 220, 150))
+                txt(f"Recompensa: aspecte {SKIN_NAME[sk]} - {goal} ({prog}/{need})", r.x + 330, r.y + 72, FONT_S, (250, 220, 150))
                 self.ui_button(pygame.Rect(r.right - 150, r.y + 58, 134, 32), "COBRAT" if done else "COBRA",
                                (lambda eid=e["id"]: self.claim_event(eid)), self.ev_claimable(e["id"]), FONT_S, "primary")
 
@@ -8584,7 +8584,7 @@ class GameUI:
                     txt(ln, r.centerx, r.bottom - 36 + j * 16, FONT_S, (190, 170, 140), center=True)
 
     def draw_tame(self):
-        self.chrome("La Cau: domesticar enemics", theme="base", back_to="base")
+        self.chrome("El Cau: domesticar enemics", theme="base", back_to="base")
         if self.sv["progress"] < MAIN_STAGES:
             txt("Derrota la Vespa Reina per desbloquejar la Cau.", W // 2, 250, FONT_M, C_TXT, center=True)
             return
@@ -8631,7 +8631,7 @@ class GameUI:
     def draw_help(self):
         self.chrome("Com es juga", theme="base", back_to="title")
         left = [("Objectiu", ["Destrueix el niu enemic abans que", "ells destrueixin el teu rusc."]),
-                ("Abelles i diners", ["Genera abelles amb 1-6 (costen diners).", "Els diners pugen sols i en matar.", "W millora el moneder: més ingressos,", "menys recàrrega i més botí."]),
+                ("Abelles i diners", ["Desplega abelles amb les tecles 1–6 (costen diners).", "Els diners pugen sols i en matar.", "W millora el moneder: més ingressos,", "menys recàrrega i més botí."]),
                 ("Vespa Reina", ["Si perds contra ella, les abelles que lluitin", "perden els nivells i les hauràs de rescatar", "derrotant enemics (botó Rescat del menú)."]),
                 ("Rols", ["Tanc: els enemics l'ataquen primer.", "Atacant: molt dany a prop.", "Tirador: de lluny i toca els voladors.", "Control: alenteix o atordeix. Suport: cura.", "3 rols diferents = +8% de vida."])]
         right = [("Trompa i habilitats", ["ESPAI: trompa de pol·len (dany a tots).", "Q: Eixam (abelles gratis: més si són barates).","E: Cura (abelles i rusc)."]),
@@ -9484,7 +9484,7 @@ class Game(GameUI):
         self.sv["ev_claimed"].append(self.ev_key(eid))
         sk = EVENT_GOALS[eid][2]
         got = self.unlock_skin(sk)
-        self.ui_say("Skin: " + SKIN_NAME[sk] if got == "skin" else "Ja tenies la skin: +10 pol·len")
+        self.ui_say("Aspecte: " + SKIN_NAME[sk] if got == "skin" else "Ja tenies l'aspecte: +10 pol·len")
         sfx("levelup")
         self.save()
 
@@ -10032,7 +10032,7 @@ class Game(GameUI):
         if self.time > 40 and self.t_full > 0.25 * self.time:
             tips.append("Tenies els diners al màxim molt de temps: gasta'ls o puja el moneder.")
         if self.cannons_used == 0 and self.time > 60:
-            tips.append("No has usat la trompa de pol·len (ESPAI).")
+            tips.append("No has utilitzat la trompa de pol·len (ESPAI).")
         if self.abil_used == 0 and self.time > 60:
             tips.append("Prova l'Eixam (Q) i la Cura (E) per remuntar.")
         if len({d["role"] for d in self.deck}) < 3:
@@ -10549,7 +10549,7 @@ class Game(GameUI):
                                random.uniform(0.4, 0.8), random.uniform(3, 6), col])
         if len(self.parts)>480:del self.parts[:-480]
 
-    # ---- La Cau: domesticar enemics (procés llarg i car) i aliat salvatge
+    # ---- El Cau: domesticar enemics (procés llarg i car) i aliat salvatge
     def tame_elite(self, eid):
         return ENEMIES[eid]["reward"] >= 200
 

@@ -46,7 +46,7 @@ ANTS={
 "scout":("Exploradora","Scout","Control","Control",95,18,0,(193,133,67)),
 "fire":("Formiga de foc","Fire ant","Atacant","Attacker",180,35,220,(209,83,44)),
 "acid":("Escopidora","Acid ant","Tirador","Ranged",150,31,280,(128,159,68)),
-"shield":("Centinella","Sentinel","Tanc","Tank",700,12,400,(110,125,140)),
+"shield":("Sentinella","Sentinel","Tanc","Tank",700,12,400,(110,125,140)),
 "medic":("Cuidadora","Caretaker","Suport","Support",200,8,340,(191,152,112)),
 "royal":("Guàrdia imperial","Imperial guard","Tanc","Tank",920,52,800,(187,136,51)),
 }
@@ -288,7 +288,7 @@ ENEMY_PLAN={
     "empire_guard":("ant","Guàrdia imperial","Imperial guard",dict(hp=1250,atk=32,speed=35,r=29,style="bash",reward=85,scale=1.48)),
     "empire_runner":("fireant","Exploradora imperial","Imperial scout",dict(hp=270,atk=27,speed=118,reward=36,scale=1.08)),
     "empire_acid":("ant","Formiga d'àcid","Acid ant",dict(hp=480,atk=34,range=145,ranged=True,style="orb",proj="proj_orb",reward=54,scale=1.18)),
-    "empire_sentinel":("stag","Centinella de cristall","Crystal sentinel",dict(hp=2300,atk=48,speed=28,r=35,reward=150,scale=1.20)),
+    "empire_sentinel":("stag","Sentinella de cristall","Crystal sentinel",dict(hp=2300,atk=48,speed=28,r=35,reward=150,scale=1.20)),
     "empire_depth":("rhino","Guardià de les Profunditats","Guardian of the depths",dict(hp=11500,atk=82,speed=30,range=42,r=62,reward=900,scale=1.55)),
     "empire_queen":("ant","Reina de Formicària","Queen of Formicaria",dict(hp=16000,atk=95,speed=24,range=68,r=65,style="stomp",reward=1200,scale=2.65)),
 }
@@ -320,7 +320,7 @@ STORY=(
 (("Una criatura colossal custodia les portes. No podrem avançar sense superar-la.","A colossal creature guards the gates. We cannot pass without defeating it."),),
 (("Hem trobat una ciutat subterrània. Les formigues creuen que som nosaltres qui portem la corrupció.","We found an underground city. The ants believe we brought the corruption."),),
 (("Les patrulles protegeixen els carrers amb formacions de guàrdies i exploradores.","Patrols protect the streets with formations of guards and scouts."),),
-(("L'ambre negre circula per les màquines de la fàbrica. Les formigues també estan sent afectades.","Black amber runs through the factory machines. The ants are affected too."),),
+(("L'ambre negre circula per les màquines de la fàbrica. Les formigues també en pateixen els efectes.","Black amber runs through the factory machines. The ants are affected too."),),
 (("Els arxius parlen d'una arrel antiga que domina la voluntat de les colònies.","The archives describe an ancient root that controls the will of colonies."),
  ("Recuperem les proves abans que les sentinelles ens encerclin.","Recover the evidence before the sentinels surround us.")),
 (("La reina de Formicària ens espera. Si aconseguim que ens escolti, encara podrem salvar la superfície.","The Queen of Formicaria awaits. If we can make her listen, we may still save the surface."),),
