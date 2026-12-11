@@ -253,8 +253,7 @@ def draw(g,n):
             txt(f"{v}/{goal}   ·   +{food} "+L("aliment","food")+f"  +{crystals} "+L("cristalls","crystals"),r.x+14,y+38,S,fg)
             button((W-250,y+12,205,44),"Cobrada" if done else "Cobra","Claimed" if done else "Claim",lambda k=k:claim(g,k),not done and v>=goal)
 
-# Chapter I–II: campaign content. Existing animated creature sprites are reused
-# in this prototype; distinct finished character art will replace them later.
+# Chapter I–II: campaign content with native Formicaria sprites and scenery.
 ENEMY_PLAN={
     "empire_burrower":("termite","Excavadora de l'arrel","Root burrower",dict(hp=320,atk=23,speed=85,range=18,style="burrow",reward=35,scale=1.15)),
     "empire_spore":("moth","Arna bioluminescent","Glowing moth",dict(hp=430,atk=30,range=150,reward=48,scale=1.10)),
@@ -268,7 +267,7 @@ ENEMY_PLAN={
 def enemy_definitions(existing):
     return {key:dict(existing[src],name=ca)|overrides|{"sprite":key,"scale":1.55 if key in ("empire_depth","empire_queen") else 1.0} for key,(src,ca,en,overrides) in ENEMY_PLAN.items()}
 
-# The ten fights use existing biome assets and game-engine hazards.
+# The ten fights use individual scenery and the game-engine hazards.
 # Entries: background, fortress, ambience, recurring enemies, timed reinforcements, optional hazard.
 CAMPAIGN_ROWS=(
 ("bg_cave","base_crystal","spores",(("empire_burrower",5,8),("ghost_wasp",14,12),("empire_spore",22,13)),((75,"empire_burrower",5),),None),
@@ -361,3 +360,44 @@ def tick_boss(g,dt,n):
 def boss_pending(g):
     b=getattr(g,"empire_boss_unit",None)
     return bool(g.stage.get("empire_boss")) and (b is None or b.hp>0)
+
+def on_spawn(g,u,n):
+    if g.stage.get("empire_level")==32 and u.d.get("id")=="empire_burrower":
+        front=max((a.x for a in g.cats if a.hp>0),default=n["CAT_BASE_X"]+50)
+        u.x=min(n["ENEMY_BASE_X"]-70,max(n["ENEMY_BASE_X"]-300,front+115))
+        u.stun_t=max(u.stun_t,.6)
+        g.spawn_fx("fx_ring_big",u.x,n["GROUND"]+8,fps=12)
+        g.puff(u.x,n["GROUND"],(142,105,82),12)
+
+def tick_level(g,dt,n):
+    level=g.stage.get("empire_level")
+    if not level:return
+    g.empire_mechanic_t=max(0.,getattr(g,"empire_mechanic_t",18.)-dt)
+    if g.empire_mechanic_t>0:return
+    if level==31:
+        g.empire_mechanic_t=25.
+        g.add_marker((n["CAT_BASE_X"]+n["ENEMY_BASE_X"])/2,"rock",230,1.8)
+        g.banner_say("L'ARREL BATEGA!","warn")
+    elif level==37:
+        g.empire_mechanic_t=32.
+        if len(g.enemies)<=g.stage["cap"]-3:
+            for j,key in enumerate(("empire_guard","empire_runner","empire_acid")):
+                g.spawn_enemy(key);g.enemies[-1].x=n["ENEMY_BASE_X"]-100+j*28
+            g.banner_say("FORMACIÓ IMPERIAL!","warn")
+    elif level==38:
+        g.empire_mechanic_t=24.
+        for u in g.enemies:
+            if u.hp>0 and u.d.get("id")=="empire_sentinel":
+                u.empire_factory_until=g.time+6.
+                g.spawn_fx("fx_ring_big",u.x,n["GROUND"]+8,fps=12)
+        g.banner_say("POLS DE LA FÀBRICA!","warn")
+    else:g.empire_mechanic_t=18.
+
+def damage_modifier(g,target,amount):
+    level=g.stage.get("empire_level")
+    if getattr(target,"side",None)!=1 or not level:return amount
+    key=target.d.get("id")
+    if level==33 and key=="empire_spore" and g.time%8<3:return amount*.65
+    if level in (36,37,40) and key=="empire_guard":return amount*.8
+    if level==38 and getattr(target,"empire_factory_until",0)>g.time:return amount*.7
+    return amount
