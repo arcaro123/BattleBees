@@ -3,6 +3,7 @@ First development milestone: navigation and management, not combat.
 """
 import pygame
 import empire_world
+import great_hive
 
 PREVIEW=False  # Formicaria unlocks after the level 40 story battle.
 CHAPTERS=(
@@ -51,13 +52,14 @@ ANTS={
 ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress")}
 STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options")
 def defaults():
-    return dict(faction="bees", handoff_done=False, ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
+    return dict(faction="bees", handoff_done=False, great_hive=great_hive.defaults(), ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
                 deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0},research={},claimed=[]))
 
 def normalize(sv):
     raw=sv.get("empire")
     data=defaults()
     if isinstance(raw,dict):
+        data["great_hive"]=great_hive.normalize(raw.get("great_hive"))
         a=raw.get("ants")
         if isinstance(a,dict):
             p=data["ants"]
