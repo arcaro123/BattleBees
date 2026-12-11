@@ -81,3 +81,7 @@ for _b in BEE_UNITS:
     _b["air"] = _b["ranged"] or _b["key"] in AIR_KEYS
 
 UPG_BASE = {"common": 80, "rare": 160, "legend": 320}
+
+# The expansion species share the existing collection and progression systems.
+import empire_bees
+empire_bees.install(B,BEE_UNITS,BEE_BY_KEY,ROLE_OF,STYLE_NAME)
