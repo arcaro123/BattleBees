@@ -6386,8 +6386,14 @@ class GameUI:
             remaining=max(0,math.ceil(self.stage["defense"]-self.time))
             lab=expansion.L("Caça: ","Hunt: ")+str(self.kills)+"/"+str(self.stage["hunt_goal"])+" · " if self.stage.get("hunt_goal") else expansion.L("Defensa: ","Defense: ")
             txt(lab+str(remaining)+" s",W//2,72,FONT_M,C_GOLD,center=True)
+        elif self.stage.get("hunt_goal"):
+            txt(expansion.L("Objectiu: ","Objective: ")+str(self.kills)+"/"+str(self.stage["hunt_goal"]),W//2,72,FONT_M,C_GOLD,center=True)
         for u in sorted(self.cats + self.enemies, key=lambda u: u.y):
             u.draw(self)
+            if self.stage.get("empire_level")==33 and u.d.get("id")=="empire_spore" and self.time%8<3:
+                pygame.draw.ellipse(screen,(91,220,220),(int(u.x-u.r),int(u.y-4),u.r*2,9),2)
+            if getattr(u,"empire_factory_until",0)>self.time:
+                pygame.draw.ellipse(screen,(240,124,186),(int(u.x-u.r),int(u.y-4),u.r*2,9),2)
         for s in self.shots:
             t = s["t"] / s["dur"]
             x = s["x0"] + (s["x1"] - s["x0"]) * t
@@ -6493,6 +6499,12 @@ class GameUI:
             a_ = min(1.0, self.banner[1] / 0.8)
             txt(self.banner[0], W // 2, 96, FONT_B if len(self.banner[0]) < 22 else FONT_M,
                 (255, int(120 + 100 * a_), int(100 + 90 * a_)), center=True)
+        eb=getattr(self,"empire_boss_unit",None)
+        if eb is not None and eb.hp>0 and self.stage.get("empire_boss"):
+            bar(W//2,122,310,9,eb.hp/eb.max,C_RED)
+            txt_fit(loc.tr(eb.d["name"])+" · "+expansion.L("Fase ","Phase ")+str(eb.empire_phase)+"/3",W//2,138,420,(FONT_S,),C_GOLD,center=True)
+            if eb.empire_windup>0:
+                pygame.draw.ellipse(screen,(210,162,100),(int(eb.x-150),GROUND-4,300,32),3)
         tt = self.tutorial_text()
         if tt:
             box = pygame.Rect(W // 2 - 280, 66, 560, 36)
@@ -9777,6 +9789,7 @@ class Game(GameUI):
         self.result = None
         self.stage = dict(stage or STAGES[i])
         self.empire_boss_unit=None
+        self.empire_mechanic_t=18.
         self.battle_skin = self.sv.get("skin","classic")
         self.battle_relics=relics.effects(self.sv)
         for k,v in expansion.bonuses(self.sv).items():self.battle_relics[k]=self.battle_relics.get(k,0)+v
@@ -10096,6 +10109,7 @@ class Game(GameUI):
         amt = evolution.modify_damage(u,t,amt)
         amt = evolution.protect(self,u,t,amt)
         amt = empire_bees.damage(self,u,t,amt)
+        amt = empire.damage_modifier(self,t,amt)
         if amt<=0:return
         if getattr(t,"guardian_key",None) not in (None,"amber"):
             amt*=guardians.damage_factor(t,u)
@@ -10214,6 +10228,7 @@ class Game(GameUI):
             d["speed"]*=1+min(.25,.055*cleared)
             d["atkcd"]*=1-min(.25,.05*cleared)
         self.enemies.append(Unit(d, 1, self.stage["mult"]))
+        empire.on_spawn(self,self.enemies[-1],globals())
         if d["hover"] >= 30:
             self.air_spawned += 1
 
@@ -10385,6 +10400,7 @@ class Game(GameUI):
     def update_level(self, dt):
         st = self.stage
         empire.tick_boss(self,dt,globals())
+        empire.tick_level(self,dt,globals())
         if st.get("defense"):
             self.defense_wave-=dt
             if self.defense_wave<=0 and len(self.enemies)<st["cap"]:
@@ -11019,7 +11035,7 @@ class Game(GameUI):
 
     def night_allowed(self):
         st = self.stage
-        return not (st.get("boss") or st["bg"] in INDOOR_BG)
+        return not (st.get("boss") or st["bg"] in INDOOR_BG or st["bg"].startswith("bg_empire_"))
 
     def active_events(self):
         return [e for e in news_events() if e["active"]]
