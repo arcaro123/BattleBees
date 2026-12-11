@@ -769,3 +769,17 @@ if "Missió o bola d'ambre" in LABELS: LABELS.setdefault("Missió o càpsula", L
 if "Enemics i boles d'ambre" in LABELS: LABELS.setdefault("Enemics i càpsules d'ambre", LABELS["Enemics i boles d'ambre"])
 if "Boles d'ambre obertes" in LABELS: LABELS.setdefault("Càpsules obertes", LABELS["Boles d'ambre obertes"])
 if "No has utilitzat" in LABELS: LABELS.setdefault("No has usat", LABELS["No has utilitzat"])
+
+# New composed labels after copyediting.
+LABELS.update({
+    "Aspecte":"Skin",
+    "El Cau: domesticar enemics":"The Den: tame enemies",
+    "Rècord de supervivència":"Survival record",
+    "Desplega abelles amb les tecles 1–6 (costen diners).":"Deploy bees with keys 1–6 (they cost money).",
+    "No has utilitzat la trompa de pol·len (ESPAI).":"You did not use the pollen horn (SPACE).",
+})
+PATTERNS.extend((re.compile(a),b) for a,b in [
+    (r"Fragments d'ambre: (\d+)  \(s'obtenen amb abelles duplicades\)",r"Amber shards: \1 (from duplicate bees)"),
+    (r"Ja tenies l'aspecte: \+(\d+) pol·len",r"Skin already owned: +\1 pollen"),
+    (r"Recàrrega de les abelles: -(\d+)%   Botí: \+(\d+)%",r"Bee cooldown: -\1%   Loot: +\2%"),
+])
