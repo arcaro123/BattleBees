@@ -69,7 +69,7 @@ class Battle:
         self.rally_cd=0.;self.medic_cd=0.;self.rally=0.;self.pause=False;self.speed=1
         self.outcome=None;self.acc=0.;self.effects=[]
         self.objective=self.spec.get("objective","siege");self.goal=self.spec.get("goal",0)
-        self.nodes=0;self.boss=None;self.boss_phase=0;self.boss_timer=0.;self.windup=0.
+        self.nodes=0;self.rescued=0;self.boss=None;self.boss_phase=0;self.boss_timer=0.;self.windup=0.
         self.wave_timer=18.;self.hazard=None;self.alliance_timer=15.;self.notice="";self.notice_t=0.
         self.events=[]
     @property
@@ -113,7 +113,9 @@ class Battle:
         if t.side==0 and t.key=="guard":amount*=.88
         t.hp=max(0.,t.hp-amount);t.flash=.12
         self.effects.append((t.x,t.lane,.22,u.side))
-        if t.hp<=0 and t.side==1:self.kills+=1;self.food=min(self.maxfood,self.food+15)
+        if t.hp<=0 and t.side==1:
+            self.kills+=1;self.food=min(self.maxfood,self.food+15)
+            if self.objective=="rescue" and t.key=="corrupt_worker":self.rescued+=1
     def attack(self,u,t):
         skill=SPECS[u.key][-1] if u.side==0 and u.key in SPECS else "basic"
         damage=u.atk*(1.22 if u.side==0 and self.rally>0 else 1.)
@@ -229,7 +231,7 @@ class Battle:
         elif self.objective=="defend":
             if self.time>=self.goal:self.outcome=True
         elif self.objective=="rescue":
-            if self.kills>=self.goal:self.outcome=True
+            if self.rescued>=self.goal:self.outcome=True
         elif self.enemy_hp<=0 and (self.objective!="boss" or self.boss is not None and self.boss.hp<=0):self.outcome=True
     def advance(self,dt):
         if self.pause or self.outcome is not None:return
@@ -270,7 +272,7 @@ def finish(g,empire):
     reward=b.spec["reward"] if first else b.spec["reward"]//3 if b.outcome else min(60,b.kills*5)
     crystals=b.spec["crystals"] if first else 0
     p["food"]+=reward;p["crystals"]+=crystals
-    if first:p["progress"]+=1
+    if first:p["progress"]=min(10,p["progress"]+1)
     b.reward=reward;b.crystals=crystals;b.first=first
     g.save();g._go("ant_result")
 def tick(g,dt,empire):
@@ -371,7 +373,7 @@ def draw(g,n,empire):
             radius=155 if b.level==50 and b.boss_phase==5 else 125
             pygame.draw.ellipse(screen,(238,156,217),(int(b.boss.x)-radius,FLOOR-7,2*radius,25),3)
     else:
-        objectives={"rescue":(L("Obreres alliberades","Workers freed"),f"{min(b.kills,b.goal)}/{b.goal}"),"defend":(L("Resisteix","Hold out"),str(max(0,math.ceil(b.goal-b.time)))+" s"),"nodes":(L("Nodes recuperats","Nodes recovered"),f"{b.nodes}/{b.goal}"),"siege":(L("Muralles superades","Walls breached"),f"{b.nodes}/{b.goal}")}
+        objectives={"rescue":(L("Obreres alliberades","Workers freed"),f"{min(b.rescued,b.goal)}/{b.goal}"),"defend":(L("Resisteix","Hold out"),str(max(0,math.ceil(b.goal-b.time)))+" s"),"nodes":(L("Nodes recuperats","Nodes recovered"),f"{b.nodes}/{b.goal}"),"siege":(L("Muralles superades","Walls breached"),f"{b.nodes}/{b.goal}")}
         if b.objective in objectives and b.goal:
             a,c=objectives[b.objective];txt(a+" · "+c,540,70,M,gold,center=True)
     if b.notice_t>0:
@@ -400,7 +402,7 @@ def draw(g,n,empire):
         g.hits=[];veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((10,7,10,205));screen.blit(veil,(0,0))
         r=pygame.Rect(260,105,560,335);pygame.draw.rect(screen,(53,39,35),r,border_radius=12);pygame.draw.rect(screen,gold,r,2,border_radius=12)
         if g.state=="ant_result":
-            txt(L("VICTÒRIA IMPERIAL","IMPERIAL VICTORY") if b.outcome else L("DERROTA","DEFEAT"),540,144,B,gold,center=True)
+            txt(L("IMPERI ALLIBERAT","EMPIRE LIBERATED") if b.outcome and b.level==50 else L("VICTÒRIA IMPERIAL","IMPERIAL VICTORY") if b.outcome else L("DERROTA","DEFEAT"),540,144,B,gold,center=True)
             txt(L("Aliment","Food")+f": +{b.reward}   "+L("Cristalls","Crystals")+f": +{b.crystals}",540,226,M,fg,center=True)
             txt(L("Enemics superats","Enemies defeated")+f": {b.kills}",540,274,F,fg,center=True)
             btn((340,350,400,55),"Continua","Continue",lambda:proceed(g,empire))
