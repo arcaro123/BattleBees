@@ -3979,6 +3979,13 @@ for _key, _bpm, _root, _prog, _scale, _pad, _mel in (
 _MUSIC["hive"] = dict(_MUSIC["calm"],bpm=72,root=65,seed=83,density=.28)
 _MUSIC["victory"] = dict(_MUSIC["calm"],bpm=108,root=67,seed=84,density=.65)
 _MUSIC["defeat"] = dict(_MUSIC["tense"],bpm=62,root=52,seed=85,density=.22)
+# Original Formicaria motifs; baked with the existing audio pipeline.
+_MUSIC["empire_rebellion"]=dict(_MUSIC["tense"],bpm=98,root=50,prog=[(0,3,7),(5,8,12),(3,7,10),(-2,1,5)],seed=151,density=.5)
+_MUSIC["empire_alliance"]=dict(_MUSIC["epic"],bpm=108,root=55,prog=[(0,4,7),(5,9,12),(2,5,9),(7,11,14)],scale=[0,2,4,7,9],seed=152,density=.56)
+_MUSIC["empire_queen"]=dict(_MUSIC["boss"],bpm=112,root=56,prog=[(0,3,7),(1,4,8),(-4,0,3),(-5,-1,2)],seed=153,density=.48)
+_MUSIC["empire_queen_final"]=dict(_MUSIC["empire_queen"],bpm=136,density=.75,final=True)
+_MUSIC["empire_origin"]=dict(_MUSIC["boss"],bpm=94,root=46,prog=[(0,3,6),(6,9,12),(-2,1,5),(1,4,8)],scale=[0,1,3,6,9],seed=154,pad="tri",density=.48)
+_MUSIC["empire_origin_final"]=dict(_MUSIC["empire_origin"],bpm=144,pad="saw",density=.86,final=True)
 
 
 def _note(buf, start, dur, freq, kind, vol, attack, release):
@@ -4014,7 +4021,7 @@ def make_music(kind):
             _note(buf, t0, 4 * beat, hz(c["root"] + off), c["pad"], 0.05, 0.35, 0.45)
         for b in range(4):
             _note(buf, t0 + b * beat, beat * 0.85, hz(c["root"] + chord[0] - 24), c["bass"], 0.16, 0.01, 0.08)
-        if kind in ("epic", "boss") or kind.startswith("guardian_"):
+        if kind in ("epic", "boss") or kind.startswith(("guardian_","empire_queen","empire_origin")):
             for b in range(8):
                 _note(buf, t0 + b * beat * 0.5 + beat * 0.25, beat * 0.18, hz(c["root"] + chord[0] - 24), "square", 0.05,
                       0.005, 0.05)
@@ -5346,6 +5353,9 @@ def music_play(name):
     if AUDIO["cur"] == name:
         return
     AUDIO["cur"] = name
+    # Old local sound caches may lack expansion tracks; create only missing themes.
+    if name.startswith("empire_") and name not in AUDIO["music"] and name in _MUSIC:
+        AUDIO["music"][name]=pygame.mixer.Sound(buffer=make_music(name))
     snd = AUDIO["music"].get(name) or AUDIO["music"].get("calm")
     if snd:
         old = AUDIO["chan"]
@@ -5377,7 +5387,9 @@ def apply_audio():
 def music_for_game(g):
     if g.state == "intro":
         return g.story_music()
-    if g.state=="ant_battle":return "tense"
+    if g.state=="ant_battle":return ant_battle.finale.music(g.ant_battle.level,g.ant_battle.boss_phase)
+    if g.state=="ant_story":return "empire_rebellion" if g.ant_story["level"]<=45 else "empire_alliance"
+    if g.state.startswith("ant_") and g.state!="ant_result":return "empire_rebellion"
     if g.state=="ant_result":return "victory" if g.ant_battle.outcome else "defeat"
     if g.state in ("win", "lose"):
         return "victory" if g.state == "win" else "defeat"
@@ -9339,7 +9351,12 @@ class Game(GameUI):
         """Temporitzadors de la interfície (no de la batalla)."""
         if not self.headless and self.sv["empire"]["faction"]=="bees":
             self.check_tame()
-        if self.state in ant_battle.STATES and not self.trans:ant_battle.tick(self,dt,empire)
+        if self.state in ant_battle.STATES and not self.trans:
+            ant_battle.tick(self,dt,empire)
+            b=getattr(self,"ant_battle",None)
+            if b is not None:
+                for event in set(b.events):sfx("warn" if event=="warn" else "impact_amber",.65)
+                b.events.clear()
         if self.toast[1] > 0:
             self.toast[1] -= dt
         for f in self.ui_floats:
