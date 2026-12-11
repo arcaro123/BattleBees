@@ -16,6 +16,7 @@ with (root/"assets/sprites.bin").open("rb") as f:original=pickle.load(f)["imgs"]
 masters=[]
 for old in out.glob("*.png"):old.unlink()
 for key,branches in BRANCHES.items():
+    if key in B.empire_bees.DATA:continue  # native runtime art, no legacy atlas
     size=tuple(original["ally_"+key][0][1])
     for bid,spec in [(None,{"name":"Original"}),*branches.items()]:
         for mutation in (None,"fer","cui","vel"):
