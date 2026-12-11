@@ -708,3 +708,26 @@ PATTERNS.extend((re.compile(a),b) for a,b in [
     (r"Bola d'ambre (\d+/\d+)",r"Amber ball \1"),
     (r"(\d+) ambre",r"\1 amber"),
 ])
+
+LABELS.update({
+    "31. La llavor negra": "31. The black seed",
+    "32. El túnel prohibit": "32. The forbidden tunnel",
+    "33. La cova bioluminescent": "33. The glowing cavern",
+    "34. El llac subterrani": "34. The underground lake",
+    "35. El Guardià de les Profunditats": "35. Guardian of the depths",
+    "36. Les portes de Formicària": "36. The gates of Formicaria",
+    "37. Els carrers de l'imperi": "37. The imperial streets",
+    "38. La fàbrica d'ambre": "38. The amber factory",
+    "39. La biblioteca ancestral": "39. The ancestral library",
+    "40. El tron de la Reina Formiga": "40. The Ant Queen's throne",
+    "Excavadora de l'arrel": "Root burrower",
+    "Arna bioluminescent": "Glowing moth",
+    "Guàrdia imperial": "Imperial guard",
+    "Exploradora imperial": "Imperial scout",
+    "Formiga d'àcid": "Acid ant",
+    "Centinella de cristall": "Crystal sentinel",
+    "Guardià de les Profunditats": "Guardian of the depths",
+    "Reina de Formicària": "Queen of Formicaria",
+    "REFORÇOS IMPERIALS!": "IMPERIAL REINFORCEMENTS!",
+    "ONADA DE CRISTALL!": "CRYSTAL WAVE!"
+})
