@@ -16,13 +16,14 @@ jobs:
       - name: Validar separació de faccions
         run: |
           pip install pygame-ce Pillow
-          python -m py_compile main.py empire_expansion.py empire_story.py empire_bees.py empire_world.py great_hive.py ant_battle.py
+          python -m py_compile main.py empire_expansion.py empire_story.py empire_bees.py empire_world.py great_hive.py ant_battle.py empire_finale.py
           python .github/bake_evolutions.py
           python .github/install_approved_bosses.py
           python .github/test_empire.py
           python .github/test_empire_bees.py
           python .github/test_empire_world.py
           python .github/test_empire_phase56.py
+          python .github/test_empire_finale.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
