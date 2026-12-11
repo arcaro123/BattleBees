@@ -4087,6 +4087,7 @@ import hive_ui
 import empire_expansion as empire
 import empire_story
 import empire_bees
+import empire_world
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -5006,7 +5007,8 @@ def load_images_iter(progress=None, out=None):
             yield 0.45 + 0.2 * n_ / len(BEE_UNITS)
     keys = sorted({e.get("sprite", n) for n, e in ENEMIES.items()})
     for n_, k in enumerate(keys):
-        fr = [pygame.transform.flip(surf(f), True, False) for f in spr["enemy_" + k]]
+        native=empire_world.ant_frames(k) if k in empire_world.ANT_COLORS else [surf(f) for f in spr["enemy_" + k]]
+        fr = [pygame.transform.flip(f, True, False) for f in native]
         img["enemy_" + k] = fr
         m = pygame.mask.from_surface(fr[0])
         img["esil_" + k] = m.to_surface(setcolor=(18, 14, 12, 255), unsetcolor=(0, 0, 0, 0))
@@ -5044,6 +5046,7 @@ def load_images_iter(progress=None, out=None):
     pygame.draw.arc(tower, gold, (28, 64, 14, 16), 0, math.pi, 2)
     pygame.draw.rect(tower, light, (34, 70, 2, 10))
     img["base_hive_eternal"] = pygame.transform.scale(tower, (140, 180))
+    empire_world.install(img)
     img.update(titan_art.load(_asset_path("titan_atlas.png")))
     img.update(guardian_art.load(_asset_path))
     m=pygame.mask.from_surface(img["enemy_eternal_guardian"][0])
@@ -5382,6 +5385,8 @@ def music_for_game(g):
             return "guardian_"+key+("_final" if final else "")
         if g.stage.get("survival") and g.time >= 900:
             return "epic"
+        if g.stage.get("empire_level"):
+            return "boss" if g.stage.get("empire_boss") else "tense"
         return MUSIC_BY_BG.get(g.stage["bg"], "calm")
     return "calm" if g.state == "title" else "hive"
 
@@ -6528,7 +6533,9 @@ class GameUI:
         self._glow(190, 330, 150, (255, 214, 90), 60 + 20 * math.sin(a * 2))
         if d.get("empire_scene") and speaker not in ("Flor","Melissa","Exploradora","Scout"):
             # Portraits for Formicaria speakers use the ant animation, never a bee portrait.
-            im=fit(IMG["enemy_ant"][int(a*5)%len(IMG["enemy_ant"])],220,160)
+            key="empire_queen" if speaker in ("Reina de Formicària","Queen of Formicaria") else "empire_guard" if speaker=="Ariadna" else "empire_acid"
+            fr=IMG["enemy_"+key]
+            im=fit(pygame.transform.flip(fr[int(a*5)%len(fr)],True,False),220,160)
             screen.blit(im,im.get_rect(center=(190,320)))
         else:
             self._walker("queen" if speaker=="Melissa" else "honey", 190, 400 + math.sin(a * 3) * 5, 250, 180, rate=12)
