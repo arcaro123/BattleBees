@@ -1,0 +1,27 @@
+name: Validar Imperi Oblidat (sense publicar)
+on:
+  push:
+    branches: ['dev/imperi-oblidat']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validar separació de faccions
+        run: |
+          pip install pygame-ce Pillow
+          python -m py_compile main.py empire_expansion.py
+          python .github/bake_evolutions.py
+          python .github/install_approved_bosses.py
+          python .github/test_empire.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-formicaria
+          path: /tmp/battlebees-empire
