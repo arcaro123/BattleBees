@@ -4,6 +4,7 @@ First development milestone: navigation and management, not combat.
 import pygame
 import empire_world
 import great_hive
+import ant_battle
 
 PREVIEW=False  # Formicaria unlocks after the level 40 story battle.
 CHAPTERS=(
@@ -53,7 +54,7 @@ ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fort
 STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options")
 def defaults():
     return dict(faction="bees", handoff_done=False, great_hive=great_hive.defaults(), ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
-                deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0},research={},claimed=[]))
+                deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0,"wins":0,"losses":0,"kills":0},research={},claimed=[]))
 
 def normalize(sv):
     raw=sv.get("empire")
@@ -200,7 +201,11 @@ def draw(g,n):
         for i,(num,ca,en) in enumerate(LEVELS[10:]):
             x=24+(i%5)*208;y=113+(i//5)*161;r=pygame.Rect(x,y,196,150);panel(r)
             fit(f"{num}. {L(ca,en)}",r.centerx,y+26,r.w-12,(F,S),fg,center=True)
-            center(L("Combat pendent","Combat pending"),r.centerx,y+92,S,muted)
+            available=num in ant_battle.MISSIONS and num<=41+p["progress"]
+            if num in ant_battle.MISSIONS:
+                status=L("Superat","Completed") if num<41+p["progress"] else L("Jugar","Play")
+                button((r.x+8,y+96,r.w-16,40),status,status,lambda num=num:ant_battle.begin(g,num,__import__(__name__)),available,True)
+            else:center(L("Combat pendent","Combat pending"),r.centerx,y+92,S,muted)
     elif state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
         headings={"ant_upgrade":("Millora","Upgrade"),"ant_equip":("Equipa","Equip"),"ant_shop":("Botiga","Shop"),"ant_codex":("Bestiari","Bestiary")}
         title(*headings[state])
@@ -229,8 +234,8 @@ def draw(g,n):
             button((r.x+15,r.bottom-62,r.w-30,44),f"Millora · {150*lv}",f"Upgrade · {150*lv}",lambda k=k:room(g,k),lv<10 and p["food"]>=150*lv)
     elif state=="ant_stats":
         title("Estadístiques imperials","Imperial statistics")
-        for i,(ca,en,v) in enumerate((("Formigues reclutades","Ants recruited",len(p["owned"])),("Millores","Upgrades",p["stats"]["upgrades"]),("Nivells superats","Levels cleared",p["progress"]))):
-            center(L(ca,en)+f": {v}",W//2,130+i*75,M)
+        for i,(ca,en,v) in enumerate((("Formigues reclutades","Ants recruited",len(p["owned"])),("Millores","Upgrades",p["stats"]["upgrades"]),("Nivells superats","Levels cleared",p["progress"]),("Victòries","Wins",p["stats"]["wins"]),("Enemics superats","Enemies defeated",p["stats"]["kills"]))):
+            center(L(ca,en)+f": {v}",W//2,100+i*70,M)
     elif state=="ant_options":
         title("Opcions","Settings")
         for i,(ca,en,key) in enumerate((("Música","Music","music"),("Efectes de so","Sound effects","sfx"),("Pantalla completa","Fullscreen","fullscreen"))):
