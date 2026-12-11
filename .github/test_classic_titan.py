@@ -6,6 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import pygame,main as B,evolution_render as R
 from evolution import BRANCHES
 for k in BRANCHES:
+    if k in B.empire_bees.DATA:continue  # New species are validated by the native-art suite.
     original=R.originals(k)
     frames,master=R.render(vars(B),k,None,original[0].size)
     assert len(frames)==8
