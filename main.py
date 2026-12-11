@@ -4084,6 +4084,7 @@ import localization as loc
 import hive_expansion as expansion
 import legend_art
 import hive_ui
+import empire_expansion as empire
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -4800,7 +4801,7 @@ def default_save():
                 slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, surv_guardians_best=0, evo={}, branches={}, frag=0, presets=[[], [], []],
                 wk={"week": "", "ids": [], "claimed": [], "prog": {}},
                 shop={"slot": "", "day": "", "bee_bought": False, "lvl_bought": False, "mel": {}},
-                dm={"date": "", "ids": [], "claimed": [], "prog": {}}, opts=default_opts(), **expansion.defaults())
+                dm={"date": "", "ids": [], "claimed": [], "prog": {}}, opts=default_opts(), empire=empire.defaults(), **expansion.defaults())
 
 
 def _read_json(path):
@@ -4913,6 +4914,7 @@ def load_save():
         d = default_save()
     relics.migrate(d)
     expansion.migrate(d,BEE_BY_KEY,DECK_MAX if d.get('slot6') else DECK_SIZE)
+    empire.normalize(d)
     if d['opts'].get('language') not in ('ca','en'):
         d['opts']['language']=None
     return d
@@ -6733,6 +6735,8 @@ class GameUI:
         for i, (label, st) in enumerate(((expansion.L("Jugar","Play"), "stages"), ("Millora", "upgrade"), ("Equipa", "equip"), ("Rusc", "hive"), (expansion.L("Laboratori","Laboratory"),"laboratory"))):
             self.ui_button(pygame.Rect(24, 56 + i * 53, 350, 46), label, lambda s=st: self.go(s), font=FONT_M,
                            kind="primary" if st == "stages" else "normal")
+        if empire.can_enter(self.sv):
+            self.ui_button(pygame.Rect(390, 56, 160, 46), expansion.L("Formicària","Formicaria"), lambda:empire.enter(self), True, FONT_S)
         tray = pygame.Rect(24, 326, 360, 146)
         pygame.draw.rect(screen, C_BORDER, tray.inflate(4, 4))
         pygame.draw.rect(screen, C_WOOD, tray)
@@ -8712,7 +8716,9 @@ class GameUI:
             real.blit(self.world, (random.uniform(-a, a), random.uniform(-a, a)))
 
     def _draw_inner(self, st):
-        if st == "title":
+        if st in empire.STATES:
+            empire.draw(self,globals())
+        elif st == "title":
             self.draw_title()
         elif st == "play":
             self.draw_play()
@@ -9036,6 +9042,8 @@ class Game(GameUI):
             elif not self.sv.get("intro_done"):
                 self.state = "intro"
                 self.intro_enter()
+            elif self.sv["empire"]["faction"]=="ants":
+                self.state="ant_base"
             elif not self.sv.get("tut_done"):
                 self.tut_replay = False
 
@@ -9051,6 +9059,9 @@ class Game(GameUI):
         self.trans = dict(t=0.0, dur=0.55, style=style, color=color, label=None, apply=lambda: self._go(state), done=False)
 
     def _go(self, state):
+        if state in empire.STATES and not empire.can_enter(self.sv):state="base"
+        if self.sv["empire"]["faction"]=="ants" and state not in empire.STATES:
+            state="ant_base"
         if state=="legends" and self.sv["progress"]<24:state="base"
         self.state = state
         self.paused = False
@@ -11474,7 +11485,9 @@ async def _main_inner():
                         if g.state == "play":
                             g.toggle_pause()
                         elif ev.key == pygame.K_ESCAPE:
-                            if g.state in ("capsule_open", "capsule_multi"):
+                            if g.state in empire.STATES:
+                                empire.back(g)
+                            elif g.state in ("capsule_open", "capsule_multi"):
                                 g.go("capsules")
                             elif g.state == "base" or g.state in ("stats", "options", "help"):
                                 g.go("title")
