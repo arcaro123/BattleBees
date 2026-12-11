@@ -72,7 +72,7 @@ class Battle:
     @property
     def income(self):return 13+4*(self.wallet-1)+.5*(self.rooms["storage"]-1)
     def deploy(self,index):
-        if self.outcome or self.pause or not 0<=index<len(self.deck):return False
+        if self.outcome is not None or self.pause or not 0<=index<len(self.deck):return False
         key=self.deck[index];cost,cd,speed,rng,interval,radius,skill=SPECS[key]
         if self.food<cost or self.cds[index]>0 or sum(u.side==0 and u.hp>0 for u in self.units)>=self.cap:return False
         lv=self.owned[key];d=self.ants[key];f=1+.1*(lv-1)
@@ -83,13 +83,13 @@ class Battle:
         self.deployed+=1;return True
     def expand_wallet(self):
         cost=70*self.wallet
-        if self.pause or self.outcome or self.wallet>=6 or self.food<cost:return False
+        if self.pause or self.outcome is not None or self.wallet>=6 or self.food<cost:return False
         self.food-=cost;self.wallet+=1;return True
     def command(self):
-        if self.pause or self.outcome or self.rally_cd>0:return False
+        if self.pause or self.outcome is not None or self.rally_cd>0:return False
         self.rally=6.;self.rally_cd=32.;return True
     def heal(self):
-        if self.pause or self.outcome or self.medic_cd>0:return False
+        if self.pause or self.outcome is not None or self.medic_cd>0:return False
         allies=[u for u in self.units if u.side==0 and u.hp>0]
         if not allies:return False
         for u in allies:u.hp=min(u.maxhp,u.hp+u.maxhp*.18)
@@ -119,7 +119,7 @@ class Battle:
             other=sorted((a for a in self.units if a.side!=u.side and a is not t and a.hp>0 and abs(a.x-t.x)<=55),key=lambda a:abs(a.x-t.x))[:2]
             for a in other:self.hit(u,a,damage*.45)
     def step(self,dt):
-        if self.outcome or self.pause:return
+        if self.outcome is not None or self.pause:return
         self.time+=dt;self.food=min(self.maxfood,self.food+self.income*dt)
         self.cds=[max(0.,c-dt) for c in self.cds]
         self.rally=max(0.,self.rally-dt);self.rally_cd=max(0.,self.rally_cd-dt);self.medic_cd=max(0.,self.medic_cd-dt)
@@ -249,7 +249,11 @@ def draw(g,n,empire):
         screen.blit(n["IMG"]["bg_empire_40_sky"],(0,0))
         veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((15,12,16,145));screen.blit(veil,(0,0))
         speaker=d["speakers"][d["index"]];line=d["lines"][d["index"]]
-        im=n["fit"](empire_world.menu_ant("guard")[int(g.anim*7)%6],245,170)
+        portrait="royal" if speaker in ("Reina de Formicària","Queen of Formicaria") else "guard"
+        if speaker in ("Flor","Melissa"):
+            fr=n["IMG"]["ally_"+("honey" if speaker=="Flor" else "queen")]
+        else:fr=empire_world.menu_ant(portrait)
+        im=n["fit"](fr[int(g.anim*7)%6],245,170)
         screen.blit(im,im.get_rect(center=(185,295)))
         panel=pygame.Rect(326,210,710,232);pygame.draw.rect(screen,(49,38,34),panel,border_radius=8);pygame.draw.rect(screen,gold,panel,2,border_radius=8)
         txt(speaker,350,230,M,gold)
