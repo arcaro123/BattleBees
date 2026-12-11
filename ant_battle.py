@@ -67,6 +67,11 @@ class Battle:
         if difficulty:
             self.spec["spawns"]=tuple((k,max(2,t*(1-.055*difficulty)),max(4,interval*(1-.043*difficulty))) for k,t,interval in self.spec["spawns"])
             if self.spec.get("objective")!="defend":self.spec["enemy_hp"]*=1+.065*difficulty
+        if level==50:
+            # Final boss is the main obstacle; normal waves must not overwhelm the army.
+            self.enemy_scale=1.15;self.enemy_attack=1.10
+            self.spec["spawns"]=tuple((k,t,max(4,interval*.95)) for k,t,interval in MISSIONS[level]["spawns"])
+            self.spec["enemy_hp"]=MISSIONS[level]["enemy_hp"]*1.12
         if challenge:
             self.spec["spawns"]=tuple((k,t,max(4,interval*.8)) for k,t,interval in self.spec["spawns"])
             self.spec["enemy_hp"]*=1.35
@@ -113,7 +118,7 @@ class Battle:
         self.medic_cd=38.;return True
     def spawn_enemy(self,key):
         _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
-        if key=="origin":hp*=1.65;atk*=1.18  # demanding finale without excessive farming
+        if key=="origin":hp*=1.18;atk*=1.05  # five-phase finale, separate from ordinary wave scaling
         else:
             hp*=self.enemy_scale;atk*=self.enemy_attack
             if key=="corrupt_queen":hp*=1.35
