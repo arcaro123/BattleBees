@@ -1,5 +1,6 @@
 """Native animation atlases; one source for battle, menus and mutations."""
 import os,importlib,pygame
+import empire_bees
 from collections import OrderedDict
 _FORM_ORDER=OrderedDict()
 _OWNER=None
@@ -33,7 +34,9 @@ def ensure(images,key,bid=None,mutation=None):
         return k
     originals=images["ally_"+key];w,h=originals[0].get_size()
     path=asset(key,bid,mutation)
-    if os.path.isfile(path):
+    if key in empire_bees.DATA:
+        images[k]=empire_bees.frames(key,mutation,evolved=bool(bid or mutation))
+    elif os.path.isfile(path):
         images[k]=read_atlas(path,w,h,len(originals))
     elif _NS and _NS.get("HAS_PIL"):
         render=importlib.import_module("evolution_render").render
