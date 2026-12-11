@@ -27,7 +27,7 @@ def install(B,units,by_key,roles,styles):
 def available(sv,b):
     return not b.get("empire") or sv.get("progress",0)>=30 or b["key"] in sv.get("owned",{})
 
-def frames(key,mutation=None,evolved=False):
+def frames(key,mutation=None,evolved=False,branch=None):
     """Eight distinct native frames; no dependency on Pillow or external atlas."""
     r=DATA[key];base=r[-1];skill=r[14];size=(100,76) if r[3]!="legend" else (124,92)
     W,H=size
@@ -80,6 +80,14 @@ def frames(key,mutation=None,evolved=False):
             line(light,[(x-20,y-8),(x-9,y-11),(x-2,y-8)],2)
         if skill=="summon" or evolved:
             poly((249,210,99),[(x+12,y-13),(x+9,y-22),(x+16,y-18),(x+21,y-25),(x+26,y-18),(x+32,y-22),(x+30,y-13)])
+        if branch:
+            accent=(245,188,78) if branch=="empire_power" else (121,224,210)
+            if branch=="empire_power":
+                poly(accent,[(x-24,y-5),(x-34,y-13),(x-22,y-15),(x-16,y-7)])
+                line(accent,[(x+6,y-6),(x+18,y-8),(x+29,y-4)],2)
+            else:
+                poly(accent,[(x-17,y-13),(x-8,y-18),(x+2,y-13),(x-2,y+5),(x-10,y+12)],2)
+                ellipse(accent,x+4,y-12,9,8,2)
         if mutation:
             col={"fer":(235,90,66),"cui":(102,188,225),"vel":(152,238,140)}.get(mutation,light)
             line(col,[(x-19,y+10),(x-8,y+13),(x+4,y+9)],3)
@@ -161,3 +169,20 @@ def attack(g,u,t,n):
         g.deal(u,t,1.,"fx_hit")
         if skill=="mark" and unit and t.hp>0:t.empire_mark=4.
     return True
+
+# Stat-focused branches retain the species' unique signature ability.
+BRANCH_TRANSLATIONS={
+    "Impuls ancestral":"Ancestral surge","Custòdia imperial":"Imperial ward",
+    "Ofensiva ancestral":"Ancestral offense","Defensa imperial":"Imperial defense",
+    "+20% atac i +8% velocitat.":"20% more attack and 8% more speed.",
+    "−15% vida i +8% recàrrega.":"15% less health and 8% longer cooldown.",
+    "+20% vida i −10% recàrrega.":"20% more health and 10% shorter cooldown.",
+    "−15% atac i −5% velocitat.":"15% less attack and 5% less speed.",
+}
+def branches():
+    return {key:{
+        "empire_power":dict(name="Impuls ancestral",role="Ofensiva ancestral",hp=.85,atk=1.20,speed=1.08,cd=1.08,
+              color=(245,188,78),shape="horn",skill="+20% atac i +8% velocitat.",limit="−15% vida i +8% recàrrega."),
+        "empire_ward":dict(name="Custòdia imperial",role="Defensa imperial",hp=1.20,atk=.85,speed=.95,cd=.90,
+              color=(121,224,210),shape="shield",skill="+20% vida i −10% recàrrega.",limit="−15% atac i −5% velocitat."),
+    } for key in DATA}
