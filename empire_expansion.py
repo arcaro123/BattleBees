@@ -2,6 +2,7 @@
 First development milestone: navigation and management, not combat.
 """
 import pygame
+import empire_world
 
 PREVIEW=False  # Formicaria unlocks after the level 40 story battle.
 CHAPTERS=(
@@ -51,7 +52,7 @@ ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fort
 STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options")
 def defaults():
     return dict(faction="bees", handoff_done=False, ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
-                deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0}))
+                deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0},research={},claimed=[]))
 
 def normalize(sv):
     raw=sv.get("empire")
@@ -72,6 +73,9 @@ def normalize(sv):
                     for k in p[group]:
                         v=a[group].get(k)
                         if isinstance(v,int) and v>=0:p[group][k]=min(10,max(1,v)) if group=="rooms" else v
+            if isinstance(a.get("research"),dict):
+                p["research"]={k:min(3,v) for k,v in a["research"].items() if k in TECH and isinstance(v,int) and v>0}
+            if isinstance(a.get("claimed"),list):p["claimed"]=list(dict.fromkeys(k for k in a["claimed"] if isinstance(k,str) and k in QUESTS))
         data["handoff_done"]=bool(raw.get("handoff_done",False)) and can_enter(sv)
         if raw.get("faction")=="ants" and can_enter(sv):data["faction"]="ants"
     sv["empire"]=data
@@ -120,6 +124,31 @@ def room(g,k):
     if not 0<lv<10 or p["food"]<cost:return False
     p["food"]-=cost;p["rooms"][k]+=1;g.save();return True
 
+# Independent management missions and research. No bee rewards or resources.
+TECH={
+"armor":("Carapassa reforçada","Reinforced carapace","+8% vida per nivell","+8% health per level"),
+"speed":("Marxa coordinada","Coordinated march","+5% velocitat per nivell","+5% speed per level"),
+"force":("Mandíbules imperials","Imperial mandibles","+8% atac per nivell","+8% attack per level"),
+}
+QUESTS={
+"arrival":("Una nova colònia","A new colony",lambda p:len(p["owned"]),3,180,4),
+"recruits":("Ampliar l'exèrcit","Expand the army",lambda p:len(p["owned"]),4,250,6),
+"training":("Entrenament imperial","Imperial training",lambda p:p["stats"]["upgrades"],2,280,8),
+"rooms":("Reforça la colònia","Strengthen the colony",lambda p:sum(p["rooms"].values())-len(ROOMS),2,300,8),
+"army":("Formació completa","Full formation",lambda p:len(p["deck"]),5,350,10),
+}
+def claim(g,k):
+    p=profile(g)
+    if k not in QUESTS or k in p["claimed"]:return False
+    _,_,measure,goal,food,crystals=QUESTS[k]
+    if measure(p)<goal:return False
+    p["food"]+=food;p["crystals"]+=crystals;p["claimed"].append(k);g.save();return True
+
+def research(g,k):
+    p=profile(g);lv=p["research"].get(k,0);cost=4+3*lv
+    if k not in TECH or lv>=3 or p["crystals"]<cost:return False
+    p["crystals"]-=cost;p["research"][k]=lv+1;g.save();return True
+
 def draw(g,n):
     screen=n["screen"];W=n["W"];H=n["H"];txt=n["txt"];fit=n["txt_fit"]
     F=n["FONT"];S=n["FONT_S"];M=n["FONT_M"];B=n["FONT_B"]
@@ -142,16 +171,10 @@ def draw(g,n):
     def title(ca,en):fit(L(ca,en),18,12,520,(M,F),gold)
     def center(s,x,y,font=F,color=fg):txt(s,x,y,font,color,center=True)
     def go(s):return lambda:g._go(s)
-    def ant(x,y,c,scale=1):
-        # Temporary ant silhouette; final sprites will replace this preview art.
-        def point(a,b):return (int(x+a*scale),int(y+b*scale))
-        for sign in (-1,1):
-            for off in (-10,0,10):
-                pygame.draw.lines(screen,(25,20,19),False,[point(off,sign*4),point(off+7,sign*14),point(off+2,sign*24)],max(1,int(3*scale)))
-            pygame.draw.lines(screen,c,False,[point(17,sign*5),point(24,sign*16),point(31,sign*19)],max(1,int(2*scale)))
-        for cx,rx,ry in ((-16,15,12),(1,8,9),(15,10,10)):
-            pygame.draw.ellipse(screen,c,pygame.Rect(int(x+(cx-rx)*scale),int(y-ry*scale),int(2*rx*scale),int(2*ry*scale)))
-        pygame.draw.circle(screen,(22,20,19),point(18,-4),max(1,int(2*scale)))
+    def ant(x,y,key,scale=1):
+        frames=empire_world.menu_ant(key)
+        im=n["fit"](frames[int(g.anim*9)%6],int(116*scale),int(86*scale))
+        screen.blit(im,im.get_rect(center=(x,y)))
     txt(L("Aliment","Food")+f": {p['food']}   "+L("Cristalls","Crystals")+f": {p['crystals']}",W-16,12,F,gold,right=True)
     button((8,H-44,86,39),"<","<",lambda:back(g))
     if state=="ant_base":
@@ -160,9 +183,11 @@ def draw(g,n):
               ("Colònia","Colony","ant_colony"),("Taller","Workshop","ant_lab"))):
             button((24,65+i*58,340,48),ca,en,go(s),primary=i==0)
         panel(pygame.Rect(394,64,656,298))
+        view=n["fit"](n["IMG"]["bg_empire_40_sky"],646,268)
+        screen.blit(view,view.get_rect(center=(722,211)))
         center("FORMICÀRIA",722,94,B,gold)
         center(L("La civilització sota la superfície","The civilization beneath the surface"),722,139,S,muted)
-        for i,k in enumerate(p["deck"]):ant(484+i*105,225,ANTS[k][7],1.3)
+        for i,k in enumerate(p["deck"]):ant(484+i*105,225,k,1.15)
         center(L("Exèrcit propi · Economia independent","Own army · Independent economy"),722,310,S)
         for i,(ca,en,s) in enumerate((("Missions","Quests","ant_missions"),("Botiga","Shop","ant_shop"),("Bestiari","Bestiary","ant_codex"),("Estadístiques","Stats","ant_stats"),("Opcions","Settings","ant_options"))):
             button((24+i*206,390,194,61),ca,en,go(s))
@@ -170,10 +195,10 @@ def draw(g,n):
     elif state=="ant_campaign":
         title("Campanya imperial","Imperial campaign")
         center(L("Capítol III · La rebel·lió","Chapter III · The rebellion"),W//2,77,M,gold)
-        for i,(num,ca,en) in enumerate(LEVELS[11:]):
-            x=24+(i%3)*348;y=105+(i//3)*111;r=pygame.Rect(x,y,332,96);panel(r)
-            fit(f"{num}. {L(ca,en)}",r.centerx,y+20,r.w-16,(F,S),fg,center=True)
-            center(L("Combat en desenvolupament","Combat in development"),r.centerx,y+61,S,muted)
+        for i,(num,ca,en) in enumerate(LEVELS[10:]):
+            x=24+(i%5)*208;y=113+(i//5)*161;r=pygame.Rect(x,y,196,150);panel(r)
+            fit(f"{num}. {L(ca,en)}",r.centerx,y+26,r.w-12,(F,S),fg,center=True)
+            center(L("Combat pendent","Combat pending"),r.centerx,y+92,S,muted)
     elif state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
         headings={"ant_upgrade":("Millora","Upgrade"),"ant_equip":("Equipa","Equip"),"ant_shop":("Botiga","Shop"),"ant_codex":("Bestiari","Bestiary")}
         title(*headings[state])
@@ -182,10 +207,10 @@ def draw(g,n):
             ca,en,rc,re,hp,atk,cost,color=ANTS[k]
             x=22+(i%4)*264;y=65+(i//4)*206;r=pygame.Rect(x,y,250,195);panel(r)
             fit(L(ca,en),r.centerx,y+17,r.w-8,(F,S),gold,center=True)
-            ant(r.centerx,y+70,color,1.15)
+            ant(r.centerx,y+70,k,1.02)
             lv=p["owned"].get(k,0);factor=1+.1*max(0,lv-1)
             center(f"{L(rc,re)} · {L('Nv','Lv')} {lv}",r.centerx,y+108,S)
-            center(f"HP {int(hp*factor)} · ATK {int(atk*factor)}",r.centerx,y+131,S,muted)
+            center(f"HP {int(hp*factor*(1+.08*p['research'].get('armor',0)))} · ATK {int(atk*factor*(1+.08*p['research'].get('force',0)))}",r.centerx,y+131,S,muted)
             br=(x+10,y+148,230,36)
             if state=="ant_upgrade":
                 button(br,f"Millora · {80*lv}",f"Upgrade · {80*lv}",lambda k=k:upgrade(g,k),lv<15 and p["food"]>=80*lv)
@@ -211,9 +236,22 @@ def draw(g,n):
             button((W//2-210,105+i*76,420,58),ca+(" · Sí" if on else " · No"),en+(" · On" if on else " · Off"),lambda key=key:g.toggle_opt(key))
         button((W//2-210,345,200,50),"Català","Català",lambda:g.choose_language("ca"))
         button((W//2+10,345,200,50),"English","English",lambda:g.choose_language("en"))
-    else:
-        title("Taller" if state=="ant_lab" else "Missions","Workshop" if state=="ant_lab" else "Quests")
-        center(L("Contingut en desenvolupament","Content in development"),W//2,235,M,muted)
+    elif state=="ant_lab":
+        title("Taller imperial","Imperial workshop")
+        for i,(k,(ca,en,desc,descen)) in enumerate(TECH.items()):
+            r=pygame.Rect(30+i*348,110,326,288);panel(r);lv=p["research"].get(k,0);cost=4+3*lv
+            fit(L(ca,en),r.centerx,r.y+32,r.w-16,(M,F),gold,center=True)
+            center(L(desc,descen),r.centerx,r.y+92,S)
+            center(f"{L('Nivell','Level')} {lv}/3",r.centerx,r.y+155,F)
+            button((r.x+15,r.bottom-62,r.w-30,44),f"Investiga · {cost} cristalls",f"Research · {cost} crystals",lambda k=k:research(g,k),lv<3 and p["crystals"]>=cost)
+    elif state=="ant_missions":
+        title("Missions de la colònia","Colony quests")
+        for i,(k,(ca,en,measure,goal,food,crystals)) in enumerate(QUESTS.items()):
+            y=64+i*81;r=pygame.Rect(26,y,W-52,70);panel(r)
+            done=k in p["claimed"];v=min(goal,measure(p))
+            fit(L(ca,en),r.x+14,y+11,350,(F,S),gold)
+            txt(f"{v}/{goal}   ·   +{food} "+L("aliment","food")+f"  +{crystals} "+L("cristalls","crystals"),r.x+14,y+38,S,fg)
+            button((W-250,y+12,205,44),"Cobrada" if done else "Cobra","Claimed" if done else "Claim",lambda k=k:claim(g,k),not done and v>=goal)
 
 # Chapter I–II: campaign content. Existing animated creature sprites are reused
 # in this prototype; distinct finished character art will replace them later.
@@ -228,7 +266,7 @@ ENEMY_PLAN={
     "empire_queen":("ant","Reina de Formicària","Queen of Formicaria",dict(hp=16000,atk=95,speed=24,range=68,r=65,style="stomp",reward=1200,scale=2.65)),
 }
 def enemy_definitions(existing):
-    return {key:dict(existing[src],sprite=src,name=ca,**{})|overrides for key,(src,ca,en,overrides) in ENEMY_PLAN.items()}
+    return {key:dict(existing[src],name=ca)|overrides|{"sprite":key,"scale":1.55 if key in ("empire_depth","empire_queen") else 1.0} for key,(src,ca,en,overrides) in ENEMY_PLAN.items()}
 
 # The ten fights use existing biome assets and game-engine hazards.
 # Entries: background, fortress, ambience, recurring enemies, timed reinforcements, optional hazard.
@@ -271,14 +309,14 @@ def make_campaign():
         num,ca,en=LEVELS[i]
         st=dict(name=f"{num}. {ca}",diff=num,rec=15,par=580+i*12,
                 base_hp=55000+4000*i,mult=5.8+.28*i,amult=4.+.16*i,cap=14+(i>=5),
-                boss=False,cat_hp=8500+300*i,bg=bg,base=base,base_off=6,amb=amb,clouds=False,
+                boss=False,cat_hp=8500+300*i,bg="bg_empire_"+str(num),base="base_empire_"+str(num),base_off=6,amb=amb,clouds=False,
                 spawns=[(key,start,interval,99) for key,start,interval in spawns],
                 events=[dict(t=t,units=[(key,count)],msg="ALERTA: "+(ENEMY_PLAN[key][1] if key in ENEMY_PLAN else "Reforços")) for t,key,count in events],
                 empire_level=num)
         if hazard:st["hazard"]=dict(kind=hazard,every=10,count=2,dmg=240+i*8)
         if num==34:
             st.update(defense=150,defense_pool=["frog","dragonfly","empire_spore"],base_hp=10**9,spawns=[])
-        if num==39:st.update(hunt_goal=45,defense_pool=["empire_acid","empire_runner","empire_sentinel"])
+        if num==39:st.update(hunt_goal=45,defense_pool=["empire_acid","empire_runner","empire_sentinel"],base_hp=10**9)
         if num in (35,40):st["empire_boss"]="empire_depth" if num==35 else "empire_queen"
         out.append(st)
     return out
