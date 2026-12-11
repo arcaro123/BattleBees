@@ -113,8 +113,10 @@ class Battle:
         self.medic_cd=38.;return True
     def spawn_enemy(self,key):
         _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
-        hp*=self.enemy_scale;atk*=self.enemy_attack
-        if key in ("corrupt_queen","origin"):hp*=1.35 if key=="corrupt_queen" else 1.6
+        if key=="origin":hp*=1.65;atk*=1.18  # demanding finale without excessive farming
+        else:
+            hp*=self.enemy_scale;atk*=self.enemy_attack
+            if key=="corrupt_queen":hp*=1.35
         if self.challenge:hp*=1.35;atk*=1.22
         u=Unit(key,1,RIGHT-65,hp,hp,atk,speed,rng,interval,radius,lane=len(self.units)%3)
         self.units.append(u);return u
