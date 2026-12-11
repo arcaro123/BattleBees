@@ -61,6 +61,12 @@ class Unit:
 class Battle:
     def __init__(self,p,level,ants,challenge=False):
         self.level=level;self.spec=dict(MISSIONS[level]);self.challenge=challenge;self.deck=tuple(p["deck"]);self.owned=dict(p["owned"])
+        # Increasing pressure without changing the level-41 introduction.
+        difficulty=max(0,level-42)
+        self.enemy_scale=1+.09*difficulty;self.enemy_attack=1+.065*difficulty
+        if difficulty:
+            self.spec["spawns"]=tuple((k,max(2,t*(1-.055*difficulty)),max(4,interval*(1-.043*difficulty))) for k,t,interval in self.spec["spawns"])
+            if self.spec.get("objective")!="defend":self.spec["enemy_hp"]*=1+.065*difficulty
         if challenge:
             self.spec["spawns"]=tuple((k,t,max(4,interval*.8)) for k,t,interval in self.spec["spawns"])
             self.spec["enemy_hp"]*=1.35
@@ -107,6 +113,8 @@ class Battle:
         self.medic_cd=38.;return True
     def spawn_enemy(self,key):
         _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
+        hp*=self.enemy_scale;atk*=self.enemy_attack
+        if key in ("corrupt_queen","origin"):hp*=1.35 if key=="corrupt_queen" else 1.6
         if self.challenge:hp*=1.35;atk*=1.22
         u=Unit(key,1,RIGHT-65,hp,hp,atk,speed,rng,interval,radius,lane=len(self.units)%3)
         self.units.append(u);return u
