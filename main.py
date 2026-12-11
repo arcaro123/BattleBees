@@ -4086,6 +4086,7 @@ import legend_art
 import hive_ui
 import empire_expansion as empire
 import empire_story
+import empire_bees
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -4995,7 +4996,7 @@ def load_images_iter(progress=None, out=None):
     img = {}
     for n_, b in enumerate(BEE_UNITS):
         k = b["key"]
-        fr = [surf(f) for f in spr["ally_" + k]]
+        fr = empire_bees.frames(k) if k in empire_bees.DATA else [surf(f) for f in spr["ally_" + k]]
         img["ally_" + k] = fr
         fr = evolution_art.load_base(img,k)
         img["beeicon_" + k] = fr[0]
@@ -9569,7 +9570,7 @@ class Game(GameUI):
                     break
         if rarity == "legend":
             self.sv["pity"][pk] = 0
-        b = random.choice([x for x in BEE_UNITS if x["rarity"] == rarity])
+        b = random.choice([x for x in BEE_UNITS if x["rarity"] == rarity and empire_bees.available(self.sv,x)])
         res = self.gain_bee(b["key"])
         if self.event_on("weekend"):
             self.ev_add("weekend")
@@ -9582,7 +9583,7 @@ class Game(GameUI):
         if self.sv["frag"] < cost:
             self.say("Et falten fragments d'ambre.")
             return
-        missing = [b for b in BEE_UNITS if b["rarity"] == rarity and b["key"] not in self.sv["owned"]]
+        missing = [b for b in BEE_UNITS if b["rarity"] == rarity and b["key"] not in self.sv["owned"] and empire_bees.available(self.sv,b)]
         if missing:
             b = random.choice(missing)
             self.sv["frag"] -= cost
@@ -9591,7 +9592,7 @@ class Game(GameUI):
             self.save()
             self.show_newbee(b["key"], "shop")
             return
-        low = [b for b in BEE_UNITS if b["rarity"] == rarity and self.sv["owned"].get(b["key"], 0) < MAX_LV]
+        low = [b for b in BEE_UNITS if b["rarity"] == rarity and self.sv["owned"].get(b["key"], 0) < MAX_LV and empire_bees.available(self.sv,b)]
         if low:
             b = random.choice(low)
             self.sv["frag"] -= cost
@@ -10087,6 +10088,8 @@ class Game(GameUI):
             amt *= 0.7                       # els voladors esquiven part dels atacs cos a cos
         amt = evolution.modify_damage(u,t,amt)
         amt = evolution.protect(self,u,t,amt)
+        amt = empire_bees.damage(self,u,t,amt)
+        if amt<=0:return
         if getattr(t,"guardian_key",None) not in (None,"amber"):
             amt*=guardians.damage_factor(t,u)
         if not isinstance(t,Base) and t.side==0:
@@ -10184,7 +10187,8 @@ class Game(GameUI):
     def do_attack(self, u, t):
         unit = not isinstance(t, Base)
         tx, ty = self.tpos(t)
-        ATTACK_TABLE.get(u.d["style"], _a_sting)(self, u, t, unit, tx, ty)
+        if not empire_bees.attack(self,u,t,globals()):
+            ATTACK_TABLE.get(u.d["style"], _a_sting)(self, u, t, unit, tx, ty)
         evolution.after_attack(self,u,t,unit)
         expansion.after_attack(self,u,t)
         sfx(STYLE_SFX.get(u.d["style"], "sting" if u.side == 0 else "hit"), 0.7)
@@ -10830,6 +10834,7 @@ class Game(GameUI):
         self.update_weather(dt)
 
         for u in self.cats + self.enemies:
+            empire_bees.tick(self,u,dt,globals())
             u.update(self, dt)
         for u in self.cats:
             if u.d["key"] == "nurse" and u.hp > 0:
@@ -11163,13 +11168,13 @@ class Game(GameUI):
 
     def shop_offer(self):
         rnd = random.Random(self.shop_slot())
-        new = [b for b in BEE_UNITS if b["key"] not in self.sv["owned"]]
+        new = [b for b in BEE_UNITS if b["key"] not in self.sv["owned"] and empire_bees.available(self.sv,b)]
         if new:
             b = rnd.choice(new)
             return dict(key=b["key"], kind="new", cost=BEE_PRICE[b["rarity"]])
-        low = [b for b in BEE_UNITS if self.sv["owned"].get(b["key"], 0) < MAX_LV]
+        low = [b for b in BEE_UNITS if self.sv["owned"].get(b["key"], 0) < MAX_LV and empire_bees.available(self.sv,b)]
         if not low:                                   # totes al màxim: no hi ha res per vendre
-            return dict(key=rnd.choice(BEE_UNITS)["key"], kind="max", cost=0)
+            return dict(key=rnd.choice([b for b in BEE_UNITS if empire_bees.available(self.sv,b)])["key"], kind="max", cost=0)
         return dict(key=rnd.choice(low)["key"], kind="lvl", cost=30)
 
     def shop_offer2(self):
