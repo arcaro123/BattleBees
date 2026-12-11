@@ -33,6 +33,8 @@ BRANCHES={
 }
 from evolution_catalog import EXTRA_BRANCHES
 BRANCHES.update(EXTRA_BRANCHES)
+import empire_bees
+BRANCHES.update(empire_bees.branches())
 SWITCH_MEL=350
 def active(sv,key):
     if not sv.get("evo",{}).get(key):return None
