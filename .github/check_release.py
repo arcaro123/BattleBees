@@ -21,7 +21,7 @@ with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None
     modules=("main.py","bee_catalog.py","battle_clock.py","evolution.py",
              "evolution_catalog.py","evolution_art.py","evolution_ui.py",
-             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","relics.py","survival_bosses.py","guardian_art.py","hive_expansion.py","localization.py","legend_art.py","hive_ui.py")
+             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","relics.py","survival_bosses.py","guardian_art.py","hive_expansion.py","localization.py","legend_art.py","hive_ui.py","empire_expansion.py","empire_story.py","empire_bees.py","empire_world.py","great_hive.py","ant_battle.py","empire_finale.py")
     assert not any(n=="admin_lab.py" or n.endswith("/admin_lab.py") for n in names),"Admin module must not ship"
     for f in modules:
         assert any(n==f or n.endswith("/"+f) for n in names),f
@@ -37,7 +37,7 @@ with zipfile.ZipFile(apk) as z:
             assert len(zlib.decompress(audio["sfx"][prefix+k]))>100,k
     for k in ("common","rare","epic","legend","mythic"):
         assert len(zlib.decompress(audio["sfx"]["relic_"+k]))>100,k
-    for k in ("hive","victory","defeat"):
+    for k in ("hive","victory","defeat","empire_rebellion","empire_alliance","empire_queen","empire_queen_final","empire_origin","empire_origin_final"):
         assert k in audio["music"],k
     import ast
     source=ast.parse(Path(".github/install_approved_bosses.py").read_text())
