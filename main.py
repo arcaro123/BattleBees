@@ -4088,6 +4088,7 @@ import empire_expansion as empire
 import empire_story
 import empire_bees
 import empire_world
+import great_hive
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -6769,6 +6770,8 @@ class GameUI:
                            kind="primary" if st == "stages" else "normal")
         if empire.can_enter(self.sv):
             self.ui_button(pygame.Rect(390, 56, 160, 46), expansion.L("Formicària","Formicaria"), lambda:empire.enter(self), True, FONT_S)
+        if great_hive.unlocked(self.sv):
+            self.ui_button(pygame.Rect(390,110,160,50),expansion.L("Gran Rusc","Great Hive"),lambda:self.go("great_hive"),True,FONT_S,"primary")
         tray = pygame.Rect(24, 326, 360, 146)
         pygame.draw.rect(screen, C_BORDER, tray.inflate(4, 4))
         pygame.draw.rect(screen, C_WOOD, tray)
@@ -7570,6 +7573,8 @@ class GameUI:
         txt("Rusc Nv "+str(tier+1)+" · "+str(xp)+" XP",W-320,H-32,FONT_S,C_GOLD,center=True)
         txt("Guanya XP i potencia l’avantatge del rusc",W-320,H-15,FONT_S,C_TXT,center=True)
         self.ui_button(pygame.Rect(W-170,H-42,154,36),"Evolució visual",lambda:self.go("hive_evolution"),True,FONT_S)
+
+    def draw_great_hive(self):great_hive.draw(self,globals())
 
     def draw_hive_evolution(self):
         hive_evolution.draw(self,globals())
@@ -9792,6 +9797,8 @@ class Game(GameUI):
         self.empire_mechanic_t=18.
         self.battle_skin = self.sv.get("skin","classic")
         self.battle_relics=relics.effects(self.sv)
+        for k,b in (("base_hp","hp"),("cd","cd"),("attack","attack"),("income","income")):
+            self.battle_relics[k]=self.battle_relics.get(k,0)+great_hive.bonus(self.sv,b)
         for k,v in expansion.bonuses(self.sv).items():self.battle_relics[k]=self.battle_relics.get(k,0)+v
         self.battle_relics["cd"]=min(.75,self.battle_relics.get("cd",0))
         self.battle_relics["resist"]=min(.80,self.battle_relics.get("resist",0))
@@ -10110,6 +10117,7 @@ class Game(GameUI):
         amt = evolution.protect(self,u,t,amt)
         amt = empire_bees.damage(self,u,t,amt)
         amt = empire.damage_modifier(self,t,amt)
+        if t is self.cat_base:amt*=1-great_hive.bonus(self.sv,"resist")
         if amt<=0:return
         if getattr(t,"guardian_key",None) not in (None,"amber"):
             amt*=guardians.damage_factor(t,u)
