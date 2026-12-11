@@ -11,7 +11,8 @@ for key,branches in E.BRANCHES.items():
     assert len(original)==8
     for branch in [None,*branches]:
         for mutation in (None,"fer","cui","vel"):
-            path=A.asset(key,branch,mutation);assert os.path.isfile(path),path
+            path=A.asset(key,branch,mutation)
+            if key not in B.empire_bees.DATA:assert os.path.isfile(path),path
             frames=A.frames(B.IMG,key,branch,mutation)
             assert all(f.get_size()==original[0].get_size() for f in frames)
             digest=hashlib.sha256(pygame.image.tobytes(frames[0],"RGBA")).digest()
@@ -21,5 +22,5 @@ for key,branches in E.BRANCHES.items():
                 if branch:sv["branches"][key]=branch
                 d=E.permanent(B.BEE_BY_KEY[key],15,sv,B.MUTATIONS,B.EVO_MULT)
                 u=B.Unit(d,0);assert u.key==A.sprite_key(key,branch,mutation)
-assert count==244
-print("244 distinct native forms, 1952 animation frames and mutation routing verified.")
+assert count==364
+print("364 distinct native forms, 2912 animation frames and mutation routing verified.")
