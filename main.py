@@ -4085,6 +4085,7 @@ import hive_expansion as expansion
 import legend_art
 import hive_ui
 import empire_expansion as empire
+import empire_story
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -6524,7 +6525,12 @@ class GameUI:
         a = self.anim
         speaker=d.get("speakers",[PROTA]*len(d["lines"]))[min(d["i"],len(d["lines"])-1)]
         self._glow(190, 330, 150, (255, 214, 90), 60 + 20 * math.sin(a * 2))
-        self._walker("queen" if speaker=="Melissa" else "honey", 190, 400 + math.sin(a * 3) * 5, 250, 180, rate=12)
+        if d.get("empire_scene") and speaker not in ("Flor","Melissa","Exploradora","Scout"):
+            # Portraits for Formicaria speakers use the ant animation, never a bee portrait.
+            im=fit(IMG["enemy_ant"][int(a*5)%len(IMG["enemy_ant"])],220,160)
+            screen.blit(im,im.get_rect(center=(190,320)))
+        else:
+            self._walker("queen" if speaker=="Melissa" else "honey", 190, 400 + math.sin(a * 3) * 5, 250, 180, rate=12)
         if d.get("chapter"):
             txt_fit(d["chapter"],W//2,54,W-320,(FONT_B,FONT_M),C_GOLD,center=True)
             txt(str(min(d["i"]+1,len(d["lines"])))+"/"+str(len(d["lines"])),W//2,91,FONT,C_TXT,center=True)
@@ -9184,8 +9190,11 @@ class Game(GameUI):
         if self.headless:
             return self.start(i)
         lines = LEVEL_DIALOGUES.get(i)
-        if 30<=i<40:
-            lines=[expansion.L(ca,en) for ca,en in empire.STORY[i-30]]
+        if 30<=i<40 and str(i) not in self.sv["dlg_seen"]:
+            def launch_empire():
+                self.sv["dlg_seen"].append(str(i));self.save();self._launch_level(i)
+            empire_story.start(self,i+1,"before",launch_empire,STAGES[i]["bg"])
+            return
         boss = STAGES[i]["boss"]
         if lines and (boss or str(i) not in self.sv["dlg_seen"]):
             if not boss:
@@ -9230,10 +9239,19 @@ class Game(GameUI):
         res = self.result
         if self.stage.get("conquest"):
             self.go("conquest");return
-        if res and res["win"] and self.stage.get("empire_level")==40 and not self.sv["empire"]["handoff_done"]:
-            if self.headless:empire.enter(self)
-            else:self.start_dialogue([expansion.L(ca,en) for ca,en in empire.HANDOFF],lambda:empire.enter(self),self.stage["bg"])
-            return
+        level=self.stage.get("empire_level")
+        if res and res["win"] and level:
+            tag="empire_after_"+str(level)
+            handoff=level==40 and not self.sv["empire"]["handoff_done"]
+            if handoff or tag not in self.sv["dlg_seen"]:
+                def finish_scene():
+                    if tag not in self.sv["dlg_seen"]:self.sv["dlg_seen"].append(tag)
+                    self.save()
+                    if handoff:empire.enter(self)
+                    else:self.go("stages")
+                if self.headless:finish_scene()
+                else:empire_story.start(self,level,"after",finish_scene,self.stage["bg"])
+                return
         hints = res.get("hints") if res else None
         if hints and not res.get("survival") and not self.headless and random.random() < 0.55:
             self.start_dialogue(["No pateixis! Crec que podem millorar:"] + hints[:2], lambda: self.go("stages"), self.stage["bg"])
