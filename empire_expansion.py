@@ -66,7 +66,7 @@ def normalize(sv):
             p=data["ants"]
             for key in ("food","crystals","progress"):
                 v=a.get(key)
-                if isinstance(v,int) and v>=0:p[key]=v
+                if isinstance(v,int) and v>=0:p[key]=min(10,v) if key=="progress" else v
             if isinstance(a.get("owned"),dict):
                 p["owned"].update({k:min(15,v) for k,v in a["owned"].items() if k in ANTS and isinstance(v,int) and v>0})
             if isinstance(a.get("deck"),list):
@@ -197,15 +197,17 @@ def draw(g,n):
         button((W-280,H-44,268,39),"Tornar a la superfície","Return to the surface",lambda:leave(g))
     elif state=="ant_campaign":
         title("Campanya imperial","Imperial campaign")
-        center(L("Capítol III · La rebel·lió","Chapter III · The rebellion"),W//2,77,M,gold)
+        center(L("Capítol III · La caiguda del rusc","Chapter III · The fall of the hive"),W//2,71,M,gold)
+        center(L("Capítol IV · L'origen de tot","Chapter IV · The origin of everything"),W//2,259,M,gold)
         for i,(num,ca,en) in enumerate(LEVELS[10:]):
-            x=24+(i%5)*208;y=113+(i//5)*161;r=pygame.Rect(x,y,196,150);panel(r)
-            fit(f"{num}. {L(ca,en)}",r.centerx,y+26,r.w-12,(F,S),fg,center=True)
+            x=24+(i%5)*208;y=94+(i//5)*188;r=pygame.Rect(x,y,196,140);panel(r)
+            preview=n["fit"](ant_battle.finale.scenery(num),180,68)
+            screen.blit(preview,preview.get_rect(center=(r.centerx,y+39)))
+            fit(f"{num}. {L(ca,en)}",r.centerx,y+83,r.w-12,(S,),fg,center=True)
             available=num in ant_battle.MISSIONS and num<=41+p["progress"]
-            if num in ant_battle.MISSIONS:
-                status=L("Superat","Completed") if num<41+p["progress"] else L("Jugar","Play")
-                button((r.x+8,y+96,r.w-16,40),status,status,lambda num=num:ant_battle.begin(g,num,__import__(__name__)),available,True)
-            else:center(L("Combat pendent","Combat pending"),r.centerx,y+92,S,muted)
+            status=L("Superat","Completed") if num<41+p["progress"] else L("Jugar","Play") if available else L("Bloquejat","Locked")
+            button((r.x+8,y+100,r.w-16,33),status,status,lambda num=num:ant_battle.begin(g,num,__import__(__name__)),available,available)
+        if p["progress"]>=10:center(L("Campanya completada · Les dues colònies són lliures","Campaign complete · Both colonies are free"),W//2,465,S,gold)
     elif state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
         headings={"ant_upgrade":("Millora","Upgrade"),"ant_equip":("Equipa","Equip"),"ant_shop":("Botiga","Shop"),"ant_codex":("Bestiari","Bestiary")}
         title(*headings[state])
