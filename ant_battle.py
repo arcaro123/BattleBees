@@ -1,0 +1,305 @@
+"""Independent Formicaria battle simulation and UI.
+The first playable mission validates the faction handoff; later chapters extend MISSIONS.
+No writes to the bee collection, currencies, items, or battle statistics.
+"""
+import math
+from dataclasses import dataclass
+import pygame
+import empire_world
+import empire_story
+
+STATES=("ant_story","ant_battle","ant_result")
+# cost, cooldown, speed, range, attack interval, radius, special
+SPECS={
+"worker":(35,2.4,72,16,.85,15,"basic"),
+"guard":(85,4.8,43,17,1.15,21,"guard"),
+"scout":(45,3.0,105,19,.8,14,"mark"),
+"fire":(105,5.5,68,22,.95,17,"fire"),
+"acid":(115,6.0,48,150,1.4,17,"acid"),
+"shield":(155,8.0,32,20,1.5,25,"shield"),
+"medic":(125,7.0,48,18,1.2,17,"heal"),
+"royal":(210,11.0,40,28,1.5,29,"royal"),
+}
+# enemy roster uses recognisable corrupted bee silhouettes with individual stats.
+ENEMIES={
+"corrupt_worker":("honey",120,13,64,18,1.1,16),
+"corrupt_guard":("guard",340,18,36,19,1.4,22),
+"corrupt_shooter":("orchid",140,16,43,130,1.65,17),
+}
+MISSIONS={
+41:dict(hp=2800,enemy_hp=1850,food=180,reward=360,crystals=8,
+        spawns=(("corrupt_worker",5,8),("corrupt_guard",30,23),("corrupt_shooter",55,24)),
+        name=("El retorn a casa","The return home")),
+}
+LEFT,RIGHT=105,975
+FLOOR=388
+STEP=1/30
+
+@dataclass(eq=False)
+class Unit:
+    key:str
+    side:int
+    x:float
+    hp:float
+    maxhp:float
+    atk:float
+    speed:float
+    rng:float
+    interval:float
+    radius:int
+    cd:float=0.
+    skill_cd:float=0.
+    mark:float=0.
+    slow:float=0.
+    flash:float=0.
+    moving:bool=True
+    lane:int=0
+
+class Battle:
+    def __init__(self,p,level,ants):
+        self.level=level;self.spec=MISSIONS[level];self.deck=tuple(p["deck"]);self.owned=dict(p["owned"])
+        self.research=dict(p.get("research",{}));self.rooms=dict(p["rooms"]);self.ants=ants
+        self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))
+        self.hp=self.maxhp;self.enemy_maxhp=self.enemy_hp=float(self.spec["enemy_hp"])
+        self.food=float(self.spec["food"]);self.wallet=1;self.time=0.;self.cds=[0.]*len(self.deck)
+        self.units=[];self.timers=[v[1] for v in self.spec["spawns"]];self.kills=0;self.deployed=0
+        self.rally_cd=0.;self.medic_cd=0.;self.rally=0.;self.pause=False;self.speed=1
+        self.outcome=None;self.acc=0.;self.effects=[]
+    @property
+    def cap(self):return 10+(self.rooms["nursery"]-1)//2
+    @property
+    def maxfood(self):return 300+90*(self.wallet-1)+35*(self.rooms["storage"]-1)
+    @property
+    def income(self):return 13+4*(self.wallet-1)+.5*(self.rooms["storage"]-1)
+    def deploy(self,index):
+        if self.outcome or self.pause or not 0<=index<len(self.deck):return False
+        key=self.deck[index];cost,cd,speed,rng,interval,radius,skill=SPECS[key]
+        if self.food<cost or self.cds[index]>0 or sum(u.side==0 and u.hp>0 for u in self.units)>=self.cap:return False
+        lv=self.owned[key];d=self.ants[key];f=1+.1*(lv-1)
+        hp=d[4]*f*(1+.08*self.research.get("armor",0));atk=d[5]*f*(1+.08*self.research.get("force",0))
+        speed*=1+.05*self.research.get("speed",0)
+        self.food-=cost;self.cds[index]=cd*(1-.025*(self.rooms["nursery"]-1))
+        self.units.append(Unit(key,0,LEFT+65,hp,hp,atk,speed,rng,interval,radius,lane=self.deployed%3))
+        self.deployed+=1;return True
+    def expand_wallet(self):
+        cost=70*self.wallet
+        if self.pause or self.outcome or self.wallet>=6 or self.food<cost:return False
+        self.food-=cost;self.wallet+=1;return True
+    def command(self):
+        if self.pause or self.outcome or self.rally_cd>0:return False
+        self.rally=6.;self.rally_cd=32.;return True
+    def heal(self):
+        if self.pause or self.outcome or self.medic_cd>0:return False
+        allies=[u for u in self.units if u.side==0 and u.hp>0]
+        if not allies:return False
+        for u in allies:u.hp=min(u.maxhp,u.hp+u.maxhp*.18)
+        self.medic_cd=38.;return True
+    def spawn_enemy(self,key):
+        _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
+        self.units.append(Unit(key,1,RIGHT-65,hp,hp,atk,speed,rng,interval,radius,lane=len(self.units)%3))
+    def hit(self,u,t,amount):
+        if t.hp<=0:return
+        if t.mark>0:amount*=1.12
+        if t.side==0 and any(a.side==0 and a.key=="shield" and a.hp>0 and a is not t and 0<=a.x-t.x<=100 for a in self.units):amount*=.8
+        if t.side==0 and t.key=="guard":amount*=.88
+        t.hp=max(0.,t.hp-amount);t.flash=.12
+        self.effects.append((t.x,t.lane,.22,u.side))
+        if t.hp<=0 and t.side==1:self.kills+=1;self.food=min(self.maxfood,self.food+15)
+    def attack(self,u,t):
+        skill=SPECS[u.key][-1] if u.side==0 else "basic"
+        damage=u.atk*(1.22 if u.side==0 and self.rally>0 else 1.)
+        if t is None:
+            if u.side==0:self.enemy_hp=max(0.,self.enemy_hp-damage)
+            else:self.hp=max(0.,self.hp-damage)
+            return
+        self.hit(u,t,damage)
+        if skill=="mark":t.mark=4.
+        elif skill=="acid":t.slow=2.
+        elif skill in ("fire","royal"):
+            other=sorted((a for a in self.units if a.side!=u.side and a is not t and a.hp>0 and abs(a.x-t.x)<=55),key=lambda a:abs(a.x-t.x))[:2]
+            for a in other:self.hit(u,a,damage*.45)
+    def step(self,dt):
+        if self.outcome or self.pause:return
+        self.time+=dt;self.food=min(self.maxfood,self.food+self.income*dt)
+        self.cds=[max(0.,c-dt) for c in self.cds]
+        self.rally=max(0.,self.rally-dt);self.rally_cd=max(0.,self.rally_cd-dt);self.medic_cd=max(0.,self.medic_cd-dt)
+        self.effects=[(x,l,t-dt,s) for x,l,t,s in self.effects if t>dt]
+        for j,(key,start,interval) in enumerate(self.spec["spawns"]):
+            if self.time>=self.timers[j] and sum(a.side==1 and a.hp>0 for a in self.units)<9:
+                self.spawn_enemy(key);self.timers[j]=self.time+interval
+        for u in tuple(self.units):
+            if u.hp<=0:continue
+            u.cd=max(0.,u.cd-dt);u.skill_cd=max(0.,u.skill_cd-dt)
+            u.mark=max(0.,u.mark-dt);u.slow=max(0.,u.slow-dt);u.flash=max(0.,u.flash-dt)
+            if u.side==0 and u.key=="medic" and u.skill_cd<=0:
+                targets=sorted((a for a in self.units if a.side==0 and a is not u and 0<a.hp<a.maxhp and abs(a.x-u.x)<=140),key=lambda a:a.hp/a.maxhp)[:2]
+                if targets:
+                    for a in targets:a.hp=min(a.maxhp,a.hp+a.maxhp*.09)
+                    u.skill_cd=3.5
+            dir=1 if u.side==0 else -1
+            targets=[a for a in self.units if a.side!=u.side and a.hp>0]
+            target=min(targets,key=lambda a:abs(a.x-u.x),default=None)
+            end=target.x if target else RIGHT if u.side==0 else LEFT
+            gap=abs(end-u.x)-u.radius-(target.radius if target else 39)
+            if gap<=u.rng:
+                u.moving=False
+                if u.cd<=0:u.cd=u.interval;self.attack(u,target)
+            else:
+                u.moving=True
+                dx=min(max(0.,gap-u.rng),u.speed*dt*(.65 if u.slow>0 else 1.))
+                u.x+=math.copysign(dx,end-u.x)
+                u.x=max(LEFT+40,min(RIGHT-40,u.x))
+        self.units=[u for u in self.units if u.hp>0]
+        if self.hp<=0:self.outcome=False
+        elif self.enemy_hp<=0:self.outcome=True
+    def advance(self,dt):
+        if self.pause or self.outcome is not None:return
+        self.acc+=min(.1,max(0.,dt))*self.speed
+        while self.acc>=STEP and self.outcome is None:
+            self.step(STEP);self.acc-=STEP
+
+def start(g,level,empire):
+    p=empire.profile(g)
+    if g.sv["empire"]["faction"]!="ants" or level not in MISSIONS or level>41+p["progress"] or not p["deck"]:return False
+    g.ant_battle=Battle(p,level,empire.ANTS);g._go("ant_battle");return True
+
+def begin(g,level,empire):
+    p=empire.profile(g)
+    if level not in MISSIONS or level>41+p["progress"] or g.sv["empire"]["faction"]!="ants":return False
+    return story(g,level,"before",lambda:start(g,level,empire))
+
+def story(g,level,phase,after):
+    lines,speakers=empire_story.scene(level,phase,g.sv["opts"].get("language")=="en")
+    g.ant_story=dict(lines=lines,speakers=speakers,index=0,t=0.,after=after,level=level)
+    g._go("ant_story");return True
+
+def next_line(g,skip=False):
+    d=getattr(g,"ant_story",None)
+    if not d:return
+    if not skip and d["t"]*36<len(d["lines"][d["index"]]):d["t"]=100.;return
+    d["index"]+=1
+    if skip or d["index"]>=len(d["lines"]):
+        g.ant_story=None;d["after"]()
+    else:d["t"]=0.
+
+def finish(g,empire):
+    b=g.ant_battle
+    if getattr(b,"recorded",False) or b.outcome is None:return
+    b.recorded=True;p=empire.profile(g)
+    stats=p["stats"];stats["wins" if b.outcome else "losses"]+=1;stats["kills"]+=b.kills
+    first=b.outcome and p["progress"]==b.level-41
+    reward=b.spec["reward"] if first else b.spec["reward"]//3 if b.outcome else min(60,b.kills*5)
+    crystals=b.spec["crystals"] if first else 0
+    p["food"]+=reward;p["crystals"]+=crystals
+    if first:p["progress"]+=1
+    b.reward=reward;b.crystals=crystals;b.first=first
+    g.save();g._go("ant_result")
+def tick(g,dt,empire):
+    if g.state=="ant_story" and getattr(g,"ant_story",None):g.ant_story["t"]+=dt
+    elif g.state=="ant_battle" and getattr(g,"ant_battle",None):
+        g.ant_battle.advance(dt)
+        if g.ant_battle.outcome is not None:finish(g,empire)
+def back(g,empire):
+    if g.state=="ant_story":next_line(g,True)
+    elif g.state=="ant_battle" and getattr(g,"ant_battle",None):g.ant_battle.pause=not g.ant_battle.pause
+    else:g._go("ant_campaign")
+def key(g,k,empire):
+    if g.state=="ant_story":
+        if k in (pygame.K_SPACE,pygame.K_RETURN,pygame.K_RIGHT):next_line(g)
+        elif k==pygame.K_ESCAPE:next_line(g,True)
+    elif g.state=="ant_battle":
+        b=getattr(g,"ant_battle",None)
+        if b is None:return
+        if k in (pygame.K_ESCAPE,pygame.K_p,pygame.K_PAUSE):b.pause=not b.pause
+        elif not b.pause:
+            if pygame.K_1<=k<=pygame.K_5:b.deploy(k-pygame.K_1)
+            elif k==pygame.K_w:b.expand_wallet()
+            elif k==pygame.K_q:b.command()
+            elif k==pygame.K_e:b.heal()
+            elif k==pygame.K_TAB:b.speed=1 if b.speed==2 else 2
+    elif k==pygame.K_ESCAPE:g._go("ant_campaign")
+def proceed(g,empire):
+    b=g.ant_battle
+    if b.outcome and b.first:story(g,b.level,"after",lambda:g._go("ant_campaign"))
+    else:g._go("ant_campaign")
+
+_CACHE={}
+def surface(n,key,i):
+    ix=i%8
+    if key in SPECS:return empire_world.menu_ant(key)[ix]
+    orig=ENEMIES[key][0];frames=n["IMG"]["ally_"+orig];ix%=len(frames)
+    cachekey=(key,ix,id(frames))
+    if cachekey not in _CACHE:
+        im=pygame.transform.flip(frames[ix],True,False).copy()
+        im.fill((153,111,208,255),special_flags=pygame.BLEND_RGBA_MULT)
+        _CACHE[cachekey]=im
+    return _CACHE[cachekey]
+def draw(g,n,empire):
+    screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];F=n["FONT"];S=n["FONT_S"];M=n["FONT_M"];B=n["FONT_B"]
+    L=lambda ca,en:en if g.sv["opts"].get("language")=="en" else ca
+    gold=(241,199,116);fg=(239,229,212)
+    def btn(r,ca,en,fn,ok=True):g.ui_button(pygame.Rect(*r),L(ca,en),fn,ok,S)
+    def bar(x,y,w,h,frac,c):
+        pygame.draw.rect(screen,(32,24,29),(x,y,w,h));pygame.draw.rect(screen,c,(x,y,int(w*max(0.,min(1.,frac))),h));pygame.draw.rect(screen,(112,87,68),(x,y,w,h),1)
+    b=getattr(g,"ant_battle",None)
+    if g.state=="ant_story":
+        d=getattr(g,"ant_story",None)
+        screen.fill((34,26,30))
+        if d is None:return
+        screen.blit(n["IMG"]["bg_empire_40_sky"],(0,0))
+        veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((15,12,16,145));screen.blit(veil,(0,0))
+        speaker=d["speakers"][d["index"]];line=d["lines"][d["index"]]
+        im=n["fit"](empire_world.menu_ant("guard")[int(g.anim*7)%6],245,170)
+        screen.blit(im,im.get_rect(center=(185,295)))
+        panel=pygame.Rect(326,210,710,232);pygame.draw.rect(screen,(49,38,34),panel,border_radius=8);pygame.draw.rect(screen,gold,panel,2,border_radius=8)
+        txt(speaker,350,230,M,gold)
+        visible=line[:int(d["t"]*36)]
+        for j,s in enumerate(n["wrap_text"](visible,M,650)[:4]):txt(s,350,279+j*28,M,fg)
+        txt(str(d["index"]+1)+"/"+str(len(d["lines"])),350,407,S,gold)
+        btn((810,388,200,40),"Continua","Continue",lambda:next_line(g))
+        btn((910,20,146,40),"Salta","Skip",lambda:next_line(g,True));return
+    if b is None:screen.fill((28,27,29));btn((20,490,110,40),"Torna","Back",lambda:g._go("ant_campaign"));return
+    # Surface battlefield: distinct colony UI, no bee resources or abilities.
+    screen.blit(n["IMG"]["bg_meadow_sky"],(0,0));screen.blit(n["IMG"]["bg_meadow_mid"],(0,0));screen.blit(n["IMG"]["bg_meadow_ground"],(0,0))
+    im=n["IMG"]["base_empire_36"];screen.blit(im,im.get_rect(midbottom=(LEFT,FLOOR+23)))
+    enemy=n["IMG"]["base_hive_eternal"];screen.blit(enemy,enemy.get_rect(midbottom=(RIGHT,FLOOR+23)))
+    bar(20,66,182,12,b.hp/b.maxhp,(97,188,126));bar(878,66,182,12,b.enemy_hp/b.enemy_maxhp,(183,111,212))
+    txt(f"{int(b.hp)}/{int(b.maxhp)}",111,83,S,fg,center=True);txt(f"{int(b.enemy_hp)}/{int(b.enemy_maxhp)}",969,83,S,fg,center=True)
+    for u in sorted(b.units,key=lambda a:a.lane):
+        i=int(g.anim*10)%6 if u.moving else 6 if u.cd>u.interval*.75 else 0
+        im=surface(n,u.key,i);y=FLOOR+u.lane*8
+        screen.blit(im,im.get_rect(midbottom=(int(u.x),y)))
+        if u.hp<u.maxhp:bar(int(u.x)-18,y-im.get_height()-8,36,4,u.hp/u.maxhp,(103,190,124) if u.side==0 else (193,99,153))
+        if u.mark>0:pygame.draw.circle(screen,(249,192,87),(int(u.x),y-im.get_height()-15),4)
+    for x,l,t,side in b.effects:pygame.draw.circle(screen,(238,199,111) if side==0 else (183,119,220),(int(x),FLOOR+l*8-20),max(2,int(14*t/.22)),2)
+    pygame.draw.rect(screen,(49,36,33),(0,0,1080,54));pygame.draw.rect(screen,(49,36,33),(0,440,1080,100))
+    txt("FORMICÀRIA",20,10,M,gold)
+    tf(f"{b.level}. "+L(*b.spec["name"]),540,16,460,(M,F),fg,center=True)
+    txt(f"{int(b.time)//60}:{int(b.time)%60:02}",1057,17,F,fg,right=True)
+    btn((815,6,70,42),f"x{b.speed}",f"x{b.speed}",lambda:setattr(b,"speed",1 if b.speed==2 else 2))
+    btn((892,6,95,42),"Pausa","Pause",lambda:setattr(b,"pause",not b.pause))
+    txt(L("Aliment","Food")+f": {int(b.food)}/{b.maxfood}",20,449,F,gold)
+    for j,key in enumerate(b.deck):
+        cost=SPECS[key][0];x=20+j*138
+        name=empire.ANTS[key][1 if g.sv["opts"].get("language")=="en" else 0]
+        r=pygame.Rect(x,474,130,57)
+        g.ui_button(r,f"{j+1} · {cost}",lambda j=j:b.deploy(j),not b.pause and b.food>=cost and b.cds[j]<=0,S)
+        im=n["fit"](empire_world.menu_ant(key)[0],38,24);screen.blit(im,(x+4,479))
+        tf(name,x+65,510,118,(S,),fg,center=True)
+        if b.cds[j]>0:bar(x+4,526,122,3,1-b.cds[j]/SPECS[key][1],gold)
+    btn((720,450,172,40),f"W · Magatzem {70*b.wallet}",f"W · Storage {70*b.wallet}",b.expand_wallet,b.wallet<6 and b.food>=70*b.wallet and not b.pause)
+    btn((900,450,166,40),f"Q · Ordre {int(b.rally_cd)}",f"Q · Rally {int(b.rally_cd)}",b.command,b.rally_cd<=0 and not b.pause)
+    btn((720,494,346,40),f"E · Recuperació {int(b.medic_cd)}",f"E · Recovery {int(b.medic_cd)}",b.heal,b.medic_cd<=0 and not b.pause)
+    if g.state=="ant_result" or b.pause:
+        # Cover the battlefield and disable underlying deploy controls.
+        g.hits=[];veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((10,7,10,205));screen.blit(veil,(0,0))
+        r=pygame.Rect(260,105,560,335);pygame.draw.rect(screen,(53,39,35),r,border_radius=12);pygame.draw.rect(screen,gold,r,2,border_radius=12)
+        if g.state=="ant_result":
+            txt(L("VICTÒRIA IMPERIAL","IMPERIAL VICTORY") if b.outcome else L("DERROTA","DEFEAT"),540,144,B,gold,center=True)
+            txt(L("Aliment","Food")+f": +{b.reward}   "+L("Cristalls","Crystals")+f": +{b.crystals}",540,226,M,fg,center=True)
+            txt(L("Enemics superats","Enemies defeated")+f": {b.kills}",540,274,F,fg,center=True)
+            btn((340,350,400,55),"Continua","Continue",lambda:proceed(g,empire))
+        else:
+            txt(L("PAUSA","PAUSED"),540,153,B,gold,center=True)
+            btn((340,237,400,60),"Continua","Resume",lambda:setattr(b,"pause",False))
+            btn((340,310,400,60),"Abandona la batalla","Leave battle",lambda:g._go("ant_campaign"))
