@@ -299,7 +299,7 @@ def tick(g,dt,empire):
 def back(g,empire):
     if g.state=="ant_story":next_line(g,True)
     elif g.state=="ant_battle" and getattr(g,"ant_battle",None):g.ant_battle.pause=not g.ant_battle.pause
-    else:g._go("ant_campaign")
+    else:proceed(g,empire)
 def key(g,k,empire):
     if g.state=="ant_story":
         if k in (pygame.K_SPACE,pygame.K_RETURN,pygame.K_RIGHT):next_line(g)
@@ -314,7 +314,7 @@ def key(g,k,empire):
             elif k==pygame.K_q:b.command()
             elif k==pygame.K_e:b.heal()
             elif k==pygame.K_TAB:b.speed=1 if b.speed==2 else 2
-    elif k==pygame.K_ESCAPE:g._go("ant_campaign")
+    elif k==pygame.K_ESCAPE:proceed(g,empire)
 def proceed(g,empire):
     b=g.ant_battle
     if b.outcome and b.first:story(g,b.level,"after",lambda:g._go("ant_campaign"))
