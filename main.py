@@ -4089,6 +4089,7 @@ import empire_story
 import empire_bees
 import empire_world
 import great_hive
+import ant_battle
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -5376,6 +5377,8 @@ def apply_audio():
 def music_for_game(g):
     if g.state == "intro":
         return g.story_music()
+    if g.state=="ant_battle":return "tense"
+    if g.state=="ant_result":return "victory" if g.ant_battle.outcome else "defeat"
     if g.state in ("win", "lose"):
         return "victory" if g.state == "win" else "defeat"
     if g.state == "play":
@@ -8753,7 +8756,9 @@ class GameUI:
             real.blit(self.world, (random.uniform(-a, a), random.uniform(-a, a)))
 
     def _draw_inner(self, st):
-        if st in empire.STATES:
+        if st in ant_battle.STATES:
+            ant_battle.draw(self,globals(),empire)
+        elif st in empire.STATES:
             empire.draw(self,globals())
         elif st == "title":
             self.draw_title()
@@ -9096,8 +9101,9 @@ class Game(GameUI):
         self.trans = dict(t=0.0, dur=0.55, style=style, color=color, label=None, apply=lambda: self._go(state), done=False)
 
     def _go(self, state):
-        if state in empire.STATES and not empire.can_enter(self.sv):state="base"
-        if self.sv["empire"]["faction"]=="ants" and state not in empire.STATES:
+        ant_states=empire.STATES+ant_battle.STATES
+        if state in ant_states and (not empire.can_enter(self.sv) or self.sv["empire"]["faction"]!="ants"):state="base"
+        if self.sv["empire"]["faction"]=="ants" and state not in ant_states:
             state="ant_base"
         if state=="legends" and self.sv["progress"]<24:state="base"
         self.state = state
@@ -9331,8 +9337,9 @@ class Game(GameUI):
 
     def tick_ui(self, dt):
         """Temporitzadors de la interfície (no de la batalla)."""
-        if not self.headless:
+        if not self.headless and self.sv["empire"]["faction"]=="bees":
             self.check_tame()
+        if self.state in ant_battle.STATES and not self.trans:ant_battle.tick(self,dt,empire)
         if self.toast[1] > 0:
             self.toast[1] -= dt
         for f in self.ui_floats:
@@ -11545,6 +11552,8 @@ async def _main_inner():
                         g.toggle_opt("fullscreen")
                     elif g.trans:
                         pass                     # com amb el ratolí: res durant les transicions
+                    elif g.state in ant_battle.STATES:
+                        ant_battle.key(g,ev.key,empire)
                     elif g.state in ("intro", "tutorial"):
                         g.story_key(ev.key)
                     elif g.state == "dialogue" and ev.key == pygame.K_ESCAPE:
