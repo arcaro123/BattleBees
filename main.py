@@ -4220,6 +4220,7 @@ ENEMIES = {
                       reward=420, hover=0, ranged=True, style="tongue", proj="proj_tongue"),
 }
 ENEMIES.update(guardians.definitions())
+ENEMIES.update(empire.enemy_definitions(ENEMIES))
 
 # spawns: (enemic, primer_segon, interval, màxim_total)  |  events: hordes i mini-caps en un segon concret
 # rec = nivell d'abelles recomanat  |  par = temps (s) per a la 2a estrella  |  cada nivell té 3-4 varietats d'enemics
@@ -4411,6 +4412,8 @@ STAGE_REWARD = [(390, 3),
                 (38000, 105),
                 (40000, 110),
                 (50000, 150)]
+STAGES.extend(empire.make_campaign())
+STAGE_REWARD.extend(empire.REWARDS)
 # música per tipus de fons
 MUSIC_BY_BG = {"bg_meadow": "calm", "bg_farm": "calm", "bg_beach": "calm", "bg_jungle": "calm", "bg_desert": "calm",
                "bg_snow": "calm", "bg_forest": "tense", "bg_swamp": "tense", "bg_mine": "tense", "bg_cave": "tense",
@@ -4766,6 +4769,9 @@ def stage_enemy_ids(s):
         for u in ev["units"]:
             if u[0] not in ids:
                 ids.append(u[0])
+    for k in s.get("defense_pool",[]):
+        if k not in ids:ids.append(k)
+    if s.get("empire_boss") and s["empire_boss"] not in ids:ids.append(s["empire_boss"])
     return ids
 
 
@@ -9174,9 +9180,12 @@ class Game(GameUI):
         if not self.sv["deck"]:
             self.say("Equipa almenys una abella!")
             return
+        if i<0 or i>=len(STAGES) or i>self.sv["progress"]:return
         if self.headless:
             return self.start(i)
         lines = LEVEL_DIALOGUES.get(i)
+        if 30<=i<40:
+            lines=[expansion.L(ca,en) for ca,en in empire.STORY[i-30]]
         boss = STAGES[i]["boss"]
         if lines and (boss or str(i) not in self.sv["dlg_seen"]):
             if not boss:
@@ -9221,6 +9230,10 @@ class Game(GameUI):
         res = self.result
         if self.stage.get("conquest"):
             self.go("conquest");return
+        if res and res["win"] and self.stage.get("empire_level")==40 and not self.sv["empire"]["handoff_done"]:
+            if self.headless:empire.enter(self)
+            else:self.start_dialogue([expansion.L(ca,en) for ca,en in empire.HANDOFF],lambda:empire.enter(self),self.stage["bg"])
+            return
         hints = res.get("hints") if res else None
         if hints and not res.get("survival") and not self.headless and random.random() < 0.55:
             self.start_dialogue(["No pateixis! Crec que podem millorar:"] + hints[:2], lambda: self.go("stages"), self.stage["bg"])
@@ -9737,6 +9750,7 @@ class Game(GameUI):
         self._battle_finished = False
         self.result = None
         self.stage = dict(stage or STAGES[i])
+        self.empire_boss_unit=None
         self.battle_skin = self.sv.get("skin","classic")
         self.battle_relics=relics.effects(self.sv)
         for k,v in expansion.bonuses(self.sv).items():self.battle_relics[k]=self.battle_relics.get(k,0)+v
@@ -10047,7 +10061,7 @@ class Game(GameUI):
 
     def hurt(self, u, t, amt):
         """Aplica dany i, si l'atacant és una abella, el compta per al resum."""
-        if (self.stage.get("survival") or self.stage.get("defense")) and t is self.enemy_base:
+        if (self.stage.get("survival") or self.stage.get("defense") or self.stage.get("hunt_goal")) and t is self.enemy_base:
             return  # the distant base is not a victory target in endless mode
         if not isinstance(t, Base) and t.hp <= 0:
             return
@@ -10341,6 +10355,7 @@ class Game(GameUI):
 
     def update_level(self, dt):
         st = self.stage
+        empire.tick_boss(self,dt,globals())
         if st.get("defense"):
             self.defense_wave-=dt
             if self.defense_wave<=0 and len(self.enemies)<st["cap"]:
@@ -10893,6 +10908,9 @@ class Game(GameUI):
             f["t"] += dt
         self.fx = [f for f in self.fx if int(f["t"] * f["fps"]) < len(IMG[f["name"]])]
 
+        if self.enemy_base.hp<=0 and empire.boss_pending(self):
+            empire.tick_boss(self,0.,globals())
+            self.enemy_base.hp=1
         if self.stage.get("finale") and not self.butterfly_dead:
             if self.enemy_base.hp <= 0:
                 self.enemy_base.hp = 1
@@ -10908,7 +10926,7 @@ class Game(GameUI):
             self.finish(True)
         elif self.stage.get("defense") and self.time>=self.stage["defense"] and self.cat_base.hp>0:
             self.finish(not self.stage.get("hunt_goal"))
-        elif self.enemy_base.hp <= 0 and not self.stage.get("survival") and not self.stage.get("defense"):
+        elif self.enemy_base.hp <= 0 and not self.stage.get("survival") and not self.stage.get("defense") and not self.stage.get("hunt_goal"):
             self.finish(True)
         elif self.cat_base.hp <= 0:
             if not self.headless and self.continues < CONT_MAX:
