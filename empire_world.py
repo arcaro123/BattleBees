@@ -182,7 +182,10 @@ def scenery(level):
         pygame.draw.line(ground,mix(stone,dark,rng.random()),(x,y),(x+w,y),1)
     for x in range(0,W,65):
         pygame.draw.polygon(fg,mix(dark,stone,.35),[(x,0),(x+11,16+rng.randrange(15)),(x+22,0)])
-    return tuple(pygame.transform.scale(s,(1080,540)) for s in (sky,mid,ground,fg))
+    # Static scenery is composited once: ~2.3 MB per map, not four full-size layers.
+    sky.blit(mid,(0,0));sky.blit(ground,(0,0));sky.blit(fg,(0,0))
+    blank=pygame.Surface((1,1),pygame.SRCALPHA)
+    return (pygame.transform.scale(sky,(1080,540)).convert(),blank,blank,blank)
 
 def fortress(level):
     i=level-31;dark,stone,light=PALETTES[i]
