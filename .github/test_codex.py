@@ -10,9 +10,9 @@ out=Path("/tmp/battlebees-codex");out.mkdir(exist_ok=True)
 def capture(name):
     g.draw();pygame.image.save(B.screen,str(out/(name+".png")))
 capture("01-enciclopedia")
-assert len(C.items(g,vars(B)))==20
+assert len(C.items(g,vars(B)))==30
 g.codex_filter=1;assert len(C.items(g,vars(B)))==3
-g.codex_filter=2;assert len(C.items(g,vars(B)))==17
+g.codex_filter=2;assert len(C.items(g,vars(B)))==27
 g.codex_filter=0;C.open_detail(g,"honey");capture("02-abella")
 before=copy.deepcopy(g.sv)
 for key in B.BEE_BY_KEY:
@@ -30,4 +30,4 @@ for key in B.ENEMIES:C.open_detail(g,key);g.draw()
 C.open_detail(g,"eternal_guardian");capture("05-guardia")
 g.set_btab("mutations");capture("06-mutacions")
 pygame.quit()
-print("20 bees, 41 branches, all enemy entries and mutation previews; read-only save verified.")
+print("30 bees, 61 branches, all enemy entries and mutation previews; read-only save verified.")
