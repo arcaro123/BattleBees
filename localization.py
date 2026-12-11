@@ -687,3 +687,24 @@ PATTERNS.extend((re.compile(a),b) for a,b in [
 (r"Següent \((\d+/\d+)\)",r"Next (\1)"),
 (r"Nivell màxim: \+(\d+) mel",r"Max level: +\1 honey"),
 ])
+
+# Amber ball names and purchase labels; legacy translations remain for older text.
+LABELS.update({
+    "Boles d'ambre":"Amber balls",
+    "Bola d'ambre normal":"Normal amber ball",
+    "Bola d'ambre polida":"Polished amber ball",
+    "Bola d'ambre reial":"Royal amber ball",
+    "Normal":"Normal","Polida":"Polished",
+    "ambre":"amber","mel":"honey","OBRE":"OPEN",
+    "Boles d'ambre obertes":"Amber balls opened",
+    "Obre una bola d'ambre":"Open one amber ball",
+    "Obre 3 boles d'ambre durant el cap de setmana":"Open 3 amber balls during the weekend",
+    "Les boles d'ambre poden":"Amber balls can",
+    "al Rusc i a la Botiga; obre boles d'ambre; fes missions":"in the hive and shop; open amber balls; complete quests",
+    "Enemics i boles d'ambre":"Enemies and amber balls",
+})
+PATTERNS.extend((re.compile(a),b) for a,b in [
+    (r"Obre (\d+) boles d'ambre",r"Open \1 amber balls"),
+    (r"Bola d'ambre (\d+/\d+)",r"Amber ball \1"),
+    (r"(\d+) ambre",r"\1 amber"),
+])

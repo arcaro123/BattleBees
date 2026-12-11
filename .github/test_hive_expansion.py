@@ -176,12 +176,28 @@ for lang in ("ca","en"):
     g.start_chapter("meadow");g.dlg["i"]=1;g.dlg["full"]=True;g.draw();pygame.image.save(B.screen,str(out/(lang+"-chapter.png")))
     g.story_kind="intro";g.intro_i=0;g.intro_t=6.;g.intro_full=True;g._go("intro");g.draw()
     pygame.image.save(B.screen,str(out/(lang+"-story.png")))
-# Both capsules record the exact shard award without changing the loot rolls.
+# All three amber balls record the exact shard award without changing the loot rolls.
+assert B.AMBER_ORDER==(0,2,1)
+assert dict(B.CAPSULES[2]["odds"])=={"common":.45,"rare":.50,"legend":.05}
+assert dict(B.CAPSULES[1]["odds"])=={"common":.15,"rare":.30,"legend":.55}
+assert B.default_save()["pity"]=={"0":0,"1":0,"2":0}
+g.sv["mel"]=300000;g.sv["pollen"]=100
+before=(g.sv["mel"],g.sv["pollen"])
+g.open_capsules(2,1,"mel")
+assert (g.sv["mel"],g.sv["pollen"])==(before[0]-15000,before[1])
+g.open_capsules(2,1,"pollen")
+assert g.sv["pollen"]==before[1]-8
+g.open_capsules(1,1,"mel")
+assert g.sv["mel"]==before[0]-15000
+g.open_capsules(1,1)
+assert g.sv["pollen"]==before[1]-48
 g.sv["owned"]={b["key"]:B.MAX_LV for b in B.BEE_UNITS}
 g.sv["mel"]=100000;g.sv["pollen"]=10000
 for lang in ("ca","en"):
     L.set_language(lang)
-    for ci in (0,1):
+    g._go("capsules");g.draw()
+    pygame.image.save(B.screen,str(out/(lang+"-amber-balls.png")))
+    for ci in B.AMBER_ORDER:
         for weekend in (False,True):
             g.event_on=lambda eid,weekend=weekend: eid=="weekend" and weekend
             for n in (1,10):

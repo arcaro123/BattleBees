@@ -143,7 +143,7 @@ def effects(sv):
     return dict(out)
 
 def requirement(key):
-    return "Enemics i càpsules d\'ambre"
+    return "Enemics i boles d\'ambre"
 
 def draw(g,n):
     import pygame,math

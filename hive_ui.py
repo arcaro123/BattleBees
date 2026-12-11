@@ -20,7 +20,7 @@ GROUPS={
  ("Laboratori","Laboratory","laboratory","Investigació genètica","Genetic research")]),
  "market_menu":("Mercat i missions","Market and quests",[
  ("Missions","Quests","missions","Objectius i recompenses","Goals and rewards"),
- ("Càpsules d'ambre","Amber capsules","capsules","Abelles i relíquies","Bees and relics"),
+ ("Boles d'ambre","Amber balls","capsules","Abelles i relíquies","Bees and relics"),
  ("Botiga","Shop","shop","Materials i millores","Materials and upgrades")]),
 }
 PARENT={"relics":"equip","relic_detail":"relics","living_hive":"base"}
@@ -71,7 +71,7 @@ def draw_base(g,n):
      ("battle_menu",L("Jugar","Play"),L("Campanya, infinit i conquesta","Campaign, endless and conquest"),lambda x,y:n["draw_star"](x,y,18,True)),
      ("army_menu",L("Abelles i equip","Bees and deck"),L("Taller, mítiques i relíquies","Workshop, mythics and relics"),lambda x,y:bee_icon(g,n,x,y)),
      ("hive_menu",L("El Gran Rusc","The Great Hive"),L("Millores, obreres i laboratori","Upgrades, workers and lab"),lambda x,y:n["draw_house"](x,y,20)),
-     ("market_menu",L("Mercat i missions","Market and quests"),L("Botiga, càpsules i recompenses","Shop, capsules and rewards"),lambda x,y:n["draw_stall"](x,y,21)),
+     ("market_menu",L("Mercat i missions","Market and quests"),L("Botiga, boles d'ambre i recompenses","Shop, amber balls and rewards"),lambda x,y:n["draw_stall"](x,y,21)),
     ]
     for i,(state,title,desc,icon) in enumerate(groups):
         tile(g,n,pygame.Rect(24,62+i*99,526,85),title,desc,lambda state=state:g.go(state),icon,i==0)

@@ -4460,8 +4460,8 @@ MISSIONS = [
     dict(id="upg5", text="Millora abelles 5 cops", kind="stat", stat="upgrades", val=5, mel=300),
     dict(id="upg25", text="Millora abelles 25 cops", kind="stat", stat="upgrades", val=25, pollen=5),
     dict(id="upg100", text="Millora abelles 100 cops", kind="stat", stat="upgrades", val=100, pollen=12),
-    dict(id="caps5", text="Obre 5 càpsules", kind="stat", stat="capsules", val=5, pollen=5),
-    dict(id="caps20", text="Obre 20 càpsules", kind="stat", stat="capsules", val=20, pollen=10),
+    dict(id="caps5", text="Obre 5 boles d'ambre", kind="stat", stat="capsules", val=5, pollen=5),
+    dict(id="caps20", text="Obre 20 boles d'ambre", kind="stat", stat="capsules", val=20, pollen=10),
 ]
 MISSIONS += [
     dict(id="seen10", text="Descobreix 10 enemics", kind="calc", calc="seen", val=10, pollen=4),
@@ -4493,7 +4493,7 @@ WEEKLY_POOL = [
     dict(id="w_wins", stat="wins", val=8, text="Guanya 8 nivells", pollen=10),
     dict(id="w_kills", stat="kills", val=500, text="Derrota 500 enemics", pollen=8),
     dict(id="w_spawn", stat="spawned", val=250, text="Genera 250 abelles", mel=1200),
-    dict(id="w_caps", stat="capsules", val=6, text="Obre 6 càpsules", pollen=8),
+    dict(id="w_caps", stat="capsules", val=6, text="Obre 6 boles d'ambre", pollen=8),
     dict(id="w_upg", stat="upgrades", val=12, text="Millora abelles 12 cops", pollen=8),
     dict(id="w_cannon", stat="cannons", val=25, text="Dispara la trompa 25 cops", mel=1000),
 ]
@@ -4514,7 +4514,7 @@ SKIN_NAME = {k: n for k, n, _h, _a in SKINS}
 OLD_SKINS = {"ruby": "stone", "ice": "crystal", "gold": "castle", "forest": "tree", "night": "mill", "royal": "palace", "shadow": "crypt"}
 EVENT_GOALS = {"spot": ("Guanya 3 nivells amb una abella potenciada a l'equip", 3, "mill"),
                "happy": ("Guanya un nivell durant l'hora feliç", 1, "castle"),
-               "weekend": ("Obre 3 càpsules durant el cap de setmana", 3, "tree"),
+               "weekend": ("Obre 3 boles d'ambre durant el cap de setmana", 3, "tree"),
                "week": ("Guanya 5 nivells aquesta setmana", 5, "palace")}
 EVO_MEL, EVO_POLLEN, EVO_MULT = 3000, 15, 1.35
 MUTATIONS = {"fer": dict(name="Ferotge", desc="+25% d'atac", atk=1.25),
@@ -4576,12 +4576,17 @@ CAP_BREAK = 1.45
 CAP_REVEAL = 1.7
 CAP_NEED = {"common": 3, "rare": 4, "legend": 5}      # clics per trencar la bola segons la raresa
 
+# Preserve historical IDs 0 (normal) and 1 (royal), including their saved guarantees.
 CAPSULES = [
-    dict(name="Càpsula de Mel", cost=("mel", 300), top=(226, 152, 40), pity=50,
+    dict(name="Bola d'ambre normal", short="Normal", cost=("mel", 300), top=(226, 152, 40), pity=50, relic_source="amber",
          odds=(("common", 0.80), ("rare", 0.18), ("legend", 0.02))),
-    dict(name="Càpsula Reial", cost=("pollen", 8), top=(204, 96, 52), pity=12,
-         odds=(("common", 0.40), ("rare", 0.48), ("legend", 0.12))),
+    dict(name="Bola d'ambre reial", short="Reial", cost=("pollen", 40), top=(204, 96, 52), pity=12, relic_source="royal",
+         odds=(("common", 0.15), ("rare", 0.30), ("legend", 0.55))),
+    dict(name="Bola d'ambre polida", short="Polida", cost=("pollen", 8), alternate=("mel", 15000),
+         top=(245, 194, 83), pity=20, relic_source="royal",
+         odds=(("common", 0.45), ("rare", 0.50), ("legend", 0.05))),
 ]
+AMBER_ORDER = (0, 2, 1)
 
 
 HIVE_MAX = 10
@@ -4613,7 +4618,7 @@ DAILY_POOL = [
     dict(id="d_kills", stat="kills", val=60, text="Derrota 60 enemics", mel=300),
     dict(id="d_wins", stat="wins", val=2, text="Guanya 2 nivells", pollen=3),
     dict(id="d_spawn", stat="spawned", val=40, text="Genera 40 abelles", mel=250),
-    dict(id="d_caps", stat="capsules", val=1, text="Obre una càpsula", pollen=2),
+    dict(id="d_caps", stat="capsules", val=1, text="Obre una bola d'ambre", pollen=2),
     dict(id="d_cannon", stat="cannons", val=5, text="Dispara la trompa 5 cops", mel=250),
     dict(id="d_upg", stat="upgrades", val=2, text="Millora abelles 2 cops", pollen=2),
     dict(id="d_heavy", stat="kills", val=120, text="Derrota 120 enemics", pollen=3),
@@ -4633,7 +4638,7 @@ TRANS = {"stages": ("hex", (214, 170, 70)), "upgrade": ("wipe_r", (200, 140, 50)
 TIPS = [
     ("Supera nivells per", "desbloquejar abelles", "noves a Missions!"),
     ("Millora les abelles", "amb mel per fer-les", "més fortes."),
-    ("Les càpsules poden", "donar abelles rares", "i llegendàries."),
+    ("Les boles d'ambre poden", "donar abelles rares", "i llegendàries."),
     ("Equipa fins a 5", "abelles abans de", "començar la batalla."),
     ("Si repeteixes una abella", "puja un nivell", "(màxim %d)." % MAX_LV),
     ("Guanya amb poc temps", "o sense trompa per", "aconseguir estrelles!"),
@@ -4731,7 +4736,7 @@ TUT_CARDS = [
     ("Rescat i La Cau", ["Si perds contra la Vespa Reina, les abelles que", "lluiten queden captives: al Rescat n'has de", "triar una i derrotar enemics per alliberar-la.", "La Cau (després de la Reina) domestica enemics."], "tria l'abella a rescatar"),
     ("Mutacions", ["Les abelles evolucionades poden mutar:", "Ferotge, Cuirassa o Veloç. Es pot canviar", "pagant mel i pol·len cada vegada."], "escull una mutació"),
     ("Pluja, tempestes i boira", ["A l'exterior pot canviar el temps durant la", "batalla: la pluja alenteix un bàndol, la", "tempesta porta llamps i la boira redueix", "l'abast. A les coves i al niu de la Reina no."], "fes ploure"),
-    ("I després?", ["Guanya nivells per aconseguir abelles i pol·len.", "Millora, evoluciona i muta les abelles; compra", "al Rusc i a la Botiga; obre càpsules; fes missions", "i derrota la Vespa Reina. Bona sort, guardiana!"], ""),
+    ("I després?", ["Guanya nivells per aconseguir abelles i pol·len.", "Millora, evoluciona i muta les abelles; compra", "al Rusc i a la Botiga; obre boles d'ambre; fes missions", "i derrota la Vespa Reina. Bona sort, guardiana!"], ""),
 ]
 KEYS = [pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5, pygame.K_6, pygame.K_7]
 
@@ -4790,7 +4795,7 @@ def default_save():
                 deck=["honey", "leafcutter", "bumble"], progress=0, cannon=1, claimed=[],
                 stats=dict(kills=0, spawned=0, cannons=0, capsules=0, upgrades=0, time=0.0, wins=0, losses=0,
                            dmg=0, by_bee={}),
-                stars={}, seen=[], pity={"0": 0, "1": 0}, daily="", streak=0, tutorial_done=False,
+                stars={}, seen=[], pity={"0": 0, "1": 0, "2": 0}, daily="", streak=0, tutorial_done=False,
                 hive={}, hive_xp={}, relics=[], relic_equip=[], relic_bosses=[], relic_levels={}, relic_dust=0, items={"money": 0, "hp": 0, "cannon": 0}, armed={"money": False, "hp": False, "cannon": False},
                 slot6=False, skin="classic", skins=["classic"], ev_prog={}, ev_claimed=[], swarm_key=None, ess={}, tamed={}, tame_job=None, wild=None, mut={}, rescue_target=None, captured={}, dlg_seen=[], intro_done=False, tut_done=False, surv_best=0.0, surv_kills=0, surv_guardians_best=0, evo={}, branches={}, frag=0, presets=[[], [], []],
                 wk={"week": "", "ids": [], "claimed": [], "prog": {}},
@@ -4843,7 +4848,7 @@ def load_save():
                 except (TypeError, ValueError):
                     op[key] = .6
         d["opts"] = op
-        pt = {"0": 0, "1": 0}
+        pt = {"0": 0, "1": 0, "2": 0}
         pt.update(d.get("pity", {}))
         d["pity"] = pt
         base = default_save()
@@ -6733,7 +6738,7 @@ class GameUI:
         pygame.draw.rect(screen, C_WOOD, tray)
         pygame.draw.rect(screen, C_WOOD_L, (tray.x, tray.y, tray.w, 3))
         # missions
-        r = pygame.Rect(32, 336, 82, 126)
+        r = pygame.Rect(32, 336, 64, 126)
         self.card(r)
         pygame.draw.rect(screen, (214, 204, 170), (r.x + 22, r.y + 14, 38, 48))
         pygame.draw.rect(screen, C_BORDER, (r.x + 22, r.y + 14, 38, 48), 2)
@@ -6746,15 +6751,16 @@ class GameUI:
         if n:
             pygame.draw.circle(screen, C_RED, (r.right - 8, r.y + 10), 12)
             txt(str(n), r.right - 8, r.y + 10, FONT_S, (255, 255, 255), center=True, shadow=False)
-        for i, cap in enumerate(CAPSULES):
-            r = pygame.Rect(120 + i * 86, 336, 82, 126)
+        for slot, i in enumerate(AMBER_ORDER):
+            cap = CAPSULES[i]
+            r = pygame.Rect(102 + slot * 70, 336, 64, 126)
             self.card(r, "rare" if i else "common")
-            draw_amber(r.centerx, r.y + 50, 26, cap["top"])
+            draw_amber(r.centerx, r.y + 50, 23, cap["top"])
             cur, cost = cap["cost"]
-            txt("Càpsula" if i == 0 else "Reial", r.centerx, r.bottom - 36, FONT_S, C_TXT, center=True)
-            txt(f"{cost} {'mel' if cur == 'mel' else 'pol'}", r.centerx, r.bottom - 16, FONT_S, C_GOLD, center=True)
+            txt_fit(cap["short"], r.centerx, r.bottom - 36, r.w-6, (FONT_S,), C_TXT, center=True)
+            txt_fit(f"{cost} {'mel' if cur == 'mel' else 'ambre'}", r.centerx, r.bottom - 16, r.w-6, (FONT_S,), C_GOLD, center=True)
             self.btn(r, lambda: self.go("capsules"))
-        r = pygame.Rect(292, 336, 82, 126)
+        r = pygame.Rect(312, 336, 64, 126)
         self.card(r)
         draw_stall(r.centerx, r.y + 50, 26)
         txt("Botiga", r.centerx, r.bottom - 22, FONT_S, C_TXT, center=True)
@@ -7173,22 +7179,30 @@ class GameUI:
 
     # --- CÀPSULES
     def draw_capsules(self):
-        self.chrome("Càpsules d'ambre", theme="capsules")
-        for i, cap in enumerate(CAPSULES):
-            r = pygame.Rect(70 + i * 450, 62, 410, 408)
+        self.chrome("Boles d'ambre", theme="capsules")
+        for slot, i in enumerate(AMBER_ORDER):
+            cap = CAPSULES[i]
+            r = pygame.Rect(27 + slot * 345, 62, 336, 420)
             self.card(r, "rare" if i else "common")
-            draw_amber(r.centerx, r.y + 112, 76, cap["top"], 0, (math.sin(self.anim * 2.4 + i) * 2, math.cos(self.anim * 3 + i) * 1.5),
-                       0.6 + 0.4 * math.sin(self.anim * 2 + i))
-            txt(cap["name"], r.centerx, r.y + 222, FONT_M, C_TXT, center=True)
-            txt("Dins hi ha una abella...", r.centerx, r.y + 258, FONT_S, C_TXT, center=True)
-            txt(f"Garantia llegendària: {self.sv['pity'][str(i)]}/{cap['pity']}", r.centerx, r.y + 292, FONT_S, C_GOLD, center=True)
-            cur, cost = cap["cost"]
-            have = self.sv[cur]
-            unit = "mel" if cur == "mel" else "pol·len"
-            self.ui_button(pygame.Rect(r.x + 24, r.bottom - 82, 172, 56), f"OBRE  {cost} {unit}",
-                           (lambda i=i: self.open_capsules(i, 1)), have >= cost, FONT)
-            self.ui_button(pygame.Rect(r.x + 208, r.bottom - 82, 178, 56), f"x10  {cost * 10} {unit}",
-                           (lambda i=i: self.open_capsules(i, 10)), have >= cost * 10, FONT)
+            draw_amber(r.centerx, r.y + 90, 60, cap["top"], 0,
+                       (math.sin(self.anim * 2.4 + i)*2, math.cos(self.anim*3+i)*1.5),
+                       .6+.4*math.sin(self.anim*2+i))
+            txt_fit(cap["name"], r.centerx, r.y+165, r.w-18, (FONT_M,FONT), C_TXT, center=True)
+            for j,(rarity,p) in enumerate(cap["odds"]):
+                label={"common":"Comuna","rare":"Rara","legend":"Llegendària"}[rarity]
+                txt(f"{int(round(p*100))}% {loc.tr(label)}", r.centerx, r.y+204+j*23, FONT_S,
+                    (C_GOLD if rarity=="legend" else C_TXT), center=True)
+            txt_fit(f"Garantia llegendària: {self.sv['pity'].get(str(i),0)}/{cap['pity']}",
+                    r.centerx, r.y+282, r.w-16, (FONT_S,), C_GOLD, center=True)
+            costs=[cap["cost"]]+([cap["alternate"]] if "alternate" in cap else [])
+            for row,(cur,cost) in enumerate(costs):
+                unit=loc.tr("mel" if cur=="mel" else "ambre")
+                y=r.y+310+row*49
+                for col,n in enumerate((1,10)):
+                    label=(loc.tr("OBRE") if n==1 else "x10")+f" {cost*n} {unit}"
+                    self.ui_button(pygame.Rect(r.x+10+col*160,y,156,42), label,
+                                   lambda i=i,n=n,cur=cur:self.open_capsules(i,n,cur),
+                                   self.sv[cur]>=cost*n,FONT_S)
 
     def amber_scene(self, c):
         """Bola d'ambre que el fibló esquerda a cada clic. Torna True quan ja és trencada."""
@@ -7308,7 +7322,7 @@ class GameUI:
             c["hit_t"] = it - th[c["hits"] - 1] if c["hits"] else 9.9
             c["bt"] = it - 0.5 if it >= 0.5 else None
             self.amber_scene(c)
-            txt("Càpsula %d/%d" % (c["idx"] + 1, n), W // 2, 30, FONT_M, C_GOLD, center=True)
+            txt("Bola d'ambre %d/%d" % (c["idx"] + 1, n), W // 2, 30, FONT_M, C_GOLD, center=True)
             if it >= 0.75:
                 key, res = c["results"][c["idx"]]
                 self.draw_reveal_card(key, res, "Següent (%d/%d)" % (c["idx"] + 1, n) if c["idx"] + 1 < n else "Veure el resum",self.cap_next,c.get("fragment_gains",[0]*n)[c["idx"]])
@@ -7360,7 +7374,7 @@ class GameUI:
             ("Dany total de les abelles", f"{int(st.get('dmg', 0))}"),
             ("Trompa disparada", f"{st['cannons']} cops"),
             ("Millores fetes", f"{st['upgrades']}"),
-            ("Càpsules obertes", f"{st['capsules']}"),
+            ("Boles d'ambre obertes", f"{st['capsules']}"),
             ("Abelles col·leccionades", f"{len(self.sv['owned'])}/{len(BEE_UNITS)}"),
             ("Bestiari", f"{len(self.sv['seen'])}/{len(bestiary_order())}"),
             ("Rècord supervivència", "%d:%02d  (%d enemics)" % (int(self.sv.get("surv_best", 0)) // 60, int(self.sv.get("surv_best", 0)) % 60, self.sv.get("surv_kills", 0))),
@@ -9579,8 +9593,15 @@ class Game(GameUI):
         self.newbee = (key, back)
         self.go("newbee")
 
-    def open_capsules(self, ci, n):
-        cur, cost = CAPSULES[ci]["cost"]
+    def open_capsules(self, ci, n, currency=None):
+        if ci not in AMBER_ORDER or n not in (1,10):
+            return
+        cap = CAPSULES[ci]
+        costs=dict([cap["cost"]]+([cap["alternate"]] if "alternate" in cap else []))
+        cur=cap["cost"][0] if currency is None else currency
+        if cur not in costs:
+            return
+        cost=costs[cur]
         if self.sv[cur] < cost * n:
             self.say("No en tens prou per obrir-la.")
             return
@@ -9592,7 +9613,7 @@ class Game(GameUI):
             fragment_gains.append(self.sv["frag"]-before)
         discoveries=[];dust=0
         for _ in range(n):
-            found,earned=relics.roll(self.sv,"royal" if ci else "amber")
+            found,earned=relics.roll(self.sv,cap["relic_source"])
             discoveries.extend(found);dust+=earned
         self.daily_add("capsules", n)
         shards = [(random.uniform(0, math.tau), random.uniform(120, 420), random.uniform(10, 26), random.uniform(-4, 4))
