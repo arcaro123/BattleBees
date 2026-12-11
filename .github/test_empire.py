@@ -9,7 +9,24 @@ g=B.Game(headless=True)
 assert len(E.LEVELS)==20 and [x[0] for x in E.LEVELS]==list(range(31,51))
 assert len(E.BEE_PLAN)==10 and len(set(x[0] for x in E.BEE_PLAN))==10
 assert not E.enter(g)
-g.sv["progress"]=30;g._go("base")
+g.sv["progress"]=30;assert not E.can_enter(g.sv)
+assert len(B.STAGES)==40 and len(B.STAGE_REWARD)==40
+for i in range(30,40):
+    g.start(i)
+    assert g.stage["empire_level"]==i+1
+    assert all(k in B.ENEMIES for k in B.stage_enemy_ids(g.stage))
+    for _ in range(10):g.update(B.STEP)
+    g.draw()
+for i in (34,39):
+    g.start(i);g.time=45;g.update_level(B.STEP);b=g.empire_boss_unit
+    assert b and b.hp>0
+    g.enemy_base.hp=0;g.update(B.STEP)
+    assert g.state=="play" and g.enemy_base.hp==1
+    b.hp=b.max*.25;E.tick_boss(g,.1,vars(B));assert b.empire_phase==3
+    b.hp=0;g.enemy_base.hp=0;g.update(B.STEP)
+    assert g.state=="win"
+g.after_result();assert g.state=="ant_base" and E.profile(g)["food"]==600
+E.leave(g);g._go("base")
 before=copy.deepcopy({k:v for k,v in g.sv.items() if k!="empire"})
 assert E.enter(g) and g.state=="ant_base"
 assert E.recruit(g,"fire") and not E.recruit(g,"fire")
