@@ -737,3 +737,6 @@ for _row in _EMPIRE_BEES:
     LABELS[_row[1]]=_row[2]
     LABELS[_row[15]]=_row[16]
 for _key,_label in _EMPIRE_STYLES.items():LABELS[_label]=_EMPIRE_EN_STYLES[_key]
+
+from empire_bees import BRANCH_TRANSLATIONS
+LABELS.update(BRANCH_TRANSLATIONS)
