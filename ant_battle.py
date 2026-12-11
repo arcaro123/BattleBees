@@ -59,8 +59,12 @@ class Unit:
     lane:int=0
 
 class Battle:
-    def __init__(self,p,level,ants):
-        self.level=level;self.spec=MISSIONS[level];self.deck=tuple(p["deck"]);self.owned=dict(p["owned"])
+    def __init__(self,p,level,ants,challenge=False):
+        self.level=level;self.spec=dict(MISSIONS[level]);self.challenge=challenge;self.deck=tuple(p["deck"]);self.owned=dict(p["owned"])
+        if challenge:
+            self.spec["spawns"]=tuple((k,t,max(4,interval*.8)) for k,t,interval in self.spec["spawns"])
+            self.spec["enemy_hp"]*=1.35
+            if self.spec.get("objective")=="defend":self.spec["goal"]+=45
         self.research=dict(p.get("research",{}));self.rooms=dict(p["rooms"]);self.ants=ants
         self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))
         self.hp=self.maxhp;self.enemy_maxhp=self.enemy_hp=float(self.spec["enemy_hp"])
@@ -103,6 +107,7 @@ class Battle:
         self.medic_cd=38.;return True
     def spawn_enemy(self,key):
         _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
+        if self.challenge:hp*=1.35;atk*=1.22
         u=Unit(key,1,RIGHT-65,hp,hp,atk,speed,rng,interval,radius,lane=len(self.units)%3)
         self.units.append(u);return u
     def hit(self,u,t,amount):
@@ -113,6 +118,7 @@ class Battle:
         if t.side==0 and t.key=="guard":amount*=.88
         t.hp=max(0.,t.hp-amount);t.flash=.12
         self.effects.append((t.x,t.lane,.22,u.side))
+        if len(self.effects)>96:del self.effects[:-96]
         if t.hp<=0 and t.side==1:
             self.kills+=1;self.food=min(self.maxfood,self.food+15)
             if self.objective=="rescue" and t.key=="corrupt_worker":self.rescued+=1
@@ -244,6 +250,11 @@ def start(g,level,empire):
     if g.sv["empire"]["faction"]!="ants" or level not in MISSIONS or level>41+p["progress"] or not p["deck"]:return False
     g.ant_battle=Battle(p,level,empire.ANTS);g._go("ant_battle");return True
 
+def begin_challenge(g,level,empire):
+    p=empire.profile(g)
+    if g.sv["empire"]["faction"]!="ants" or p["progress"]<10 or level not in (43,49,50):return False
+    g.ant_battle=Battle(p,level,empire.ANTS,True);g._go("ant_battle");return True
+
 def begin(g,level,empire):
     p=empire.profile(g)
     if level not in MISSIONS or level>41+p["progress"] or g.sv["empire"]["faction"]!="ants":return False
@@ -268,9 +279,14 @@ def finish(g,empire):
     if getattr(b,"recorded",False) or b.outcome is None:return
     b.recorded=True;p=empire.profile(g)
     stats=p["stats"];stats["wins" if b.outcome else "losses"]+=1;stats["kills"]+=b.kills
-    first=b.outcome and p["progress"]==b.level-41
+    first=b.outcome and not b.challenge and p["progress"]==b.level-41
     reward=b.spec["reward"] if first else b.spec["reward"]//3 if b.outcome else min(60,b.kills*5)
     crystals=b.spec["crystals"] if first else 0
+    if b.challenge and b.outcome:
+        key=str(b.level)
+        if key not in p["challenges"]:
+            p["challenges"].append(key);reward=b.spec["reward"];crystals=b.spec["crystals"]
+        else:reward=b.spec["reward"]//2
     p["food"]+=reward;p["crystals"]+=crystals
     if first:p["progress"]=min(10,p["progress"]+1)
     b.reward=reward;b.crystals=crystals;b.first=first
@@ -302,7 +318,7 @@ def key(g,k,empire):
 def proceed(g,empire):
     b=g.ant_battle
     if b.outcome and b.first:story(g,b.level,"after",lambda:g._go("ant_campaign"))
-    else:g._go("ant_campaign")
+    else:g._go("ant_challenges" if b.challenge else "ant_campaign")
 
 _CACHE={}
 def surface(n,key,i):
@@ -381,7 +397,7 @@ def draw(g,n,empire):
         txt(L(*messages[b.notice]),540,130,S,gold,center=True)
     pygame.draw.rect(screen,(49,36,33),(0,0,1080,54));pygame.draw.rect(screen,(49,36,33),(0,440,1080,100))
     txt("FORMICÀRIA",20,10,M,gold)
-    tf(f"{b.level}. "+L(*b.spec["name"]),540,16,460,(M,F),fg,center=True)
+    tf((L("Repte · ","Challenge · ") if b.challenge else "")+f"{b.level}. "+L(*b.spec["name"]),540,16,460,(M,F),fg,center=True)
     txt(f"{int(b.time)//60}:{int(b.time)%60:02}",1057,17,F,fg,right=True)
     btn((815,6,70,42),f"x{b.speed}",f"x{b.speed}",lambda:setattr(b,"speed",1 if b.speed==2 else 2))
     btn((892,6,95,42),"Pausa","Pause",lambda:setattr(b,"pause",not b.pause))
@@ -409,4 +425,4 @@ def draw(g,n,empire):
         else:
             txt(L("PAUSA","PAUSED"),540,153,B,gold,center=True)
             btn((340,237,400,60),"Continua","Resume",lambda:setattr(b,"pause",False))
-            btn((340,310,400,60),"Abandona la batalla","Leave battle",lambda:g._go("ant_campaign"))
+            btn((340,310,400,60),"Abandona la batalla","Leave battle",lambda:g._go("ant_challenges" if b.challenge else "ant_campaign"))
