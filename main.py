@@ -4356,33 +4356,33 @@ STAGES = [
          hazard=dict(kind="ice", every=8, count=2, dmg=215),
          spawns=[("frostbeetle", 5, 10, 99), ("moth", 10, 9, 99), ("stag", 28, 22, 99)],
          events=[dict(t=70, units=[("swallow", 1)], msg="ALERTA: Oreneta!"), dict(t=130, units=[("swallow", 2)], msg="Dues orenetes!")]),
-    dict(name="24. EL NIU DE LA VESPA REINA", diff=24, rec=15, par=420, base_hp=105303, mult=9.48, amult=3.26, cap=10,
+    dict(name="24. EL NIU DE LA VESPA REINA", diff=24, rec=15, par=420, base_hp=78000, mult=7.1, amult=2.85, cap=9,
          boss=True, cat_hp=6000, bg="bg_lair", base="base_queen_0", base_off=0, amb="dust", clouds=False,
-         spawns=[("wasp", 6, 13, 99), ("stag", 16, 26, 99), ("hornet", 35, 30, 99), ("hornet_guard", 70, 55, 99)],
+         spawns=[("wasp", 8, 17, 99), ("stag", 22, 32, 99), ("hornet", 45, 37, 99), ("hornet_guard", 85, 66, 99)],
          events=[]),
-    dict(name="25. La Colònia Obscura", diff=25, rec=15, par=500, base_hp=84000, mult=10.80, amult=3.92, cap=13, boss=False,
+    dict(name="25. La Colònia Obscura", diff=25, rec=15, par=500, base_hp=68000, mult=7.0, amult=3.20, cap=11, boss=False,
          cat_hp=6500, bg="bg_cave", base="base_crystal", base_off=14, amb="spores", clouds=False,
          hazard=dict(kind="rock", every=9, count=2, dmg=230),
          spawns=[("ghost_wasp", 4, 7, 99), ("bat", 6, 9, 99), ("widow", 12, 12, 99)],
          events=[dict(t=70, units=[("royal_spawn", 1)], msg="ALERTA: Cria Reial!")]),
-    dict(name="26. El Cementiri Espectral", diff=26, rec=15, par=500, base_hp=72481, mult=9.22, amult=3.79, cap=13, boss=False,
+    dict(name="26. El Cementiri Espectral", diff=26, rec=15, par=500, base_hp=69000, mult=7.2, amult=3.30, cap=11, boss=False,
          cat_hp=6500, bg="bg_graveyard", base="base_crypt", base_off=8, amb="fireflies", clouds=False, night=True,
          hazard=dict(kind="lightning", every=8, count=2, dmg=235),
          spawns=[("ghost_wasp", 4, 6, 99), ("firefly", 8, 9, 99), ("moth", 14, 11, 99)],
          events=[dict(t=80, units=[("royal_spawn", 1)], msg="ALERTA: Cria Reial!"),
                  dict(t=150, units=[("royal_spawn", 2)], msg="Dues cries reials!")]),
-    dict(name="27. La Selva Reial", diff=27, rec=15, par=520, base_hp=118080, mult=14.88, amult=4.68, cap=13, boss=False,
+    dict(name="27. La Selva Reial", diff=27, rec=15, par=520, base_hp=76000, mult=7.8, amult=3.45, cap=12, boss=False,
          cat_hp=7000, bg="bg_jungle", base="base_tiki", base_off=6, amb="fireflies", clouds=False,
          hazard=dict(kind="lightning", every=8, count=2, dmg=240),
          spawns=[("frog", 5, 9, 99), ("mantis", 12, 13, 99), ("ghost_wasp", 8, 8, 99)],
          events=[dict(t=90, units=[("royal_spawn", 2)], msg="Dues cries reials!")]),
-    dict(name="28. Les Cavernes Fosques", diff=28, rec=15, par=520, base_hp=82368, mult=10.30, amult=4.20, cap=13, boss=False,
+    dict(name="28. Les Cavernes Fosques", diff=28, rec=15, par=520, base_hp=78000, mult=8.0, amult=3.55, cap=12, boss=False,
          cat_hp=7000, bg="bg_mine", base="base_mine", base_off=6, amb="dust", clouds=False,
          hazard=dict(kind="rock", every=8, count=2, dmg=240),
          spawns=[("centipede", 6, 14, 99), ("scorpion", 10, 12, 99), ("ghost_wasp", 5, 7, 99)],
          events=[dict(t=70, units=[("royal_spawn", 1)], msg="ALERTA: Cria Reial!"),
                  dict(t=150, units=[("royal_spawn", 2)], msg="Dues cries reials!")]),
-    dict(name="29. El Volcà de la Cria", diff=29, rec=15, par=540, base_hp=58036, mult=7.20, amult=3.84, cap=13, boss=False,
+    dict(name="29. El Volcà de la Cria", diff=29, rec=15, par=540, base_hp=65000, mult=7.4, amult=3.65, cap=12, boss=False,
          cat_hp=7500, bg="bg_volcano", base="base_volcano", base_off=10, amb="embers", clouds=False,
          hazard=dict(kind="lava", every=7, count=2, dmg=245),
          spawns=[("fireant", 3, 4, 99), ("hornet", 25, 24, 99), ("ghost_wasp", 6, 7, 99)],
@@ -4708,7 +4708,7 @@ LEVEL_DIALOGUES = {
     28: ["La seva energia no para d’augmentar. Preparem-nos per enfrontar-nos a la seva forma evolucionada."],
     29: ["Aquest és el Tron de la Cria Reial. Porta tot el que tinguis, guardiana!",
          "Noto una energia terrible aquí dins... no entris amb el rusc desprotegit."],
-    23: ["Aquest és el niu de la Vespa Reina... Si perdem, el seu poder esborrarà la llum de les abelles que lluitin.",
+    23: ["Aquest és el niu de la Vespa Reina... Si perdem, pot capturar una de les nostres guardianes.",
          "Si caiem, podem pagar 30 de pol·len per continuar. Tu pots, guardiana!"],
 }
 INTRO_SCENES = [
@@ -4734,8 +4734,8 @@ WIN_SCENES = [
     (4.0, "", dict(snd="win")),
 ]
 LOSE_SCENES = [
-    (6.0, "La Vespa Reina va riure mentre el Gran Rusc s'enfonsava en la foscor.", dict(snd="lose")),
-    (8.0, "El seu poder va esborrar la llum de les abelles que van lluitar: van perdre tots els nivells i van quedar captives.", dict(snd="roar")),
+    (6.0, "La Vespa Reina va riure mentre el Gran Rusc retrocedia en la foscor.", dict(snd="lose")),
+    (8.0, "La Vespa Reina va capturar una de les guardianes. Les altres van tornar al rusc amb el seu entrenament intacte.", dict(snd="roar")),
     (8.0, "Però la Flor no es va rendir. Per rescatar-les hauràs de derrotar enemics: cada abella necessita el seu nombre. Mira el botó Rescat del menú.", dict(snd="levelup")),
 ]
 FINALE_SCENES = [
@@ -10561,21 +10561,21 @@ class Game(GameUI):
                 self.banner_say(("", "FASE 2: LA REINA S'ENFURISMA!", "FASE 3: FÚRIA FINAL!")[ph], "roar")
                 self.add_shake(0.5)
                 self.flash = 0.3
-                self.spawn_group([("wasp", 3 + 2 * ph)])
+                self.spawn_group([("wasp", min(2 + ph,max(0,st["cap"]-len(self.enemies))))])
             b = self.boss_t
             b["barrage"] -= dt
             if b["barrage"] <= 0:
-                b["barrage"] = (15.0, 11.0, 8.0)[ph]
-                self.barrage((3, 4, 7)[ph], (100, 125, 150)[ph])
+                b["barrage"] = (18.0, 14.0, 11.0)[ph]
+                self.barrage((2, 3, 4)[ph], (90, 110, 135)[ph])
             b["spawn"] -= dt
             if b["spawn"] <= 0:
-                b["spawn"] = (18.0, 14.0, 10.0)[ph]
-                self.spawn_group([("wasp", (2, 3, 4)[ph])])
+                b["spawn"] = (22.0, 18.0, 14.0)[ph]
+                self.spawn_group([("wasp", min((1, 2, 3)[ph],max(0,st["cap"]-len(self.enemies))))])
             if ph >= 1:
                 b["guard"] -= dt
                 if b["guard"] <= 0:
-                    b["guard"] = 40.0 if ph == 1 else 28.0
-                    self.spawn_group([("hornet_guard", 1)] + ([("wasp", 3)] if ph == 2 else []))
+                    b["guard"] = 48.0 if ph == 1 else 36.0
+                    if len(self.enemies)<st["cap"]:self.spawn_group([("hornet_guard", 1)])
         for m in self.haz:
             m["t"] -= dt
         for m in [m for m in self.haz if m["t"] <= 0]:
@@ -10691,8 +10691,9 @@ class Game(GameUI):
             self.save()
 
     def capture_deck(self):
-        """Derrota final: les abelles que han lluitat perden tots els nivells i queden captives."""
-        keys = [d["key"] for d in self.deck]
+        """A defeat captures one trained bee, not the entire accumulated collection."""
+        eligible=[d["key"] for d in self.deck if d["key"] in self.sv["owned"] and d["key"]!="honey"]
+        keys=sorted(eligible,key=lambda k:self.sv["owned"][k],reverse=True)[:1] if len(self.sv["owned"])>1 else []
         self.captured_now = list(keys)
         for k in keys:
             if k in self.sv["owned"]:
@@ -11064,7 +11065,7 @@ class Game(GameUI):
         elif self.enemy_base.hp <= 0 and not self.stage.get("survival") and not self.stage.get("defense") and not self.stage.get("hunt_goal"):
             self.finish(True)
         elif self.cat_base.hp <= 0:
-            if not self.headless and self.continues < CONT_MAX:
+            if (not self.headless or getattr(self,"simulate_continues",False)) and self.continues < CONT_MAX:
                 self.cont_prompt = True
                 sfx("lose")
             else:
