@@ -12,7 +12,7 @@ import ant_roster
 PREVIEW=False  # Formicaria unlocks after the level 40 story battle.
 CHAPTERS=(
 ("Sota la superfície","Below the surface",(
-("La llavor negra","The black seed"),("El túnel prohibit","The forbidden tunnel"),
+("El rastre de l’ou","The egg’s trail"),("El túnel prohibit","The forbidden tunnel"),
 ("La cova bioluminescent","The glowing cavern"),("El llac subterrani","The underground lake"),
 ("El Guardià de les Profunditats","Guardian of the depths"))),
 ("La civilització perduda","The lost civilization",(
@@ -177,7 +177,7 @@ ENEMY_PLAN={
     "empire_acid":("ant","Formiga d'àcid","Acid ant",dict(hp=480,atk=34,range=145,ranged=True,style="orb",proj="proj_orb",reward=54,scale=1.18)),
     "empire_sentinel":("stag","Sentinella de cristall","Crystal sentinel",dict(hp=2300,atk=48,speed=28,r=35,reward=150,scale=1.20)),
     "empire_depth":("rhino","Guardià de les Profunditats","Guardian of the depths",dict(hp=11500,atk=82,speed=30,range=42,r=62,reward=900,scale=1.55)),
-    "empire_queen":("ant","Reina de Formicària","Queen of Formicaria",dict(hp=8500,atk=65,speed=24,range=45,r=65,atkcd=2.6,kb=3,style="slam",reward=1200,scale=2.65)),
+    "empire_queen":("ant","Reina de Formicària","Queen of Formicaria",dict(hp=6000,atk=65,speed=24,range=45,r=65,atkcd=2.6,kb=3,style="slam",reward=1200,scale=2.65)),
 }
 def enemy_definitions(existing):
     return {key:dict(existing[src],name=ca)|overrides|{"sprite":key,"scale":1.55 if key in ("empire_depth","empire_queen") else 1.0} for key,(src,ca,en,overrides) in ENEMY_PLAN.items()}
@@ -232,6 +232,7 @@ def make_campaign():
             st.update(defense=150,defense_pool=["frog","dragonfly","empire_spore"],base_hp=10**9,spawns=[])
         if num==39:st.update(hunt_goal=45,defense_pool=["empire_acid","empire_runner","empire_sentinel"],base_hp=10**9)
         if num in (35,40):st["empire_boss"]="empire_depth" if num==35 else "empire_queen"
+        if num==40:st["base_hp"]=64000;st["par"]=900
         out.append(st)
     return out
 
@@ -247,7 +248,21 @@ def tick_boss(g,dt,n):
         b.empire_atk=b.d["atk"];b.empire_speed=b.d["speed"]
         g.banner_say("ALERTA: "+b.d["name"],"roar")
         return
-    if b.hp<=0:return
+    if b.hp<=0:
+        if g.stage.get("empire_level")==40 and not g.empire_royal_started:
+            g.empire_royal_started=True
+            for timer in g.spawn:timer["n"]=99
+            g.ev_done.update(range(len(g.stage["events"])))
+            g.spawn_enemy("royal_butterfly");u=g.enemies[-1]
+            u.d.update(name="Veritable Cria Reial",atk=64*g.stage["amult"],atkcd=2.1,range=95,hover=18,speed=30)
+            u.max=u.hp=6900*g.stage["mult"]
+            u.empire_phase=1;u.empire_timer=10.;u.empire_windup=0.
+            u.empire_atk=u.d["atk"];u.empire_speed=u.d["speed"]
+            g.empire_boss_unit=u
+            g.banner_say("HA ECLOSIONAT LA VERITABLE CRIA REIAL!","roar")
+            g.spawn_fx("fx_ring_big",u.x,n["GROUND"]+8,fps=12);g.add_shake(.5)
+        return
+    if getattr(g,"empire_royal_started",False):key="royal_butterfly"
     phase=1+int(b.hp/b.max<=.66)+int(b.hp/b.max<=.33)
     if phase>b.empire_phase:
         b.empire_phase=phase
@@ -274,7 +289,7 @@ def tick_boss(g,dt,n):
             g.banner_say("REFORÇOS IMPERIALS!" if key=="empire_queen" else "ONADA DE CRISTALL!","warn")
 def boss_pending(g):
     b=getattr(g,"empire_boss_unit",None)
-    return bool(g.stage.get("empire_boss")) and (b is None or b.hp>0)
+    return bool(g.stage.get("empire_boss")) and (b is None or b.hp>0 or (g.stage.get("empire_level")==40 and not getattr(g,"empire_royal_started",False)))
 
 def on_spawn(g,u,n):
     if g.stage.get("empire_level")==32 and u.d.get("id")=="empire_burrower":
