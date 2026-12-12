@@ -68,8 +68,13 @@ def render_bases(n,key):
     spec=specs(n)[key]
     size=(124,92) if n["empire_bees"].DATA[key][3]=="legend" else (100,76)
     frames=[]
-    for i in range(8):
-        im=n["bee"](spec,i).convert("RGBA")
+    previous={k:n[k] for k in ("F","PIX","DITH","RAMP_N")}
+    try:
+        n.update(F=1.,PIX=1,DITH=.2,RAMP_N=9)
+        originals=n["crop_union"]([n["pad"](n["hard"](n["bee"](spec,i))) for i in range(8)])
+    finally:n.update(previous)
+    for im in originals:
+        im=im.convert("RGBA")
         # Keep the entire anatomical animation, including wing tips and attack pose.
         scale=min(size[0]/im.width,size[1]/im.height)
         im=im.resize((max(1,round(im.width*scale)),max(1,round(im.height*scale))),Image.Resampling.NEAREST)
