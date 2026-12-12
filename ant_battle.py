@@ -76,10 +76,12 @@ class Battle:
         if difficulty:
             self.spec["spawns"]=tuple((k,max(2,t*(1-.055*difficulty)),max(4,interval*(1-.043*difficulty))) for k,t,interval in self.spec["spawns"])
             if self.spec.get("objective")!="defend":self.spec["enemy_hp"]*=1+.065*difficulty
-        if 43<=level<=46:
+        if level in (43,44,46):
             self.enemy_scale*=1.08;self.enemy_attack*=1.05
             self.spec["spawns"]=tuple((k,t,max(4,interval*.93)) for k,t,interval in self.spec["spawns"])
             if level in (43,44,46):self.spec["enemy_hp"]*=1.08
+        if level==45:
+            self.enemy_scale*=.96;self.enemy_attack*=.94
         if level in (50,53):
             # Final boss is the main obstacle; normal waves must not overwhelm the army.
             self.enemy_scale=1.15 if level==50 else 1.65;self.enemy_attack=1.10 if level==50 else 1.45
@@ -157,6 +159,7 @@ class Battle:
         else:
             hp*=self.enemy_scale;atk*=self.enemy_attack
             if key=="corrupt_queen":hp*=1.35
+        if key=="corrupt_queen" and not self.survival and self.level==45:hp*=.95;atk*=.97
         if self.challenge:hp*=1.35;atk*=1.22
         u=Unit(key,1,RIGHT-65,hp,hp,atk,speed,rng,interval,radius,lane=len(self.units)%3)
         self.units.append(u);return u
@@ -236,7 +239,9 @@ class Battle:
             if remaining<self.progress_best-.015:
                 self.progress_best=remaining;self.progress_time=self.time
             stalled=max(0.,self.time-self.progress_time-80.)
-            self.siege_bonus=min(.90,stalled/130.)
+            # Long sieges accelerate gradually, even if a small amount of damage was dealt recently.
+            sustained=max(0.,self.time-180.)/420.
+            self.siege_bonus=min(1.10,stalled/130.+min(.60,sustained))
             if self.siege_bonus>0 and self.time-self.progress_time-dt<=80.:self.announce("pressure")
         if self.objective=="roots":
             self.wave_timer-=dt
@@ -340,7 +345,10 @@ class Battle:
         self.visuals=[(k,x,l,y,t-dt) for k,x,l,y,t in self.visuals if t>dt]
         for j,(key,start,interval) in enumerate(self.spec["spawns"]):
             if self.time>=self.timers[j] and sum(a.side==1 and a.hp>0 for a in self.units)<9:
-                self.spawn_enemy(key);self.timers[j]=self.time+interval
+                self.spawn_enemy(key)
+                # Relieve prolonged campaign stalemates without altering early waves or defense.
+                relief=1.+min(.9,max(0.,self.time-180.)/260.) if self.objective in ("siege","nodes","roots","alliance","boss") else 1.
+                self.timers[j]=self.time+interval*relief
         if self.survival:self.update_survival(dt)
         else:self.update_objective(dt)
         for u in tuple(self.units):
