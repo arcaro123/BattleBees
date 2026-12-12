@@ -16,7 +16,6 @@ GROUPS={
  ("Relíquies","Relics","relics","Poders i conjunts","Powers and sets")]),
  "hive_menu":("El Gran Rusc","The Great Hive",[
  ("Millores del rusc","Hive upgrades","hive","Trompa i habilitats","Horn and abilities"),
- ("Rusc viu","Living hive","living_hive","Obreres i cambres","Workers and rooms"),
  ("Laboratori","Laboratory","laboratory","Investigació genètica","Genetic research")]),
  "market_menu":("Mercat i missions","Market and quests",[
  ("Missions","Quests","missions","Objectius i recompenses","Goals and rewards"),
@@ -70,7 +69,7 @@ def draw_base(g,n):
     groups=[
      ("battle_menu",L("Jugar","Play"),L("Campanya, infinit i conquesta","Campaign, endless and conquest"),lambda x,y:n["draw_star"](x,y,18,True)),
      ("army_menu",L("Abelles i equip","Bees and deck"),L("Taller, mítiques i relíquies","Workshop, mythics and relics"),lambda x,y:bee_icon(g,n,x,y)),
-     ("hive_menu",L("El Gran Rusc","The Great Hive"),L("Millores, obreres i laboratori","Upgrades, workers and lab"),lambda x,y:n["draw_house"](x,y,20)),
+     ("hive_menu",L("Rusc","Hive"),L("Millores i laboratori","Upgrades and lab"),lambda x,y:n["draw_house"](x,y,20)),
      ("market_menu",L("Mercat i missions","Market and quests"),L("Botiga, boles d'ambre i recompenses","Shop, amber balls and rewards"),lambda x,y:n["draw_stall"](x,y,21)),
     ]
     for i,(state,title,desc,icon) in enumerate(groups):
