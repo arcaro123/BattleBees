@@ -68,7 +68,7 @@ CHAMBERS={
 def defaults():
     return dict(evo={},mut={},pity={k:0 for k in CAPSULES},fragments=0,
                 living=dict(rooms={k:0 for k in CHAMBERS},food=0.,crystals=0.,last=0.),
-                daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},stars={},
+                daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},weekly={"date":"","wins":0,"kills":0,"claimed":[]},presets=[[],[],[]],exchange={"date":"","used":[0,0,0]},stars={},
                 best_times={},eggs_opened=0,relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
 def normalize(p,old=None):
     raw=old if isinstance(old,dict) else p
@@ -102,6 +102,20 @@ def normalize(p,old=None):
         for k in ("wins","kills"):
             if isinstance(daily.get(k),int):d["daily"][k]=max(0,daily[k])
         if isinstance(daily.get("claimed"),list):d["daily"]["claimed"]=[k for k in ("wins","kills") if k in daily["claimed"]]
+    weekly=raw.get("weekly")
+    if isinstance(weekly,dict):
+        if isinstance(weekly.get("date"),str):d["weekly"]["date"]=weekly["date"][:10]
+        for k in ("wins","kills"):
+            if isinstance(weekly.get(k),int):d["weekly"][k]=max(0,weekly[k])
+        if isinstance(weekly.get("claimed"),list):d["weekly"]["claimed"]=[k for k in ("wins","kills") if k in weekly["claimed"]]
+    if isinstance(raw.get("presets"),list):
+        for i,deck in enumerate(raw["presets"][:3]):
+            if isinstance(deck,list):d["presets"][i]=list(dict.fromkeys(k for k in deck if isinstance(k,str) and k in p["owned"]))[:6 if raw.get("slot6") is True and p["progress"]>=3 else 5]
+    ex=raw.get("exchange")
+    if isinstance(ex,dict) and isinstance(ex.get("date"),str) and isinstance(ex.get("used"),list):
+        d["exchange"]["date"]=ex["date"][:10]
+        for i,v in enumerate(ex["used"][:3]):
+            if isinstance(v,int):d["exchange"]["used"][i]=max(0,min((3,2,1)[i],v))
     for k in ("stars","best_times"):
         group=raw.get(k)
         if isinstance(group,dict):
@@ -147,6 +161,7 @@ def daily_claim(p,k,today=None):
     return True
 def record_battle(p,b):
     d=day(p);d["kills"]+=b.kills;d["wins"]+=int(bool(b.outcome))
+    w=week(p);w["kills"]+=b.kills;w["wins"]+=int(bool(b.outcome))
     seen=set(p["seen_enemies"])|getattr(b,"seen",set());p["seen_enemies"]=[k for k in ENEMY_NAMES if k in seen]
     if b.outcome and not b.challenge:
         reward={45:"queen_seal",50:"origin_heart"}.get(b.level)
@@ -215,7 +230,7 @@ def record_survival(p,b):
     food=int(b.time//3)+12*b.kills+300*b.survival_bosses
     crystals=3*b.survival_bosses
     p["food"]+=food;p["crystals"]+=crystals
-    daily=day(p);daily["kills"]+=b.kills
+    daily=day(p);daily["kills"]+=b.kills;week(p)["kills"]+=b.kills
     seen=set(p["seen_enemies"])|getattr(b,"seen",set());p["seen_enemies"]=[k for k in ENEMY_NAMES if k in seen]
     if b.survival_bosses and "guardian" not in p["relics"]:p["relics"].append("guardian");p["relics"]=[k for k in RELICS if k in p["relics"]]
     return food,crystals
@@ -258,3 +273,45 @@ def relic_bonuses(p):
 def choose_skin(p,k):
     if k not in SKINS or p["progress"]<SKINS[k][3] or p["skin"]==k:return False
     p["skin"]=k;return True
+
+WEEKLY={"wins":(8,900,8),"kills":(180,700,10)}
+EXCHANGES=((3,300,3),(10,1100,2),(30,3600,1))
+CRAFT={"common":10,"rare":25,"legend":60}
+def week(p,today=None):
+    today=today or datetime.date.today()
+    monday=(today-datetime.timedelta(days=today.weekday())).isoformat()
+    d=p["weekly"]
+    if d["date"]<monday:d.update(date=monday,wins=0,kills=0,claimed=[])
+    return d
+def weekly_claim(p,k):
+    d=week(p)
+    if k not in WEEKLY or k in d["claimed"]:return False
+    goal,f,c=WEEKLY[k]
+    if d[k]<goal:return False
+    d["claimed"].append(k);p["food"]+=f;p["crystals"]+=c;return True
+def exchange_state(p):
+    d=p["exchange"];today=datetime.date.today().isoformat()
+    if d["date"]<today:d.update(date=today,used=[0,0,0])
+    return d
+def exchange(p,i):
+    if i not in range(3):return False
+    d=exchange_state(p);cost,food,limit=EXCHANGES[i]
+    if d["used"][i]>=limit or p["crystals"]<cost:return False
+    p["crystals"]-=cost;p["food"]+=food;d["used"][i]+=1;return True
+def craft(p,rarity):
+    if rarity not in CRAFT or p["fragments"]<CRAFT[rarity]:return False
+    keys=[k for k in RARITY if RARITY[k]==rarity and p["owned"].get(k,0)<15]
+    if not keys:return False
+    k=random.choice(keys);p["fragments"]-=CRAFT[rarity]
+    if not p["owned"].get(k):p["stats"]["recruited"]+=1
+    p["owned"][k]=p["owned"].get(k,0)+1;return True
+def preset(p,i,load=False):
+    if i not in range(3):return False
+    if load:
+        keys=[k for k in p["presets"][i] if k in p["owned"]][:6 if p["slot6"] else 5]
+        if not keys:return False
+        p["deck"]=keys[:]
+    else:p["presets"][i]=p["deck"][:]
+    return True
+def balanced(p,ants):
+    return len({ants[k][2] for k in p["deck"] if k in ants})>=3
