@@ -87,8 +87,8 @@ class Battle:
             self.spec.update(hp=3100,enemy_hp=10**9,food=180,spawns=(),objective="survive",goal=0,name=("Supervivència infinita","Endless survival"))
             self.enemy_scale=self.enemy_attack=.65
         self.research=dict(p.get("research",{}));self.rooms=dict(p["rooms"]);self.ants=ants
-        self.evo=dict(p.get("evo",{}));self.mut=dict(p.get("mut",{}));self.living=dict(p.get("living",{}).get("rooms",{}));self.items=P.selected_items(p)
-        self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))*(1+.04*self.living.get("armory",0))*(1.10 if "walls" in self.items else 1.)
+        self.evo=dict(p.get("evo",{}));self.mut=dict(p.get("mut",{}));self.living=dict(p.get("living",{}).get("rooms",{}));self.items=P.selected_items(p);self.relics=P.relic_bonuses(p);self.skin=p.get("skin","earth");self.seen=set()
+        self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))*(1+.04*self.living.get("armory",0))*(1.10 if "walls" in self.items else 1.)*(1+self.relics.get("hp",0.))
         self.hp=self.maxhp;self.enemy_maxhp=self.enemy_hp=float(self.spec["enemy_hp"])
         self.wallet=1;self.food=min(self.maxfood,float(self.spec["food"])+(150 if "provisions" in self.items else 0));self.time=0.;self.cds=[0.]*len(self.deck)
         self.units=[];self.timers=[v[1] for v in self.spec["spawns"]];self.kills=0;self.deployed=0
@@ -104,7 +104,7 @@ class Battle:
     @property
     def maxfood(self):return 300+90*(self.wallet-1)+35*(self.rooms["storage"]-1)
     @property
-    def income(self):return 13+4*(self.wallet-1)+.5*(self.rooms["storage"]-1)+.6*(self.rooms.get("logistics",1)-1)
+    def income(self):return (13+4*(self.wallet-1)+.5*(self.rooms["storage"]-1)+.6*(self.rooms.get("logistics",1)-1))*(1+self.relics.get("income",0.))
     def deploy(self,index):
         if self.outcome is not None or self.pause or not 0<=index<len(self.deck):return False
         key=self.deck[index];cost,cd,speed,rng,interval,radius,skill=SPECS[key]
@@ -112,8 +112,8 @@ class Battle:
         lv=self.owned[key];d=self.ants[key];f=1+.1*(lv-1)
         hp=d[4]*f*(1+.08*self.research.get("armor",0));atk=d[5]*f*(1+.08*self.research.get("force",0))
         a,b,c=P.multipliers({"evo":self.evo,"mut":self.mut},key)
-        hp*=a;atk*=b*(1+.03*self.living.get("training",0))*(1.10 if "pheromones" in self.items else 1.);speed*=c*(1+.05*self.research.get("speed",0))
-        self.food-=cost;self.cds[index]=cd*(1-.025*(self.rooms["nursery"]-1))
+        hp*=a;atk*=b*(1+.03*self.living.get("training",0))*(1.10 if "pheromones" in self.items else 1.)*(1+self.relics.get("attack",0.));speed*=c*(1+.05*self.research.get("speed",0))
+        self.food-=cost;self.cds[index]=cd*(1-.025*(self.rooms["nursery"]-1))*(1-self.relics.get("cd",0.))
         self.units.append(Unit(key,0,LEFT+65,hp,hp,atk,speed,rng,interval,radius,lane=self.deployed%3))
         self.deployed+=1;return True
     def expand_wallet(self):
@@ -130,6 +130,7 @@ class Battle:
         for u in allies:u.hp=min(u.maxhp,u.hp+u.maxhp*(.18+.015*(self.rooms.get("infirmary",1)-1)))
         self.medic_cd=38.;return True
     def spawn_enemy(self,key):
+        self.seen.add(key)
         _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
         if key=="origin":hp*=1.18;atk*=1.05  # five-phase finale, separate from ordinary wave scaling
         else:
@@ -451,7 +452,7 @@ def draw(g,n,empire):
     if b is None:screen.fill((28,27,29));btn((20,490,110,40),"Torna","Back",lambda:g._go("ant_campaign"));return
     # Surface battlefield: distinct colony UI, no bee resources or abilities.
     screen.blit(finale.scenery(b.level),(0,0))
-    im=n["IMG"]["base_empire_36"];screen.blit(im,im.get_rect(midbottom=(LEFT,FLOOR+23)))
+    im=n["IMG"]["base_empire_"+str(P.SKINS.get(b.skin,P.SKINS["earth"])[2])];screen.blit(im,im.get_rect(midbottom=(LEFT,FLOOR+23)))
     enemy=finale.citadel(b.level);screen.blit(enemy,enemy.get_rect(midbottom=(RIGHT,FLOOR+23)))
     bar(20,66,182,12,b.hp/b.maxhp,(97,188,126))
     txt(f"{int(b.hp)}/{int(b.maxhp)}",111,83,S,fg,center=True)
