@@ -87,10 +87,10 @@ class Battle:
             self.spec.update(hp=3100,enemy_hp=10**9,food=180,spawns=(),objective="survive",goal=0,name=("Supervivència infinita","Endless survival"))
             self.enemy_scale=self.enemy_attack=.65
         self.research=dict(p.get("research",{}));self.rooms=dict(p["rooms"]);self.ants=ants
-        self.evo=dict(p.get("evo",{}));self.mut=dict(p.get("mut",{}));self.living=dict(p.get("living",{}).get("rooms",{}))
-        self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))*(1+.04*self.living.get("armory",0))
+        self.evo=dict(p.get("evo",{}));self.mut=dict(p.get("mut",{}));self.living=dict(p.get("living",{}).get("rooms",{}));self.items=P.selected_items(p)
+        self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))*(1+.04*self.living.get("armory",0))*(1.10 if "walls" in self.items else 1.)
         self.hp=self.maxhp;self.enemy_maxhp=self.enemy_hp=float(self.spec["enemy_hp"])
-        self.food=float(self.spec["food"]);self.wallet=1;self.time=0.;self.cds=[0.]*len(self.deck)
+        self.wallet=1;self.food=min(self.maxfood,float(self.spec["food"])+(150 if "provisions" in self.items else 0));self.time=0.;self.cds=[0.]*len(self.deck)
         self.units=[];self.timers=[v[1] for v in self.spec["spawns"]];self.kills=0;self.deployed=0
         self.rally_cd=0.;self.medic_cd=0.;self.rally=0.;self.pause=False;self.speed=1
         self.outcome=None;self.acc=0.;self.effects=[]
@@ -104,7 +104,7 @@ class Battle:
     @property
     def maxfood(self):return 300+90*(self.wallet-1)+35*(self.rooms["storage"]-1)
     @property
-    def income(self):return 13+4*(self.wallet-1)+.5*(self.rooms["storage"]-1)
+    def income(self):return 13+4*(self.wallet-1)+.5*(self.rooms["storage"]-1)+.6*(self.rooms.get("logistics",1)-1)
     def deploy(self,index):
         if self.outcome is not None or self.pause or not 0<=index<len(self.deck):return False
         key=self.deck[index];cost,cd,speed,rng,interval,radius,skill=SPECS[key]
@@ -112,7 +112,7 @@ class Battle:
         lv=self.owned[key];d=self.ants[key];f=1+.1*(lv-1)
         hp=d[4]*f*(1+.08*self.research.get("armor",0));atk=d[5]*f*(1+.08*self.research.get("force",0))
         a,b,c=P.multipliers({"evo":self.evo,"mut":self.mut},key)
-        hp*=a;atk*=b*(1+.03*self.living.get("training",0));speed*=c*(1+.05*self.research.get("speed",0))
+        hp*=a;atk*=b*(1+.03*self.living.get("training",0))*(1.10 if "pheromones" in self.items else 1.);speed*=c*(1+.05*self.research.get("speed",0))
         self.food-=cost;self.cds[index]=cd*(1-.025*(self.rooms["nursery"]-1))
         self.units.append(Unit(key,0,LEFT+65,hp,hp,atk,speed,rng,interval,radius,lane=self.deployed%3))
         self.deployed+=1;return True
@@ -122,12 +122,12 @@ class Battle:
         self.food-=cost;self.wallet+=1;return True
     def command(self):
         if self.pause or self.outcome is not None or self.rally_cd>0:return False
-        self.rally=6.;self.rally_cd=32.;return True
+        self.rally=6.+.4*(self.rooms.get("signal",1)-1);self.rally_cd=32.;return True
     def heal(self):
         if self.pause or self.outcome is not None or self.medic_cd>0:return False
         allies=[u for u in self.units if u.side==0 and u.hp>0]
         if not allies:return False
-        for u in allies:u.hp=min(u.maxhp,u.hp+u.maxhp*.18)
+        for u in allies:u.hp=min(u.maxhp,u.hp+u.maxhp*(.18+.015*(self.rooms.get("infirmary",1)-1)))
         self.medic_cd=38.;return True
     def spawn_enemy(self,key):
         _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
@@ -324,22 +324,22 @@ class Battle:
 
 def start(g,level,empire):
     p=empire.profile(g)
-    if g.sv["empire"]["faction"]!="ants" or level not in MISSIONS or level>41+p["progress"] or not p["deck"]:return False
-    g.ant_battle=Battle(p,level,empire.ANTS);g._go("ant_battle");return True
+    if g.state=="ant_battle" or g.sv["empire"]["faction"]!="ants" or level not in MISSIONS or level>41+p["progress"] or not p["deck"]:return False
+    g.ant_battle=Battle(p,level,empire.ANTS);P.consume_items(p,g.ant_battle.items);g.save();g._go("ant_battle");return True
 
 def begin_survival(g,empire):
     p=empire.profile(g)
-    if g.sv["empire"]["faction"]!="ants" or p["progress"]<3 or not p["deck"]:return False
-    g.ant_battle=Battle(p,47,empire.ANTS,survival=True);g._go("ant_battle");return True
+    if g.state=="ant_battle" or g.sv["empire"]["faction"]!="ants" or p["progress"]<3 or not p["deck"]:return False
+    g.ant_battle=Battle(p,47,empire.ANTS,survival=True);P.consume_items(p,g.ant_battle.items);g.save();g._go("ant_battle");return True
 
 def begin_challenge(g,level,empire):
     p=empire.profile(g)
-    if g.sv["empire"]["faction"]!="ants" or p["progress"]<10 or level not in (43,49,50):return False
-    g.ant_battle=Battle(p,level,empire.ANTS,True);g._go("ant_battle");return True
+    if g.state=="ant_battle" or g.sv["empire"]["faction"]!="ants" or p["progress"]<10 or level not in (43,49,50):return False
+    g.ant_battle=Battle(p,level,empire.ANTS,True);P.consume_items(p,g.ant_battle.items);g.save();g._go("ant_battle");return True
 
 def begin(g,level,empire):
     p=empire.profile(g)
-    if level not in MISSIONS or level>41+p["progress"] or g.sv["empire"]["faction"]!="ants":return False
+    if g.state in ("ant_story","ant_battle") or level not in MISSIONS or level>41+p["progress"] or g.sv["empire"]["faction"]!="ants":return False
     return story(g,level,"before",lambda:start(g,level,empire))
 
 def story(g,level,phase,after):
@@ -395,7 +395,7 @@ def key(g,k,empire):
         if b is None:return
         if k in (pygame.K_ESCAPE,pygame.K_p,pygame.K_PAUSE):b.pause=not b.pause
         elif not b.pause:
-            if pygame.K_1<=k<=pygame.K_5:b.deploy(k-pygame.K_1)
+            if pygame.K_1<=k<=pygame.K_6:b.deploy(k-pygame.K_1)
             elif k==pygame.K_w:b.expand_wallet()
             elif k==pygame.K_q:b.command()
             elif k==pygame.K_e:b.heal()
@@ -498,13 +498,13 @@ def draw(g,n,empire):
     btn((892,6,95,42),"Pausa","Pause",lambda:setattr(b,"pause",not b.pause))
     txt(L("Aliment","Food")+f": {int(b.food)}/{b.maxfood}",20,449,F,gold)
     for j,key in enumerate(b.deck):
-        cost=SPECS[key][0];x=20+j*138
+        cost=SPECS[key][0];width=112 if len(b.deck)>5 else 138;x=20+j*width
         name=empire.ANTS[key][1 if g.sv["opts"].get("language")=="en" else 0]
-        r=pygame.Rect(x,474,130,57)
+        r=pygame.Rect(x,474,width-8,57)
         g.ui_button(r,f"{j+1} · {cost}",lambda j=j:b.deploy(j),not b.pause and b.food>=cost and b.cds[j]<=0,S)
         im=n["fit"](empire_world.menu_ant(key,b.evo.get(key,False),b.mut.get(key))[0],38,24);screen.blit(im,(x+4,479))
-        tf(name,x+65,510,118,(S,),fg,center=True)
-        if b.cds[j]>0:bar(x+4,526,122,3,1-b.cds[j]/SPECS[key][1],gold)
+        tf(name,r.centerx,510,width-14,(S,),fg,center=True)
+        if b.cds[j]>0:bar(x+4,526,width-16,3,1-b.cds[j]/SPECS[key][1],gold)
     btn((720,450,172,40),f"W · Magatzem {70*b.wallet}",f"W · Storage {70*b.wallet}",b.expand_wallet,b.wallet<6 and b.food>=70*b.wallet and not b.pause)
     btn((900,450,166,40),f"Q · Ordre {int(b.rally_cd)}",f"Q · Rally {int(b.rally_cd)}",b.command,b.rally_cd<=0 and not b.pause)
     btn((720,494,346,40),f"E · Recuperació {int(b.medic_cd)}",f"E · Recovery {int(b.medic_cd)}",b.heal,b.medic_cd<=0 and not b.pause)
