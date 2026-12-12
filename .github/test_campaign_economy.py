@@ -64,12 +64,17 @@ def choose():
     g.sv["deck"]=B.expansion.fit_deck(g.sv,picks,g.deck_size) or keys[:1]
 def shop(lv,fail):
     claim();choose()
-    # Real daily shop limits; no clock changes or reset between attempts.
+    # Species offers remain limited; pollen-to-honey exchange is now unlimited.
     if lv>=8 and g.sv["pollen"]>=B.SHOP_SLOT_COST+18 and not g.sv["slot6"]:action("sixth_slot",g.buy_slot)
     if lv>=4 and g.sv["pollen"]>=B.BEE_PRICE["rare"]+15:action("shop_bee",g.buy_offer)
     if style=="collection" and g.sv["pollen"]>45:action("shop_level",g.buy_offer2)
     if fail and g.sv["pollen"]>18:
-        for i in range(3):action("shop_food_"+str(i),g.buy_mel,i)
+        reserve=(X.MYTHIC_TRIALS[mythic_goal][3]+40) if mythic_goal and lv>=24 else 18
+        target_honey=6000+lv*500
+        for i in (2,1,0):
+            cost,amount,_=B.SHOP_MEL[i]
+            while g.sv["mel"]<target_honey and g.sv["pollen"]>=reserve+cost:
+                if not action("shop_food_"+str(i),g.buy_mel,i):break
     # Amber opening calls the normal purchase and roll path, with the original pity.
     if lv%3==0 or fail or style=="collection":
         budget=g.sv["mel"]*(.32 if style=="collection" else .13)
@@ -78,7 +83,11 @@ def shop(lv,fail):
         ci=1 if style in ("collection","tank") else 2
         reserve=18 if lv>=24 else 12
         if g.sv["pollen"]>=B.CAPSULES[ci]["cost"][1]+reserve:action("amber_"+str(ci),g.open_capsules,ci,1)
-    if lv>=12 and g.sv["frag"]>=B.FRAG_COST["rare"]:action("craft_rare",g.craft_bee,"rare")
+    if lv>=12 and g.sv["frag"]>=B.FRAG_COST["rare"] and (not mythic_goal or lv<20):action("craft_rare",g.craft_bee,"rare")
+    if lv>=24 and mythic_goal and mythic_goal not in g.sv["owned"]:
+        # Obtain legendaries through real fragment crafting or earned amber only.
+        if g.sv["frag"]>=B.FRAG_COST["legend"]:action("craft_legend",g.craft_bee,"legend")
+        if mythic_goal not in g.sv["owned"] and g.sv["pollen"]>=X.MYTHIC_TRIALS[mythic_goal][3]+B.CAPSULES[1]["cost"][1]:action("amber_royal_mythic",g.open_capsules,1,1)
     choose()
     # Spend normal earned honey on both hive economy and a playable team.
     target=min(15,max(2,B.STAGES[lv-1]["rec"]+min(fail,3)))
@@ -146,8 +155,10 @@ def shop(lv,fail):
                 g._go("legends");action("mastery_"+key,g.train_legend,key)
                 if key not in g.sv["legend_paths"]:action("mythic_path",g.choose_legend_path,key,bot%2)
     choose()
-    if lv>=24 and mythic_goal and g.sv["frag"]<X.MYTHIC_TRIALS[mythic_goal][4] and g.sv["pollen"]>=X.MYTHIC_TRIALS[mythic_goal][3]+40:
-        for _ in range(3):action("amber_royal_mythic",g.open_capsules,1,1)
+    if lv>=24 and mythic_goal and g.sv["frag"]<X.MYTHIC_TRIALS[mythic_goal][4]:
+        for _ in range(3):
+            if g.sv["pollen"]<X.MYTHIC_TRIALS[mythic_goal][3]+B.CAPSULES[1]["cost"][1]:break
+            action("amber_royal_mythic",g.open_capsules,1,1)
     if lv in (24,30,40) or fail>=2:
         if not g.sv["items"].get("hp",0):action("shield",g.buy_item,"hp")
         if g.sv["items"].get("hp",0):g.sv["armed"]["hp"]=True
@@ -245,7 +256,7 @@ for lv in range(1,41):
     print(json.dumps({"bot":bot,"profile":args.profile,"level":lv,"attempts":attempts[lv],"mel":g.sv["mel"],"pollen":g.sv["pollen"]}),flush=True)
 claim()
 out=Path(args.out);out.mkdir(parents=True,exist_ok=True)
-report=dict(bot=bot,style=style,mythic_goal=mythic_goal,stars=sum(g.sv["stars"].values()),profile=args.profile,progress=g.sv["progress"],attempts=dict(attempts),wins=dict(wins),actions=dict(counts),equipped=dict(uses),deployed=dict(deployed),seconds=round(elapsed*2,1),mel=g.sv["mel"],pollen=g.sv["pollen"],owned=g.sv["owned"],genes=g.sv.get("lab_genes",{}),gene_research=g.sv.get("gene_research",{}),mythics=g.sv.get("legend_awakened",[]),relics=g.sv.get("relic_equip",[]),conquest=g.sv.get("conquest",{}),great_hive=g.sv["empire"]["great_hive"]["rooms"],tamed=g.sv.get("tamed",{}),rows=rows)
+report=dict(bot=bot,style=style,mythic_goal=mythic_goal,mythic_requirements=X.mythic_requirements(g.sv,mythic_goal,B.MAX_LV,g.deck_size) if mythic_goal else [],stars=sum(g.sv["stars"].values()),profile=args.profile,progress=g.sv["progress"],attempts=dict(attempts),wins=dict(wins),actions=dict(counts),equipped=dict(uses),deployed=dict(deployed),seconds=round(elapsed*2,1),mel=g.sv["mel"],pollen=g.sv["pollen"],owned=g.sv["owned"],genes=g.sv.get("lab_genes",{}),gene_research=g.sv.get("gene_research",{}),mythics=g.sv.get("legend_awakened",[]),relics=g.sv.get("relic_equip",[]),conquest=g.sv.get("conquest",{}),great_hive=g.sv["empire"]["great_hive"]["rooms"],tamed=g.sv.get("tamed",{}),rows=rows)
 (out/f"{args.profile}-{bot:02}.json").write_text(json.dumps(report,indent=2))
 print("CAMPAIGN_RESULT "+json.dumps({k:v for k,v in report.items() if k not in ("rows","owned")}),flush=True)
 assert g.sv["progress"]<=40 and g.sv["empire"]["faction"]=="bees"
