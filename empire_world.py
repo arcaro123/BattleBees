@@ -3,12 +3,14 @@ All scenery is generated once at load time; no external art dependency.
 """
 import math,random,os
 import pygame
+import ant_roster
 ANT_COLORS={
 "worker":(164,99,51),"guard":(123,91,67),"scout":(211,144,65),"fire":(195,68,35),
 "acid":(115,155,64),"shield":(105,125,147),"medic":(184,158,121),"royal":(188,129,50),
 "empire_burrower":(127,76,108),"empire_spore":(77,166,171),"empire_guard":(143,102,72),
 "empire_runner":(208,131,64),"empire_acid":(110,157,70),"empire_sentinel":(96,128,160),
 "empire_depth":(92,88,133),"empire_queen":(195,145,54)}
+ANT_COLORS.update({k:v[0][-1] for k,v in ant_roster.NEW.items()})
 def mix(a,b,f):return tuple(int(x+(y-x)*f) for x,y in zip(a,b))
 def shade(c,f):return tuple(max(0,min(255,int(x*f))) for x in c)
 def ant_frames(key):
