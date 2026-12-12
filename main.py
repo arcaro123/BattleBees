@@ -6589,6 +6589,9 @@ class GameUI:
     def draw_dialogue(self):
         d = self.dlg
         self._bg(d.get("bg", "bg_meadow"))
+        if not d.get("royal_egg"):
+            bridge.dialogue_cinema(self,globals(),d["lines"],d.get("speakers",[PROTA]*len(d["lines"])),d["i"],d["t"],d.get("full"),d.get("chapter",expansion.L("Cròniques del Gran Rusc","Great Hive chronicles")),self.dlg_advance,self.dlg_skip_all)
+            return
         self._veil(0.45, (10, 8, 6))
         a = self.anim
         speaker=d.get("speakers",[PROTA]*len(d["lines"]))[min(d["i"],len(d["lines"])-1)]
