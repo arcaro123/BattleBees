@@ -20,6 +20,11 @@ for i in range(30,40):
 for i in (34,39):
     g.start(i);g.time=45;g.update_level(B.STEP);b=g.empire_boss_unit
     assert b and b.hp>0
+    if i==39:
+        # The queen must not inherit the normal ant's rapid knockback attack.
+        assert b.d["atkcd"]>=2.5 and b.d["style"]=="slam"
+        assert b.max==B.ENEMIES["empire_queen"]["hp"]*g.stage["mult"]
+        assert b.d["range"]<=50
     g.enemy_base.hp=0;g.update(B.STEP)
     assert g.state=="play" and g.enemy_base.hp==1
     b.hp=b.max*.25;E.tick_boss(g,.1,vars(B));assert b.empire_phase==3
