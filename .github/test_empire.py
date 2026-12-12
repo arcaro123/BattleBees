@@ -33,7 +33,7 @@ for i in (34,39):
         assert g.state=="play" and not g.empire_royal_started and g.enemy_base.hp==1
         assert g.empire_hatch_remaining>0
         g.draw()
-        for _ in range(100):
+        for _ in range(int(3.0/B.STEP)+5):
             if g.empire_royal_started:break
             g.update(B.STEP)
         assert g.state=="play" and g.empire_royal_started
