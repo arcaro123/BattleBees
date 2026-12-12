@@ -457,21 +457,35 @@ def draw(g,n,empire):
         btn((910,20,146,40),"Salta","Skip",lambda:next_line(g,True));return
     if b is None:screen.fill((28,27,29));btn((20,490,110,40),"Torna","Back",lambda:g._go("ant_campaign"));return
     # Surface battlefield: distinct colony UI, no bee resources or abilities.
-    screen.blit(finale.scenery(b.level),(0,0))
-    im=n["IMG"]["base_empire_"+str(P.SKINS.get(b.skin,P.SKINS["earth"])[2])];screen.blit(im,im.get_rect(midbottom=(LEFT,FLOOR+23)))
-    enemy=finale.citadel(b.level);screen.blit(enemy,enemy.get_rect(midbottom=(RIGHT,FLOOR+23)))
-    bar(20,66,182,12,b.hp/b.maxhp,(97,188,126))
-    txt(f"{int(b.hp)}/{int(b.maxhp)}",111,83,S,fg,center=True)
-    if b.survival:txt(L("Caps","Bosses")+f": {b.survival_bosses}",969,83,S,fg,center=True)
-    else:
-        bar(878,66,182,12,b.enemy_hp/b.enemy_maxhp,(183,111,212))
-        txt(f"{int(b.enemy_hp)}/{int(b.enemy_maxhp)}",969,83,S,fg,center=True)
+    if b.level<=42 and not b.survival:
+        bg="bg_meadow" if b.level==41 else "bg_farm"
+        screen.blit(n["IMG"][bg+"_sky"],(0,0))
+        for i in range(3):
+            cloud=n["IMG"]["cloud_%d"%i]
+            screen.blit(cloud,(int((g.anim*(6+i*4)+i*420)%(1080+380))-190,26+i*46))
+        for layer in ("mid","ground"):screen.blit(n["IMG"][bg+"_"+layer],(0,0))
+    else:screen.blit(finale.scenery(b.level),(0,0))
+    im=n["fit"](n["IMG"]["base_empire_"+str(P.SKINS.get(b.skin,P.SKINS["earth"])[2])],150,190)
+    if 41<=b.level<=45 and not b.survival:
+        enemy=n["fit"](n["IMG"]["base_hive"],160,195)
+        if b.level>=43:enemy=n["fit"](finale.citadel(b.level),165,205)
+    else:enemy=n["fit"](finale.citadel(b.level),160,205)
+    for x,img,hp,mx,col in ((LEFT,im,b.hp,b.maxhp,(97,188,126)),(RIGHT,enemy,b.enemy_hp,b.enemy_maxhp,(194,78,66))):
+        r=img.get_rect(midbottom=(x,FLOOR+28));screen.blit(img,r)
+        if x==RIGHT and b.survival:
+            txt(L("Caps","Bosses")+f": {b.survival_bosses}",x,r.top-16,S,fg,center=True);continue
+        bar(x-45,r.top-16,90,10,hp/mx,col)
+        txt(f"{int(hp)}/{int(mx)}",x,r.top-29,S,fg,center=True)
     for u in sorted(b.units,key=lambda a:a.lane):
         i=int(g.anim*10)%6 if u.moving else 6 if u.cd>u.interval*.75 else 0
         im=empire_world.menu_ant(u.key,b.evo.get(u.key,False),b.mut.get(u.key))[i] if u.side==0 and u.key in SPECS else surface(n,u.key,i)
         if u is b.boss:
             if b.survival:im=n["fit"](im,125,110)
             else:im=finale.boss_frame(u.key,i,b.boss_phase,im)
+        if u is not b.boss:
+            # Same visual scale as the bee units; keep the two armies readable.
+            size=max(32,min(100,int(u.radius*2.7)))
+            im=n["fit"](im,size,int(size*.76))
         y=FLOOR+u.lane*8
         if u.flash>0:
             im=im.copy();im.fill((65,45,65,0),special_flags=pygame.BLEND_RGBA_ADD)
@@ -497,24 +511,48 @@ def draw(g,n,empire):
     if b.notice_t>0:
         messages={"node":("SECTOR RECUPERAT","SECTOR RECOVERED"),"root":("POLS DE L’ARREL","ROOT PULSE"),"alliance":("REFORÇ IMPERIAL","IMPERIAL REINFORCEMENT"),"boss":("ARRIBA EL GUARDIÀ","GUARDIAN APPROACHES"),"phase":("NOVA FASE","NEW PHASE"),"special":("HABILITAT DEL GUARDIÀ","GUARDIAN ABILITY")}
         txt(L(*messages[b.notice]),540,130,S,gold,center=True)
-    pygame.draw.rect(screen,(49,36,33),(0,0,1080,54));pygame.draw.rect(screen,(49,36,33),(0,440,1080,100))
-    txt("FORMICÀRIA",20,10,M,gold)
-    tf((L("Repte · ","Challenge · ") if b.challenge else "")+("" if b.survival else f"{b.level}. ")+L(*b.spec["name"]),540,16,460,(M,F),fg,center=True)
-    txt(f"{int(b.time)//60}:{int(b.time)%60:02}",1057,17,F,fg,right=True)
-    btn((815,6,70,42),f"x{b.speed}",f"x{b.speed}",lambda:setattr(b,"speed",b.speed%(4 if b.survival else 2)+1))
-    btn((892,6,95,42),"Pausa","Pause",lambda:setattr(b,"pause",not b.pause))
-    txt(L("Aliment","Food")+f": {int(b.food)}/{b.maxfood}",20,449,F,gold)
+    # Original BattleBees chrome: no opaque header, identical unit slots, wallet
+    # and cooldowns. All values and callbacks belong to the independent ant battle.
+    screen.blit(n["IMG"]["ui_panel"],(0,440))
+    # Food icon is rendered by the same ant currency helper used in the menus.
+    import ant_ui
+    ant_ui.icon(screen,23,19,"food",17)
+    txt(f"{int(b.food)} / {int(b.maxfood)}",49,8,M,gold)
+    txt(f"+{b.income:.0f}/s",49+M.size(f"{int(b.food)} / {int(b.maxfood)}")[0]+10,12,S,(176,214,150))
+    tf((L("Repte · ","Challenge · ") if b.challenge else "")+("" if b.survival else f"{b.level}. ")+L(*b.spec["name"]),1068,10,360,(F,S),fg,right=True)
+    txt(f"{int(b.time)//60}:{int(b.time)%60:02}",1068,39,S,fg,right=True)
+    count=sum(u.side==0 and u.hp>0 for u in b.units)
+    txt(L("Formigues","Ants")+f": {count}/{b.cap}",263,47,S,(250,120,100) if count>=b.cap else (176,214,150))
+    btn((478,5,60,30),f"x{b.speed}",f"x{b.speed}",lambda:setattr(b,"speed",b.speed%(4 if b.survival else 2)+1))
+    btn((546,5,60,30),"II","II",lambda:setattr(b,"pause",not b.pause))
+    for j,(ca,en,cd,total,fn) in enumerate((("Ordre","Rally",b.rally_cd,32.,b.command),("Cura","Heal",b.medic_cd,38.,b.heal))):
+        r=pygame.Rect(10+j*122,40,116,26)
+        n["button"](r,n["C_BTN"] if cd<=0 else n["C_BTN_OFF"])
+        if cd>0:
+            overlay=pygame.Surface((max(1,int(r.w*min(1,cd/total))),r.h),pygame.SRCALPHA);overlay.fill((16,10,4,150));screen.blit(overlay,r.topleft)
+        txt(L(ca,en)+(" [Q]" if j==0 else " [E]") if cd<=0 else L(ca,en)+f" {math.ceil(cd)}s",r.centerx,r.centery,S,n["C_DARK"] if cd<=0 else fg,center=True,shadow=False)
+        g.btn(r,fn,cd<=0 and not b.pause)
+    # Reserve the rightmost card for storage. Up to six slots have stable widths.
     for j,key in enumerate(b.deck):
-        cost=SPECS[key][0];width=112 if len(b.deck)>5 else 138;x=20+j*width
-        name=empire.ANTS[key][1 if g.sv["opts"].get("language")=="en" else 0]
-        r=pygame.Rect(x,474,width-8,57)
-        g.ui_button(r,f"{j+1} · {cost}",lambda j=j:b.deploy(j),not b.pause and b.food>=cost and b.cds[j]<=0,S)
-        im=n["fit"](empire_world.menu_ant(key,b.evo.get(key,False),b.mut.get(key))[0],38,24);screen.blit(im,(x+4,479))
-        tf(name,r.centerx,510,width-14,(S,),fg,center=True)
-        if b.cds[j]>0:bar(x+4,526,width-16,3,1-b.cds[j]/SPECS[key][1],gold)
-    btn((720,450,172,40),f"W · Magatzem {70*b.wallet}",f"W · Storage {70*b.wallet}",b.expand_wallet,b.wallet<6 and b.food>=70*b.wallet and not b.pause)
-    btn((900,450,166,40),f"Q · Ordre {int(b.rally_cd)}",f"Q · Rally {int(b.rally_cd)}",b.command,b.rally_cd<=0 and not b.pause)
-    btn((720,494,346,40),f"E · Recuperació {int(b.medic_cd)}",f"E · Recovery {int(b.medic_cd)}",b.heal,b.medic_cd<=0 and not b.pause)
+        cost=SPECS[key][0];r=pygame.Rect(6+j*112,446,106,88)
+        im=n["fit"](empire_world.menu_ant(key,b.evo.get(key,False),b.mut.get(key))[0],76,44)
+        can=b.food>=cost and b.cds[j]<=0 and count<b.cap
+        g.unit_slot(r,im,str(j+1),cost,b.cds[j],b.cds[j]/SPECS[key][1],r.collidepoint(pygame.mouse.get_pos()),money=b.food)
+        g.btn(r,lambda j=j:b.deploy(j),can and not b.pause)
+    r=pygame.Rect(816,446,120,88)
+    cost=70*b.wallet;can=b.wallet<6 and b.food>=cost
+    n["button"](r,n["C_BTN"] if can else n["C_BTN_OFF"])
+    txt("W",r.x+12,r.y+12,S,n["C_DARK"])
+    txt(L("Magatzem","Storage"),r.centerx,r.y+12,S,n["C_DARK"],center=True,shadow=False)
+    txt(L("Nivell","Level")+f" {b.wallet}",r.centerx,r.y+36,F,n["C_DARK"],center=True,shadow=False)
+    pygame.draw.rect(screen,(38,26,14),(r.x+10,r.y+58,r.w-20,21),border_radius=8)
+    txt(L("MÀXIM","MAX") if b.wallet>=6 else str(cost),r.centerx,r.y+68,F,gold if can else (255,110,90),center=True,shadow=False)
+    g.btn(r,b.expand_wallet,can and not b.pause)
+    r=pygame.Rect(944,446,130,88);n["button"](r,(176,100,60) if b.rally_cd<=0 else (92,62,50))
+    txt(L("Ordre imperial","Imperial rally"),r.centerx,r.y+17,S,fg,center=True)
+    txt(L("PREPARADA","READY") if b.rally_cd<=0 else f"{math.ceil(b.rally_cd)} s",r.centerx,r.y+46,F,fg,center=True)
+    bar(r.x+8,r.bottom-12,r.w-16,6,1-b.rally_cd/32.,gold)
+    g.btn(r,b.command,b.rally_cd<=0 and not b.pause)
     if g.state=="ant_result" or b.pause:
         # Cover the battlefield and disable underlying deploy controls.
         g.hits=[];veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((10,7,10,205));screen.blit(veil,(0,0))
