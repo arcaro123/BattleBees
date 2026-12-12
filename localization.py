@@ -437,7 +437,7 @@ LABELS.update({
   "aconseguir estrelles!": "to earn stars!",
   "Prem TAB a la batalla": "Press TAB in battle",
   "per canviar la velocitat.": "to change speed.",
-  "x4 en supervivència!": "x4 in Survival!",
+  "x5 en supervivència!": "x5 in Survival!",
   "Compra millores del": "Buy hive upgrades:",
   "rusc: més vida,": "more health,",
   "diners i trompa!": "money and horn!",
@@ -798,3 +798,5 @@ LABELS.update({
 LABELS.update({"L’ou ha començat a eclosionar!":"The egg has begun to hatch!", "Hem arribat massa tard. Les vespes protegeixen la seva nova hereva.":"We arrived too late. The wasps are protecting their new heir.", "L\'OU VERITABLE S\'ESTÀ OBRINT!":"THE TRUE EGG IS HATCHING!"})
 
 LABELS.update({"Aplica un gen del laboratori":"Apply one laboratory gene","Aplica gens a 3 abelles":"Apply genes to 3 bees","Gens":"Genes","Les abelles poden equipar un gen actiu.":"Bees can equip one active gene.","Investiga gens i aplica’ls amb fragments.":"Research and apply genes with shards.","Combina els gens amb el rol de cada abella.":"Combine genes with each bee's role.","tria un gen":"choose a gene","Tria un gen de prova":"Choose a sample gene"})
+
+LABELS.update({"Sense límit":"Unlimited"})
