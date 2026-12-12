@@ -87,7 +87,7 @@ class Battle:
             self.spec.update(hp=3100,enemy_hp=10**9,food=180,spawns=(),objective="survive",goal=0,name=("Supervivència infinita","Endless survival"))
             self.enemy_scale=self.enemy_attack=.65
         self.research=dict(p.get("research",{}));self.rooms=dict(p["rooms"]);self.ants=ants
-        self.evo=dict(p.get("evo",{}));self.mut=dict(p.get("mut",{}));self.living=dict(p.get("living",{}).get("rooms",{}));self.items=P.selected_items(p);self.relics=P.relic_bonuses(p);self.skin=p.get("skin","earth");self.seen=set()
+        self.evo=dict(p.get("evo",{}));self.mut=dict(p.get("mut",{}));self.mythics=dict(p.get("mythics",{}));self.living=dict(p.get("living",{}).get("rooms",{}));self.items=P.selected_items(p);self.relics=P.relic_bonuses(p);self.skin=p.get("skin","earth");self.seen=set()
         self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))*(1+.04*self.living.get("armory",0))*(1.10 if "walls" in self.items else 1.)*(1+self.relics.get("hp",0.))
         self.hp=self.maxhp;self.enemy_maxhp=self.enemy_hp=float(self.spec["enemy_hp"])
         self.wallet=1;self.food=min(self.maxfood,float(self.spec["food"])*(1+.05*(self.rooms.get("reserve",1)-1))+(150 if "provisions" in self.items else 0));self.time=0.;self.cds=[0.]*len(self.deck)
@@ -111,7 +111,7 @@ class Battle:
         if self.food<cost or self.cds[index]>0 or sum(u.side==0 and u.hp>0 for u in self.units)>=self.cap:return False
         lv=self.owned[key];d=self.ants[key];f=1+.1*(lv-1)
         hp=d[4]*f*(1+.08*self.research.get("armor",0));atk=d[5]*f*(1+.08*self.research.get("force",0))
-        a,b,c=P.multipliers({"evo":self.evo,"mut":self.mut},key)
+        a,b,c=P.multipliers({"evo":self.evo,"mut":self.mut,"mythics":self.mythics},key)
         hp*=a*(1.08 if P.balanced({"deck":self.deck},self.ants) else 1.);atk*=b*(1+.03*self.living.get("training",0))*(1.10 if "pheromones" in self.items else 1.)*(1+self.relics.get("attack",0.));speed*=c*(1+.05*self.research.get("speed",0))
         self.food-=cost;self.cds[index]=cd*(1-.025*(self.rooms["nursery"]-1))*(1-self.relics.get("cd",0.))
         self.units.append(Unit(key,0,LEFT+65,hp,hp,atk,speed,rng,interval,radius,lane=self.deployed%3))
