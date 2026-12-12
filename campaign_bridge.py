@@ -133,7 +133,7 @@ def draw_scene(g,n,E):
     g._veil(.38 if ant else .24,(35,10,19) if ant else (65,37,21))
     if ant:
         key=("guard","queen","queen","royal","royal")[i]
-        im=fit_sprite(g,empire_world.menu_ant(key)[int(g.anim*6)%6],265,190)
+        im=fit_sprite(g,empire_world.menu_ant(key,i>=3,"agility" if i>=3 else None)[int(g.anim*6)%6],265,190)
         g._glow(192,257,116,(119,180,83) if i>=3 else (213,70,61),60)
     else:
         key=("honey","queen","honey")[i]
