@@ -12,6 +12,11 @@ CAPSULES={
     "crystal":("Ou de cristall","Crystal egg","crystals",10,(45,45,10),12),
     "royal":("Ou reial","Royal egg","crystals",25,(0,65,35),4),
 }
+ITEMS={
+    "provisions":("Provisions","Provisions","food",240,"+150 aliment inicial","+150 starting food"),
+    "walls":("Mur reforçat","Reinforced wall","food",360,"+10% vida del formiguer","+10% colony health"),
+    "pheromones":("Feromones","Pheromones","crystals",4,"+10% atac de l'exèrcit","+10% army attack"),
+}
 MUTATIONS={
     "armor":("Carapassa","Carapace","+15% vida","+15% health"),
     "force":("Mandíbules","Mandibles","+12% atac","+12% attack"),
@@ -38,7 +43,7 @@ def defaults():
     return dict(evo={},mut={},pity={k:0 for k in CAPSULES},fragments=0,
                 living=dict(rooms={k:0 for k in CHAMBERS},food=0.,crystals=0.,last=0.),
                 daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},stars={},
-                best_times={},eggs_opened=0,survival={"best":0.,"bosses":0,"runs":0})
+                best_times={},eggs_opened=0,slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
 def normalize(p,old=None):
     raw=old if isinstance(old,dict) else p
     d=defaults()
@@ -78,6 +83,11 @@ def normalize(p,old=None):
                 v=group.get(str(lv))
                 if isinstance(v,(int,float)) and math.isfinite(v) and v>0:
                     d[k][str(lv)]=min(3,int(v)) if k=="stars" else float(v)
+    d["slot6"]=raw.get("slot6") is True and p["progress"]>=3
+    for k in ITEMS:
+        v=raw.get("items",{}).get(k,0) if isinstance(raw.get("items"),dict) else 0
+        if isinstance(v,int):d["items"][k]=min(999,max(0,v))
+        if d["items"][k]>0 and isinstance(raw.get("armed"),dict):d["armed"][k]=raw["armed"].get(k) is True
     surv=raw.get("survival")
     if isinstance(surv,dict):
         for k in ("best","bosses","runs"):
@@ -172,3 +182,21 @@ def record_survival(p,b):
     p["food"]+=food;p["crystals"]+=crystals
     daily=day(p);daily["kills"]+=b.kills
     return food,crystals
+
+def unlock_slot(p):
+    if p["slot6"] or p["progress"]<3 or p["food"]<1200 or p["crystals"]<12:return False
+    p["food"]-=1200;p["crystals"]-=12;p["slot6"]=True;return True
+def buy_item(p,k):
+    if k not in ITEMS:return False
+    _,_,cur,cost,_,_=ITEMS[k]
+    if p[cur]<cost or p["items"][k]>=999:return False
+    p[cur]-=cost;p["items"][k]+=1;return True
+def toggle_item(p,k):
+    if k not in ITEMS or p["items"][k]<=0:return False
+    p["armed"][k]=not p["armed"][k];return True
+def selected_items(p):
+    return {k for k in ITEMS if p.get("items",{}).get(k,0)>0 and p.get("armed",{}).get(k)}
+def consume_items(p,selected):
+    for k in selected:
+        if p["items"][k]>0:p["items"][k]-=1
+        if p["items"][k]<=0:p["armed"][k]=False
