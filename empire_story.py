@@ -237,13 +237,13 @@ SCENES = [
    ],
    [
     "Reina de Formicària",
-    "Comanda les meves formigues. Tindràs una colònia pròpia i els nostres recursos.",
-    "Command my ants. You will have a colony of your own and our resources."
+    "Si ho desitges, podràs comandar les meves formigues. Tindràs una colònia pròpia i els nostres recursos.",
+    "If you wish, you can command my ants. You will have your own colony and our resources."
    ],
    [
     "Ariadna",
-    "Benvinguda a Formicària. La teva antiga col·lecció estarà segura, però ara combatràs amb nosaltres.",
-    "Welcome to Formicaria. Your former collection is safe, but now you fight alongside us."
+    "Formicària t'obre les portes. El teu rusc continuarà sent teu; torna quan estiguis preparada.",
+    "Formicaria welcomes you. Your hive will remain yours; return when you are ready."
    ]
   ]
  ],
