@@ -92,7 +92,7 @@ class Battle:
         self.hp=self.maxhp;self.enemy_maxhp=self.enemy_hp=float(self.spec["enemy_hp"])
         self.wallet=1;self.food=min(self.maxfood,float(self.spec["food"])*(1+.05*(self.rooms.get("reserve",1)-1))+(150 if "provisions" in self.items else 0));self.time=0.;self.cds=[0.]*len(self.deck)
         self.units=[];self.timers=[v[1] for v in self.spec["spawns"]];self.kills=0;self.deployed=0
-        self.rally_cd=0.;self.medic_cd=0.;self.rally=0.;self.pause=False;self.speed=1
+        self.rally_cd=0.;self.medic_cd=0.;self.resin_cd=0.;self.resin_flash=0.;self.rally=0.;self.pause=False;self.speed=1
         self.outcome=None;self.acc=0.;self.effects=[]
         self.objective=self.spec.get("objective","siege");self.goal=self.spec.get("goal",0)
         self.nodes=0;self.rescued=0;self.boss=None;self.boss_phase=0;self.boss_timer=0.;self.windup=0.
@@ -124,6 +124,16 @@ class Battle:
     def command(self):
         if self.pause or self.outcome is not None or self.rally_cd>0:return False
         self.rally=6.+.4*(self.rooms.get("signal",1)-1);self.rally_cd=32.-(self.rooms.get("rally_cd",1)-1);return True
+    def resin(self):
+        if self.pause or self.outcome is not None or self.resin_cd>0:return False
+        targets=[u for u in self.units if u.side==1 and u.hp>0]
+        if not targets:return False
+        self.resin_cd=30.;self.resin_flash=.65
+        for u in targets:
+            u.slow=max(u.slow,2.4)
+            # Modest control ability; no direct damage or new economy changes.
+            self.effects.append((u.x,u.lane,.22,0))
+        return True
     def heal(self):
         if self.pause or self.outcome is not None or self.medic_cd>0:return False
         allies=[u for u in self.units if u.side==0 and u.hp>0]
@@ -269,7 +279,7 @@ class Battle:
         self.time+=dt;self.food=min(self.maxfood,self.food+self.income*dt)
         self.hp=min(self.maxhp,self.hp+self.maxhp*.0002*(self.rooms.get("repair",1)-1)*dt)
         self.cds=[max(0.,c-dt) for c in self.cds]
-        self.rally=max(0.,self.rally-dt);self.rally_cd=max(0.,self.rally_cd-dt);self.medic_cd=max(0.,self.medic_cd-dt)
+        self.rally=max(0.,self.rally-dt);self.rally_cd=max(0.,self.rally_cd-dt);self.medic_cd=max(0.,self.medic_cd-dt);self.resin_cd=max(0.,self.resin_cd-dt);self.resin_flash=max(0.,self.resin_flash-dt)
         self.effects=[(x,l,t-dt,s) for x,l,t,s in self.effects if t>dt]
         for j,(key,start,interval) in enumerate(self.spec["spawns"]):
             if self.time>=self.timers[j] and sum(a.side==1 and a.hp>0 for a in self.units)<9:
@@ -406,6 +416,7 @@ def key(g,k,empire):
             elif k==pygame.K_w:b.expand_wallet()
             elif k==pygame.K_q:b.command()
             elif k==pygame.K_e:b.heal()
+            elif k==pygame.K_SPACE:b.resin()
             elif k==pygame.K_TAB:b.speed=b.speed%(4 if b.survival else 2)+1
     elif k==pygame.K_ESCAPE:proceed(g,empire)
 def proceed(g,empire):
@@ -476,11 +487,18 @@ def draw(g,n,empire):
         y=FLOOR+u.lane*8
         if u.flash>0:
             im=im.copy();im.fill((65,45,65,0),special_flags=pygame.BLEND_RGBA_ADD)
+        sh=n["shadow_img"](max(18,im.get_width()//2));screen.blit(sh,sh.get_rect(center=(int(u.x),y-2)))
         screen.blit(im,im.get_rect(midbottom=(int(u.x),y)))
         if u.hp<u.maxhp:bar(int(u.x)-18,y-im.get_height()-8,36,4,u.hp/u.maxhp,(103,190,124) if u.side==0 else (193,99,153))
         if u.mark>0:pygame.draw.circle(screen,(249,192,87),(int(u.x),y-im.get_height()-15),4)
         if u.buff>0:pygame.draw.circle(screen,(129,214,129),(int(u.x)+10,y-im.get_height()-15),4,2)
     for x,l,t,side in b.effects:pygame.draw.circle(screen,(238,199,111) if side==0 else (183,119,220),(int(x),FLOOR+l*8-20),max(2,int(14*t/.22)),2)
+    if b.resin_flash>0:
+        t=1-b.resin_flash/.65
+        for j in range(24):
+            x=int(LEFT+40+(RIGHT-LEFT-80)*t)
+            y=FLOOR-10-int(45*math.sin(j*.72+t*3)**2)
+            pygame.draw.circle(screen,(195,170,88),(max(0,min(1079,x+j*4-44)),y),2+j%3)
     if b.hazard:
         x,left=b.hazard;pygame.draw.ellipse(screen,(143,220,154),(int(x)-75,FLOOR-7,150,22),3)
     if b.boss and b.boss.hp>0:
@@ -535,11 +553,12 @@ def draw(g,n,empire):
     pygame.draw.rect(screen,(38,26,14),(r.x+10,r.y+58,r.w-20,21),border_radius=8)
     txt(L("MÀXIM","MAX") if b.wallet>=6 else str(cost),r.centerx,r.y+68,F,gold if can else (255,110,90),center=True,shadow=False)
     g.btn(r,b.expand_wallet,can and not b.pause)
-    r=pygame.Rect(944,446,130,88);n["button"](r,(176,100,60) if b.rally_cd<=0 else (92,62,50))
-    txt(L("Ordre imperial","Imperial rally"),r.centerx,r.y+17,S,fg,center=True)
-    txt(L("PREPARADA","READY") if b.rally_cd<=0 else f"{math.ceil(b.rally_cd)} s",r.centerx,r.y+46,F,fg,center=True)
-    bar(r.x+8,r.bottom-12,r.w-16,6,1-b.rally_cd/32.,gold)
-    g.btn(r,b.command,b.rally_cd<=0 and not b.pause)
+    r=pygame.Rect(944,446,130,88);n["button"](r,(176,100,60) if b.resin_cd<=0 else (92,62,50))
+    txt(L("Resina [ESPAI]","Resin [SPACE]"),r.centerx,r.y+12,S,fg,center=True)
+    ant_ui.icon(screen,r.x+22,r.y+44,"fragment",12)
+    txt(L("A PUNT","READY") if b.resin_cd<=0 else f"{int(100*(1-b.resin_cd/30))}%",r.x+76,r.y+44,F,fg,center=True)
+    bar(r.x+8,r.bottom-12,r.w-16,6,1-b.resin_cd/30.,gold)
+    g.btn(r,b.resin,b.resin_cd<=0 and not b.pause)
     if g.state=="ant_result" or b.pause:
         # Cover the battlefield and disable underlying deploy controls.
         g.hits=[];veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((10,7,10,205));screen.blit(veil,(0,0))
