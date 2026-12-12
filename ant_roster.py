@@ -1,0 +1,59 @@
+"""Additional Formicaria species; single source of truth for economy, battle and art."""
+# key: (names/roles/stats/recruit price/color, combat spec, rarity, description, art rig)
+NEW={
+"harvester":(
+ ("Recol·lectora","Harvester","Economia","Economy",155,11,330,(173,136,68)),
+ (65,4.0,66,17,1.1,16,"harvest"),"common",
+ ("Genera 9 d'aliment de combat cada 7 s.","Generates 9 battle food every 7 s."),
+ ((151,105,47),(193,150,78),1.0)),
+"carpenter":(
+ ("Fustera","Carpenter","Tanc","Tank",525,20,470,(108,70,44)),
+ (120,6.0,37,22,1.4,23,"carpenter"),"common",
+ ("Carapassa robusta: rep un 18% menys de dany.","Sturdy carapace: takes 18% less damage."),
+ ((85,53,34),(126,87,56),1.25)),
+"weaver":(
+ ("Teixidora","Weaver","Control","Control",195,25,520,(182,116,87)),
+ (120,6.0,55,115,1.5,17,"weave"),"rare",
+ ("Alenteix l'objectiu durant 3 s.","Slows its target for 3 s."),
+ ((156,86,57),(207,137,96),1.05)),
+"trapjaw":(
+ ("Mandíbula ràpida","Trap-jaw","Atacant","Attacker",230,46,600,(179,109,48)),
+ (145,6.5,82,22,.95,18,"trapjaw"),"rare",
+ ("Cada tercer atac causa un 75% més de dany.","Every third attack deals 75% more damage."),
+ ((146,76,33),(205,135,58),1.08)),
+"leafcutter":(
+ ("Tallafulles","Leafcutter","Atacant","Attacker",310,36,570,(129,139,68)),
+ (135,6.3,60,25,1.1,20,"cleave"),"rare",
+ ("Atac en ventall: dany parcial a tres enemics propers.","Cleave: partial damage to three nearby foes."),
+ ((111,87,39),(158,120,63),1.14)),
+"fungus":(
+ ("Cultivadora","Cultivator","Suport","Support",245,14,630,(163,172,111)),
+ (150,7.5,45,24,1.3,18,"fungus"),"rare",
+ ("Cura fins a dues aliades i genera aliment de combat.","Heals up to two allies and generates battle food."),
+ ((110,116,59),(162,174,103),1.08)),
+"legionary":(
+ ("Legionària","Legionary","Suport","Support",460,35,760,(154,101,64)),
+ (180,8.5,50,24,1.2,22,"rally"),"rare",
+ ("Potencia l'atac de dues aliades durant 4 s.","Boosts two allies' attack for 4 s."),
+ ((119,71,44),(178,112,68),1.25)),
+"crystal":(
+ ("Formiga de cristall","Crystal ant","Tirador","Ranged",340,48,1050,(94,157,167)),
+ (205,9.0,43,165,1.45,22,"crystal"),"legend",
+ ("Projectil de cristall que travessa un segon enemic.","Crystal projectile pierces a second foe."),
+ ((59,106,119),(104,165,176),1.16)),
+"obsidian":(
+ ("Formiga d'obsidiana","Obsidian ant","Tanc","Tank",1150,40,1300,(101,85,126)),
+ (255,11.0,34,29,1.5,30,"obsidian"),"legend",
+ ("Protegeix dues aliades properes i resisteix els impactes.","Protects two nearby allies and resists impacts."),
+ ((64,48,78),(125,98,143),1.50)),
+"queen":(
+ ("Reina imperial","Imperial queen","Suport","Support",850,42,1800,(211,163,70)),
+ (280,14.0,34,75,1.7,30,"queen"),"legend",
+ ("Invoca fins a dues obreres temporals cada 16 s.","Summons up to two temporary workers every 16 s."),
+ ((143,93,36),(226,181,83),1.55)),
+}
+def ants():return {k:v[0] for k,v in NEW.items()}
+def combat():return {k:v[1] for k,v in NEW.items()}
+def rarity():return {k:v[2] for k,v in NEW.items()}
+def descriptions():return {k:v[3] for k,v in NEW.items()}
+def art():return {k:v[4] for k,v in NEW.items()}
