@@ -75,6 +75,20 @@ b,u=fixture("queen");b.step(.01);assert sum(a.summoned for a in b.units)==2
 for a in b.units:
     if a.summoned:a.lifetime=.001
 b.step(.01);assert not any(a.summoned for a in b.units)
+# F2: economy and support roles keep viable distances and target useful allies.
+assert A.SPECS["harvester"][0]==50
+assert all(A.SPECS[k][3]>=65 for k in ("harvester","medic","fungus","legionary","queen"))
+assert A.SPECS["worker"][0]==35 and A.SPECS["guard"][0]==85 and A.SPECS["scout"][0]==45
+b,u=fixture("legionary")
+weak=A.Unit("worker",0,301,100,100,5,20,20,1,15)
+strong=A.Unit("worker",0,330,100,100,40,20,20,1,15)
+fast=A.Unit("worker",0,350,100,100,25,20,20,.5,15)
+b.units.extend((weak,strong,fast));b.step(.01)
+assert weak.buff==0 and strong.buff>0 and fast.buff>0
+b,u=fixture("medic")
+assert not b.heal() and b.medic_cd==0
+u.hp=u.maxhp/2
+assert b.heal() and b.medic_cd>0
 # Native environment art, rather than the older geometric fallback.
 assert len({hashlib.sha256(pygame.image.tobytes(V.image("map-"+str(lv)),"RGB")).digest() for lv in range(41,51)})==10
 for k in P.CHAMBERS:
