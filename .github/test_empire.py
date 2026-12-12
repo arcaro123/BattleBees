@@ -25,9 +25,22 @@ for i in (34,39):
     b.hp=b.max*.25;E.tick_boss(g,.1,vars(B));assert b.empire_phase==3
     b.hp=0;g.enemy_base.hp=0;g.update(B.STEP)
     assert g.state=="win"
-g.after_result();assert g.state=="ant_base" and E.profile(g)["food"]==600
-E.leave(g);g._go("base")
+g.after_result();assert g.state=="empire_handoff" and E.profile(g)["food"]==600
 before=copy.deepcopy({k:v for k,v in g.sv.items() if k!="empire"})
+out=Path("/tmp/battlebees-empire");out.mkdir(exist_ok=True)
+for lang in ("ca","en"):
+    B.loc.set_language(lang);g.sv["opts"]["language"]=lang
+    g.draw();pygame.image.save(B.screen,str(out/(lang+"-optional-handoff.png")))
+B.loc.set_language("ca");g.sv["opts"]["language"]=before["opts"]["language"]
+g.draw();assert g.click((370,396))
+assert g.state=="base" and g.sv["empire"]["faction"]=="bees"
+assert g.sv["empire"]["handoff_done"]
+assert {k:v for k,v in g.sv.items() if k!="empire"}==before
+# Both choices remain available and no choice resets progress.
+g._go("empire_handoff");g.draw();assert g.click((710,396))
+assert g.state=="ant_base" and E.profile(g)["food"]==600
+E.leave(g);g._go("base")
+assert {k:v for k,v in g.sv.items() if k!="empire"}==before
 assert E.enter(g) and g.state=="ant_base"
 assert E.recruit(g,"fire") and not E.recruit(g,"fire")
 assert E.equip(g,"fire") and E.upgrade(g,"fire")
