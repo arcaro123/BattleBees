@@ -69,7 +69,7 @@ def defaults():
     return dict(evo={},mut={},pity={k:0 for k in CAPSULES},fragments=0,
                 living=dict(rooms={k:0 for k in CHAMBERS},food=0.,crystals=0.,last=0.),
                 daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},weekly={"date":"","wins":0,"kills":0,"claimed":[]},presets=[[],[],[]],exchange={"date":"","used":[0,0,0]},stars={},
-                best_times={},eggs_opened=0,relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
+                best_times={},eggs_opened=0,mythics={},relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
 def normalize(p,old=None):
     raw=old if isinstance(old,dict) else p
     d=defaults()
@@ -138,7 +138,16 @@ def normalize(p,old=None):
         for k in ("best","bosses","runs"):
             v=surv.get(k,0)
             if isinstance(v,(int,float)) and math.isfinite(v) and v>=0:d["survival"][k]=float(v) if k=="best" else int(v)
+    mythics=raw.get("mythics")
+    if isinstance(mythics,dict) and p["progress"]>=10:
+        for k in MYTHICS:
+            v=mythics.get(k)
+            if isinstance(v,dict) and k in d["evo"] and isinstance(v.get("level"),int):
+                lv=max(1,min(3,v["level"]));choice=v.get("path","")
+                d["mythics"][k]={"level":lv,"path":choice if lv>=3 and choice in ("a","b") else ""}
     p.update(d)
+    p["deck"]=valid_deck(p,p["deck"]) or ["worker"]
+    p["presets"]=[valid_deck(p,deck) for deck in p["presets"]]
     return p
 def day(p,today=None):
     today=today or datetime.date.today().isoformat()
@@ -200,7 +209,8 @@ def mutate(p,k,kind):
 def multipliers(p,k):
     evo=1.15 if p.get("evo",{}).get(k) else 1.
     m=p.get("mut",{}).get(k)
-    return evo*(1.15 if m=="armor" else 1.),evo*(1.12 if m=="force" else 1.),1.12 if m=="agility" else 1.
+    h,a,s=mythic_bonus(p,k)
+    return h*evo*(1.15 if m=="armor" else 1.),a*evo*(1.12 if m=="force" else 1.),s*(1.12 if m=="agility" else 1.)
 def rates(p):
     r=p["living"]["rooms"]
     return 40*r["fungus"],.4*r["mine"]
@@ -308,7 +318,7 @@ def craft(p,rarity):
 def preset(p,i,load=False):
     if i not in range(3):return False
     if load:
-        keys=[k for k in p["presets"][i] if k in p["owned"]][:6 if p["slot6"] else 5]
+        keys=valid_deck(p,p["presets"][i])
         if not keys:return False
         p["deck"]=keys[:]
     else:p["presets"][i]=p["deck"][:]
@@ -324,3 +334,40 @@ EXTRA_ROOMS={
     "rally_cd":("-1 s de recàrrega de l'ordre","-1 s rally cooldown"),
     "heal_cd":("-1 s de recàrrega de la cura","-1 s heal cooldown"),
 }
+
+MYTHICS={
+    "obsidian":("Colós d'Obsidiana","Obsidian Colossus","Bastió","Bastion","Mandíbula","Mandible"),
+    "trapjaw":("Fúria de Formicària","Formicaria's Fury","Ferocitat","Ferocity","Agilitat","Agility"),
+    "queen":("Corona Escarlata","Scarlet Crown","Protecció","Protection","Comandament","Command"),
+}
+def weight(p,k):return 2 if k in p.get("mythics",{}) else 1
+def used(p):return sum(weight(p,k) for k in p["deck"])
+def valid_deck(p,deck):
+    cap=6 if p.get("slot6") else 5;out=[];total=0
+    for k in deck:
+        if k not in p["owned"] or k in out:continue
+        w=weight(p,k)
+        if total+w<=cap:out.append(k);total+=w
+    return out
+def ascend(p,k):
+    if k not in MYTHICS or p["progress"]<10 or not p["evo"].get(k) or k in p["mythics"] or p["crystals"]<30 or p["fragments"]<40:return False
+    if k in p["deck"] and used(p)>=(6 if p["slot6"] else 5):return False
+    p["crystals"]-=30;p["fragments"]-=40;p["mythics"][k]={"level":1,"path":""}
+    p["presets"]=[valid_deck(p,deck) for deck in p["presets"]];return True
+def train_mythic(p,k):
+    d=p["mythics"].get(k)
+    if not d or d["level"]>=3:return False
+    c=10*d["level"];f=15*d["level"]
+    if p["crystals"]<c or p["fragments"]<f:return False
+    p["crystals"]-=c;p["fragments"]-=f;d["level"]+=1;return True
+def mythic_path(p,k,path):
+    d=p["mythics"].get(k)
+    if not d or d["level"]<3 or path not in ("a","b") or d["path"]==path:return False
+    d["path"]=path;return True
+def mythic_bonus(p,k):
+    d=p.get("mythics",{}).get(k)
+    if not d:return (1.,1.,1.)
+    hp=atk=1.+.12*d["level"];speed=1.
+    if d["path"]=="a":hp*=1.15
+    elif d["path"]=="b":atk*=1.10;speed*=1.08
+    return hp,atk,speed
