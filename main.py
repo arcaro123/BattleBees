@@ -4099,6 +4099,7 @@ import empire_world
 import great_hive
 import ant_battle
 import campaign_bridge as bridge
+import campaign_balance as balance
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -4428,12 +4429,7 @@ STAGE_REWARD = [(390, 3),
                 (50000, 150)]
 STAGES.extend(empire.make_campaign())
 STAGE_REWARD.extend(empire.REWARDS)
-# Progression audit: early income improves without inflating the late-game rewards.
-STAGE_REWARD[:]=[(round(m*(1.20 if i<12 else 1.10 if i<24 else 1.0)),p) for i,(m,p) in enumerate(STAGE_REWARD)]
-for i,stage in enumerate(STAGES[:23]):
-    stage["mult"]*=.96;stage["amult"]*=.96
-    if i+1 in (15,18,21):
-        stage["mult"]*=.86;stage["amult"]*=.91;stage["base_hp"]=round(stage["base_hp"]*.90)
+balance.configure(STAGES,STAGE_REWARD)
 # música per tipus de fons
 MUSIC_BY_BG = {"bg_meadow": "calm", "bg_farm": "calm", "bg_beach": "calm", "bg_jungle": "calm", "bg_desert": "calm",
                "bg_snow": "calm", "bg_forest": "tense", "bg_swamp": "tense", "bg_mine": "tense", "bg_cave": "tense",
@@ -4501,8 +4497,8 @@ MISSIONS += [
     dict(id="tame1", text="Domestica un enemic", kind="calc", calc="tamed", val=1, pollen=15),
     dict(id="tame3", text="Domestica 3 enemics", kind="calc", calc="tamed", val=3, pollen=30),
     dict(id="tame6", text="Domestica 6 enemics", kind="calc", calc="tamed", val=6, pollen=60),
-    dict(id="mut1", text="Muta una abella", kind="calc", calc="mut", val=1, pollen=10),
-    dict(id="mut3", text="Muta 3 abelles", kind="calc", calc="mut", val=3, pollen=20),
+    dict(id="mut1", text="Aplica un gen del laboratori", kind="calc", calc="genes", val=1, pollen=10),
+    dict(id="mut3", text="Aplica gens a 3 abelles", kind="calc", calc="genes", val=3, pollen=20),
     dict(id="royal10", text="Derrota 10 Cries Reials", kind="stat", stat="royal_kills", val=10, pollen=20),
     dict(id="royal50", text="Derrota 50 Cries Reials", kind="stat", stat="royal_kills", val=50, pollen=45),
     dict(id="resc1", text="Rescata una abella", kind="stat", stat="rescued", val=1, pollen=8),
@@ -4602,11 +4598,11 @@ CAP_NEED = {"common": 3, "rare": 4, "legend": 5}      # clics per trencar la bol
 
 # Preserve historical IDs 0 (normal) and 1 (royal), including their saved guarantees.
 CAPSULES = [
-    dict(name="Bola d'ambre normal", short="Normal", cost=("mel", 250), top=(226, 152, 40), pity=50, relic_source="amber",
+    dict(name="Bola d'ambre normal", short="Normal", cost=("mel", 300), top=(226, 152, 40), pity=50, relic_source="amber",
          odds=(("common", 0.80), ("rare", 0.18), ("legend", 0.02))),
-    dict(name="Bola d'ambre reial", short="Reial", cost=("pollen", 34), top=(204, 96, 52), pity=12, relic_source="royal",
+    dict(name="Bola d'ambre reial", short="Reial", cost=("pollen", 40), top=(204, 96, 52), pity=12, relic_source="royal",
          odds=(("common", 0.15), ("rare", 0.30), ("legend", 0.55))),
-    dict(name="Bola d'ambre polida", short="Polida", cost=("pollen", 7), alternate=("mel", 12500),
+    dict(name="Bola d'ambre polida", short="Polida", cost=("pollen", 8), alternate=("mel", 15000),
          top=(245, 194, 83), pity=20, relic_source="royal",
          odds=(("common", 0.45), ("rare", 0.50), ("legend", 0.05))),
 ]
@@ -4629,14 +4625,14 @@ HIVE_UPG = [
 ]
 HIVE_BY_ID = {u["id"]: u for u in HIVE_UPG}
 
-SHOP_MEL = [(3, 450, 3), (10, 1600, 2), (30, 4900, 1)]      # (pol·len, mel, límit per dia)
+SHOP_MEL = [(3, 300, 3), (10, 1100, 2), (30, 3600, 1)]      # (pol·len, mel, límit per dia)
 SHOP_ITEMS = [
     dict(id="money", name="Diners inicials", desc="Comences amb 300 de diners", cost=6, n=3),
     dict(id="hp", name="Escut del rusc", desc="+30% de vida del rusc", cost=8, n=3),
     dict(id="cannon", name="Trompa carregada", desc="Comences amb la trompa a punt", cost=8, n=3),
 ]
-SHOP_SLOT_COST = 70
-BEE_PRICE = {"common": 15, "rare": 36, "legend": 110}
+SHOP_SLOT_COST = 90
+BEE_PRICE = {"common": 20, "rare": 45, "legend": 140}
 
 DAILY_POOL = [
     dict(id="d_kills", stat="kills", val=60, text="Derrota 60 enemics", mel=300),
@@ -4762,7 +4758,7 @@ TUT_CARDS = [
     ("Rols i voladors", ["Tanc, Atacant, Tirador, Control i Suport.", "Amb 3 rols diferents guanyes +8% de vida.", "Els voladors només els fereixen del tot", "les tiradores i les antiaèries."], "respon la pregunta"),
     ("Notícies, esdeveniments i skins", ["Al menú hi ha el botó de Notícies: hi trobaràs", "esdeveniments per temps limitat (abelles", "potenciades, hora feliç, cap de setmana...).", "Completa'ls per aconseguir skins del rusc."], "obre les notícies"),
     ("Rescat i El Cau", ["Si perds contra la Vespa Reina, una abella", "pot quedar captiva. Al Rescat n’has de", "derrotar enemics per alliberar-la.", "El Cau (després de la Reina) domestica enemics."], "tria l'abella a rescatar"),
-    ("Mutacions", ["Les abelles evolucionades poden mutar:", "Ferotge, Cuirassa o Veloç. Es pot canviar", "pagant mel i pol·len cada vegada."], "escull una mutació"),
+    ("Laboratori", ["Les abelles poden equipar un gen actiu.", "Investiga gens i aplica’ls amb fragments.", "Combina els gens amb el rol de cada abella."], "continua"),
     ("Pluja, tempestes i boira", ["A l'exterior pot canviar el temps durant la", "batalla: la pluja alenteix un bàndol, la", "tempesta porta llamps i la boira redueix", "l'abast. A les coves i al niu de la Reina no."], "fes ploure"),
     ("I després?", ["Guanya nivells per aconseguir abelles i pol·len.", "Millora, evoluciona i muta les abelles; compra", "al Rusc i a la Botiga; obre boles d'ambre; fes missions", "i derrota la Vespa Reina. Bona sort, guardiana!"], ""),
 ]
@@ -4928,7 +4924,10 @@ def load_save():
     # claus que ja no existeixen (abelles o enemics esborrats en una versió nova) farien petar les pantalles
     d["captured"] = {k: v for k, v in d["captured"].items() if k in BEE_BY_KEY and k not in d["owned"]}
     d["evo"] = {k: v for k, v in d["evo"].items() if k in BEE_BY_KEY}
-    d["mut"] = {k: v for k, v in d["mut"].items() if k in BEE_BY_KEY and v in MUTATIONS}
+    # Retire purchased bee mutations once, refund their current activation.
+    old_mut={k:v for k,v in d.get("mut",{}).items() if k in BEE_BY_KEY and v in MUTATIONS}
+    d["mel"]+=len(old_mut)*MUT_MEL;d["pollen"]+=len(old_mut)*MUT_POLLEN
+    d["mut"]={}
     evolution.migrate(d, MAX_LV)
     hive_evolution.migrate(d,HIVE_BY_ID,HIVE_MAX,MAX_CANNON,legacy=isinstance(raw,dict) and "hive_xp" not in raw)
     d["tamed"] = {k: v for k, v in d["tamed"].items() if k in ENEMIES}
@@ -6947,7 +6946,7 @@ class GameUI:
                     draw_star(r.x + 132 + k * 22, r.y + 48, 8, k < st_n)
                 txt(f"Nivell recomanat: {s['rec']}", r.x + 120, r.y + 62, FONT_S, fcol, shadow=False)
                 mel, pol = STAGE_REWARD[i]
-                sub = f"Repetir: +{mel} mel" if cleared else f"1a vegada: +{pol} pol·len  +{mel} mel"
+                sub = f"Repetir: +{balance.reward(STAGE_REWARD,i,True)[0]} mel" if cleared else f"1a vegada: +{pol} pol·len  +{mel} mel"
                 txt(sub, r.x + 120, r.y + 77, FONT_S, fcol, shadow=False)
                 for q, eid in enumerate(stage_enemy_ids(s)[:4]):
                     ic = fit(IMG["enemy_" + ENEMIES[eid].get("sprite", eid)][0], 36, 36)
@@ -7025,10 +7024,8 @@ class GameUI:
                     pygame.draw.polygon(screen, (150, 230, 140), [(ax_ + 6, ay_ - 3), (ax_ + 10, ay_), (ax_ + 6, ay_ + 3)])
                     txt(str(b_), ax_ + 14, yy_, FONT_S, (150, 230, 140))
             if lv >= MAX_LV and self.sv["evo"].get(k):
-                mname = MUTATIONS[self.sv["mut"][k]]["name"] if self.sv["mut"].get(k) in MUTATIONS else "tria"
-                self.ui_button(pygame.Rect(r.x + 8, r.y + 100, r.w - 16, 28), "Mutació: " + mname,
-                               (lambda k=k: setattr(self, "mut_sel", k)), True, FONT_S)
-                if k not in evolution.BRANCHES:draw_star(r.right - 14, r.y + 14, 8, True)
+                self.ui_button(pygame.Rect(r.x+8,r.y+100,r.w-16,28),expansion.L("EVOLUCIONADA","EVOLVED"),lambda:None,False,FONT_S)
+                if k not in evolution.BRANCHES:draw_star(r.right-14,r.y+14,8,True)
             elif lv >= MAX_LV and k in evolution.BRANCHES:
                 self.ui_button(pygame.Rect(r.x+8,r.y+100,r.w-16,28),"Tria evolució",lambda k=k:evolution_ui.open_tree(self,k),True,FONT_S)
             elif lv >= MAX_LV:
@@ -7038,8 +7035,6 @@ class GameUI:
                 c = self.upg_cost(k)
                 self.ui_button(pygame.Rect(r.x + 8, r.y + 100, r.w - 16, 28), f"Millora   {c} mel",
                                (lambda k=k: self.upgrade_bee(k)), self.sv["mel"] >= c, FONT)
-        if self.mut_sel:
-            self.draw_mut_panel()
         if getattr(self,"evo_tree",None):
             evolution_ui.draw(self,globals())
 
@@ -9469,7 +9464,7 @@ class Game(GameUI):
         return "new"
 
     def upg_cost(self, key):
-        return round(UPG_BASE[BEE_BY_KEY[key]["rarity"]]*.90) * self.sv["owned"][key]
+        return UPG_BASE[BEE_BY_KEY[key]["rarity"]] * self.sv["owned"][key]
 
     def cannon_cost(self):
         return 130 * self.sv["cannon"]
@@ -9552,19 +9547,9 @@ class Game(GameUI):
         sfx("levelup")
         self.save()
 
-    def set_mutation(self, key, m):
-        if not self.sv["evo"].get(key) or self.sv["mut"].get(key) == m:
-            return
-        if self.sv["mel"] < MUT_MEL or self.sv["pollen"] < MUT_POLLEN:
-            self.say("Et falta mel o pol·len per mutar.")
-            return
-        self.sv["mel"] -= MUT_MEL
-        self.sv["pollen"] -= MUT_POLLEN
-        self.sv["mut"][key] = m
-        self.mut_sel = None
-        self.ui_say("%s: mutació %s" % (BEE_BY_KEY[key]["name"], MUTATIONS[m]["name"]))
-        sfx("levelup")
-        self.save()
+    def set_mutation(self,key,m):
+        # Compatibility for older callers; mutations are retired.
+        return False
 
     def evolve(self, key):
         if self.sv["owned"].get(key, 0) < MAX_LV or self.sv["evo"].get(key):
@@ -9628,8 +9613,8 @@ class Game(GameUI):
             return sum(1 for v in self.sv["evo"].values() if v)
         if key == "tamed":
             return len(self.sv["tamed"])
-        if key == "mut":
-            return len(self.sv["mut"])
+        if key == "genes":
+            return len(self.sv.get("lab_genes",{}))
         if key == "surv":
             return int(self.sv.get("surv_best", 0))
         return sum(self.sv["stars"].values())
@@ -9885,6 +9870,7 @@ class Game(GameUI):
         self.empire_royal_started=False
         self.empire_hatch_remaining=None
         self.empire_mechanic_t=18.
+        self.mastery_clock=44.;self.mastery_formation=0
         self.battle_skin = self.sv.get("skin","classic")
         self.battle_relics=relics.effects(self.sv)
         for k,b in (("base_hp","hp"),("cd","cd"),("attack","attack"),("income","income")):
@@ -9944,7 +9930,7 @@ class Game(GameUI):
         self.butterfly_dead = False
         self.finale_larva = False
         self.spot = self.spot_keys()
-        self.wild = None if self.headless else self.wild_data()
+        self.wild = None if self.headless and not getattr(self,"simulate_full_campaign",False) else self.wild_data()
         self.wild_cd = 0.0
         self.wild_used = False
         self.ess_gain = {}
@@ -10499,6 +10485,7 @@ class Game(GameUI):
         st = self.stage
         empire.tick_boss(self,dt,globals())
         empire.tick_level(self,dt,globals())
+        balance.formation(self,dt,globals())
         if st.get("defense"):
             self.defense_wave-=dt
             if self.defense_wave<=0 and len(self.enemies)<st["cap"]:
@@ -10775,19 +10762,22 @@ class Game(GameUI):
             if win:
                 reward,extra=expansion.conquest_win(self.sv,self.stage["conquest"]);mel+=reward;pol+=extra;flags[0]=True
         elif win and not self.stage.get("survival"):
-            mel += int(STAGE_REWARD[i][0] * (1 + 0.05 * self.hive_lv("reward")))
+            base_mel,base_pol=balance.reward(STAGE_REWARD,i,self.sv["progress"]>i)
+            mel=balance.loot(mel,i,True)
+            mel += int(base_mel * (1 + 0.05 * self.hive_lv("reward")))
             flags = [True] + [self.star_check(c_) for c_ in stage_star_conds(i)]
             stars = sum(flags)
             prev = self.sv["stars"].get(str(i), 0)
             if self.sv["progress"] < i + 1:
                 self.sv["progress"] = i + 1
-                pol += STAGE_REWARD[i][1]
+                pol += base_pol
             else:
                 pol += 1                                   # repetició: petit premi
             pol += max(0, stars - max(prev, 1))            # estrelles noves
             if stars > prev:
                 self.sv["stars"][str(i)] = stars
         survival = bool(self.stage.get("survival"))
+        if not survival and not win and not self.stage.get("conquest"):mel=balance.loot(mel,i,False)
         record = False
         ev = current_event()["id"] if not self.headless else ""
         if win and ev == "mel":
@@ -11297,14 +11287,14 @@ class Game(GameUI):
         low = [b for b in BEE_UNITS if self.sv["owned"].get(b["key"], 0) < MAX_LV and empire_bees.available(self.sv,b)]
         if not low:                                   # totes al màxim: no hi ha res per vendre
             return dict(key=rnd.choice([b for b in BEE_UNITS if empire_bees.available(self.sv,b)])["key"], kind="max", cost=0)
-        return dict(key=rnd.choice(low)["key"], kind="lvl", cost=24)
+        return dict(key=rnd.choice(low)["key"], kind="lvl", cost=30)
 
     def shop_offer2(self):
         rnd = random.Random(self.shop_slot() + "b")
         low = [b for b in BEE_UNITS if 0 < self.sv["owned"].get(b["key"], 0) < MAX_LV]
         if not low:
             return dict(key=BEE_UNITS[0]["key"], kind="max", cost=0)
-        return dict(key=rnd.choice(low)["key"], kind="lvl", cost=24)
+        return dict(key=rnd.choice(low)["key"], kind="lvl", cost=30)
 
     def buy_offer2(self):
         of = self.shop_offer2()
