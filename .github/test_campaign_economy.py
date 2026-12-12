@@ -44,7 +44,7 @@ def action(name,fn,*a):
     return False
 def claim():
     for m in B.MISSIONS:
-        if g.claimable(m):action("mission",g.claim,m)
+        if g.mission_done(m) and m["id"] not in g.sv["claimed"]:action("mission",g.claim,m)
     for k in g.sv["dm"]["ids"]:action("daily",g.claim_daily,k)
     for k in g.sv["wk"]["ids"]:action("weekly",g.claim_weekly,k)
 def choose():
