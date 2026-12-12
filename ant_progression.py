@@ -315,3 +315,12 @@ def preset(p,i,load=False):
     return True
 def balanced(p,ants):
     return len({ants[k][2] for k in p["deck"] if k in ants})>=3
+
+EXTRA_ROOMS={
+    "loot":("+8% aliment per enemic","+8% food per enemy"),
+    "reserve":("+5% aliment inicial","+5% starting food"),
+    "victory":("+5% aliment de victòria","+5% victory food"),
+    "repair":("Regenera un 0,02% de vida/s","Regenerates 0.02% health/s"),
+    "rally_cd":("-1 s de recàrrega de l'ordre","-1 s rally cooldown"),
+    "heal_cd":("-1 s de recàrrega de la cura","-1 s heal cooldown"),
+}
