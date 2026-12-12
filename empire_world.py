@@ -74,9 +74,16 @@ def enemy_frames(key):
     return [atlas.subsurface((i*(w//8),0,w//8,h)).copy() for i in range(8)]
 
 MENU_ART={}
-def menu_ant(key):
-    if key not in MENU_ART:MENU_ART[key]=ant_frames(key)
-    return MENU_ART[key]
+def menu_ant(key,evolved=False,mutation=None):
+    mode=mutation if evolved and mutation in ("armor","force","agility") else "evo" if evolved else "base"
+    cache=(key,mode)
+    if cache not in MENU_ART:
+        path=os.path.join(os.path.dirname(ART_DIR),"ant_visuals",key+"__"+mode+".png")
+        if os.path.isfile(path):
+            atlas=pygame.image.load(path).convert_alpha();w,h=atlas.get_size()
+            MENU_ART[cache]=[atlas.subsurface((i*(w//8),0,w//8,h)).copy() for i in range(8)]
+        else:MENU_ART[cache]=ant_frames(key)
+    return MENU_ART[cache]
 
 PALETTES=(
 ((24,18,31),(80,43,91),(145,66,167)),  # root
