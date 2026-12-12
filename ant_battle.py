@@ -60,6 +60,10 @@ class Unit:
     flash:float=0.
     moving:bool=True
     lane:int=0
+    attacks:int=0
+    buff:float=0.
+    lifetime:float=-1.
+    summoned:bool=False
 
 class Battle:
     def __init__(self,p,level,ants,challenge=False,survival=False):
@@ -139,7 +143,14 @@ class Battle:
         if t.mark>0:amount*=1.12
         if t is self.boss and self.windup>0 and self.boss_phase>=3:amount*=.85
         if t.side==0 and any(a.side==0 and a.key=="shield" and a.hp>0 and a is not t and 0<=a.x-t.x<=100 for a in self.units):amount*=.8
-        if t.side==0 and t.key=="guard":amount*=.88
+        if t.side==0:
+            if t.key=="guard":amount*=.88
+            elif t.key=="carpenter":amount*=.82
+            elif t.key=="obsidian":amount*=.78
+            for protector in self.units:
+                if protector.side==0 and protector.key=="obsidian" and protector.hp>0 and protector is not t:
+                    protected=sorted((a for a in self.units if a.side==0 and a is not protector and a.hp>0 and abs(a.x-protector.x)<=110),key=lambda a:(abs(a.x-protector.x),a.lane))[:2]
+                    if t in protected:amount*=.85;break
         t.hp=max(0.,t.hp-amount);t.flash=.12
         self.effects.append((t.x,t.lane,.22,u.side))
         if len(self.effects)>96:del self.effects[:-96]
@@ -148,7 +159,9 @@ class Battle:
             if self.objective=="rescue" and t.key=="corrupt_worker":self.rescued+=1
     def attack(self,u,t):
         skill=SPECS[u.key][-1] if u.side==0 and u.key in SPECS else "basic"
-        damage=u.atk*(1.22 if u.side==0 and self.rally>0 else 1.)
+        u.attacks+=1
+        damage=u.atk*(1.22 if u.side==0 and self.rally>0 else 1.)*(1.18 if u.buff>0 else 1.)
+        if skill=="trapjaw" and u.attacks%3==0:damage*=1.75
         if t is None:
             if u.side==0:
                 if self.objective in ("defend","survive"):return
@@ -159,9 +172,12 @@ class Battle:
         self.hit(u,t,damage)
         if skill=="mark":t.mark=4.
         elif skill=="acid" or u.key=="root_wisp":t.slow=2.
-        elif skill in ("fire","royal"):
-            other=sorted((a for a in self.units if a.side!=u.side and a is not t and a.hp>0 and abs(a.x-t.x)<=55),key=lambda a:abs(a.x-t.x))[:2]
-            for a in other:self.hit(u,a,damage*.45)
+        elif skill=="weave":t.slow=max(t.slow,3.)
+        elif skill in ("fire","royal","cleave","crystal"):
+            radius=120 if skill=="crystal" else 70 if skill=="cleave" else 55
+            count=1 if skill=="crystal" else 3 if skill=="cleave" else 2
+            other=sorted((a for a in self.units if a.side!=u.side and a is not t and a.hp>0 and abs(a.x-t.x)<=radius and (skill!="crystal" or a.x>=t.x)),key=lambda a:abs(a.x-t.x))[:count]
+            for a in other:self.hit(u,a,damage*(.65 if skill=="crystal" else .45))
     def announce(self,code):
         self.notice=code;self.notice_t=3.;self.events.append("warn")
         if len(self.events)>12:self.events=self.events[-12:]
@@ -257,12 +273,29 @@ class Battle:
         for u in tuple(self.units):
             if u.hp<=0:continue
             u.cd=max(0.,u.cd-dt);u.skill_cd=max(0.,u.skill_cd-dt)
-            u.mark=max(0.,u.mark-dt);u.slow=max(0.,u.slow-dt);u.flash=max(0.,u.flash-dt)
-            if u.side==0 and u.key=="medic" and u.skill_cd<=0:
+            u.mark=max(0.,u.mark-dt);u.slow=max(0.,u.slow-dt);u.flash=max(0.,u.flash-dt);u.buff=max(0.,u.buff-dt)
+            if u.summoned:
+                u.lifetime-=dt
+                if u.lifetime<=0:u.hp=0;continue
+            if u.side==0 and u.key=="harvester" and u.skill_cd<=0:
+                self.food=min(self.maxfood,self.food+9);u.skill_cd=7.
+            if u.side==0 and u.key=="legionary" and u.skill_cd<=0:
+                allies=sorted((a for a in self.units if a.side==0 and a is not u and a.hp>0 and abs(a.x-u.x)<=140),key=lambda a:abs(a.x-u.x))[:2]
+                for a in allies:a.buff=max(a.buff,4.)
+                if allies:u.skill_cd=6.
+            if u.side==0 and u.key=="queen" and u.skill_cd<=0:
+                room=self.cap-sum(a.side==0 and a.hp>0 for a in self.units)
+                active=sum(a.side==0 and a.summoned and a.hp>0 for a in self.units)
+                for j in range(max(0,min(2-active,room))):
+                    hp=90+.12*u.maxhp
+                    self.units.append(Unit("worker",0,max(LEFT+40,u.x-30-j*12),hp,hp,u.atk*.32,72,16,.85,15,lane=j,lifetime=12.,summoned=True))
+                u.skill_cd=16.
+            if u.side==0 and u.key in ("medic","fungus") and u.skill_cd<=0:
                 targets=sorted((a for a in self.units if a.side==0 and a is not u and 0<a.hp<a.maxhp and abs(a.x-u.x)<=140),key=lambda a:a.hp/a.maxhp)[:2]
                 if targets:
-                    for a in targets:a.hp=min(a.maxhp,a.hp+a.maxhp*.09)
-                    u.skill_cd=3.5
+                    for a in targets:a.hp=min(a.maxhp,a.hp+a.maxhp*(.07 if u.key=="fungus" else .09))
+                    if u.key=="fungus":self.food=min(self.maxfood,self.food+6)
+                    u.skill_cd=4.5 if u.key=="fungus" else 3.5
             dir=1 if u.side==0 else -1
             targets=[a for a in self.units if a.side!=u.side and a.hp>0]
             target=min(targets,key=lambda a:abs(a.x-u.x),default=None)
@@ -438,6 +471,7 @@ def draw(g,n,empire):
         screen.blit(im,im.get_rect(midbottom=(int(u.x),y)))
         if u.hp<u.maxhp:bar(int(u.x)-18,y-im.get_height()-8,36,4,u.hp/u.maxhp,(103,190,124) if u.side==0 else (193,99,153))
         if u.mark>0:pygame.draw.circle(screen,(249,192,87),(int(u.x),y-im.get_height()-15),4)
+        if u.buff>0:pygame.draw.circle(screen,(129,214,129),(int(u.x)+10,y-im.get_height()-15),4,2)
     for x,l,t,side in b.effects:pygame.draw.circle(screen,(238,199,111) if side==0 else (183,119,220),(int(x),FLOOR+l*8-20),max(2,int(14*t/.22)),2)
     if b.hazard:
         x,left=b.hazard;pygame.draw.ellipse(screen,(143,220,154),(int(x)-75,FLOOR-7,150,22),3)
