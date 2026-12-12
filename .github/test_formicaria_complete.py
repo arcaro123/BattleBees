@@ -133,6 +133,23 @@ saved_extension=copy.deepcopy(g.sv);saved_extension["empire"]["ants"]=q;E.normal
 assert saved_extension["empire"]["ants"]["progress"]==13
 assert saved_extension["empire"]["ants"]["stars"]["53"]==3
 assert "seal_guardian" in saved_extension["empire"]["ants"]["seen_enemies"]
+# F9–F10: guardian rotation, special warning, enemy waves and visual lifecycle.
+q=copy.deepcopy(p);q["deck"]=["acid"];b=A.Battle(q,47,E.ANTS,survival=True)
+for i,key in enumerate(A.SURVIVAL_GUARDIANS):
+    b.time=b.survival_next_boss;b.update_survival(.01)
+    assert b.boss and b.boss.key==key and b.boss_phase==1
+    assert b.survival_bosses==i
+    b.boss.hp=b.boss.maxhp*.2;b.boss_timer=0.;b.update_survival(.01)
+    assert b.boss_phase==3 and b.windup>0
+    b.boss.hp=0;b.update_survival(.01);assert b.boss is None and b.survival_bosses==i+1
+assert b.survival_stage==3
+b.units=[];b.survival_wave=0;b.update_survival(.01)
+assert any(e.key in A.SURVIVAL_POOLS[3] for e in b.units)
+b,u=fixture("acid");e=b.spawn_enemy("corrupt_guard");b.attack(u,e)
+assert any(fx[0]=="acid" for fx in b.visuals)
+for i in range(100):b.visual("deploy",200)
+assert len(b.visuals)==64
+b.step(.41);assert len(b.visuals)<64
 # Native environment art, rather than the older geometric fallback.
 assert len({hashlib.sha256(pygame.image.tobytes(V.image("map-"+str(lv)),"RGB")).digest() for lv in range(41,51)})==10
 for k in P.CHAMBERS:
