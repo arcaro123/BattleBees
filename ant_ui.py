@@ -4,6 +4,9 @@ import pygame
 import ant_progression as P
 import empire_world
 import ant_battle
+import ant_environment
+
+_ANT_FIT={}
 
 STATES=("ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges")
 TITLES={
@@ -64,8 +67,13 @@ def draw(g,n,E):
     def fitcenter(t,x,y,w,font=F,c=fg):tf(t,x,y,w,(font,S),c,center=True)
     def card(r,rar=None):g.card(pygame.Rect(*r),rar)
     def ant(key,x,y,w=90,h=70):
-        im=n["fit"](empire_world.menu_ant(key,p["evo"].get(key,False),p["mut"].get(key))[int(g.anim*8)%6],w,h)
-        s.blit(im,im.get_rect(center=(x,y)))
+        fr=empire_world.menu_ant(key,p["evo"].get(key,False),p["mut"].get(key))[int(g.anim*8)%6]
+        cache=(id(fr),w,h)
+        if cache not in _ANT_FIT:
+            ratio=min(w/fr.get_width(),h/fr.get_height())
+            if len(_ANT_FIT)>512:_ANT_FIT.clear()
+            _ANT_FIT[cache]=pygame.transform.scale(fr,(max(1,int(fr.get_width()*ratio)),max(1,int(fr.get_height()*ratio))))
+        im=_ANT_FIT[cache];s.blit(im,im.get_rect(center=(x,y)))
     def page(keys,attr,size=8):
         pages=max(1,(len(keys)+size-1)//size)
         pg=min(pages-1,max(0,getattr(g,attr,0)))
@@ -92,7 +100,7 @@ def draw(g,n,E):
         for i,line in enumerate(n["wrap_text"](L("Construeix una colònia pròpia. Incuba ous, entrena l'exèrcit i protegeix la civilització subterrània.","Build your colony. Hatch eggs, train your army and defend the underground civilization."),F,446)):
             center(line,807,125+i*26,F)
         center(L("Campanya","Campaign")+f" · {p['progress']}/10",807,218,S,gold)
-        for i,k in enumerate(p["deck"]):ant(k,610+i*91,285,88,65)
+        for i,k in enumerate(p["deck"]):ant(k,600+i*89,285,100,70)
         card((390,326,662,147));ant("queen" if "queen" in p["owned"] else "royal",790,388,280,130)
         button((402,342,172,46),"Formiguer viu","Living anthill",go("ant_living"),True,True)
         center(L("Clica la formiga reial","Click the royal ant"),790,458,S,gold)
@@ -101,7 +109,7 @@ def draw(g,n,E):
             r=pygame.Rect(28+j*70,330,66,142);g.card(r)
             if k:icon(s,r.centerx,r.y+48,k,23)
             else: (n["draw_book"] if j==0 else n["draw_stall"])(r.centerx,r.y+48,18)
-            fitcenter(L(ca,en),r.centerx,r.y+91,62,S)
+            fitcenter(L(ca,en),r.centerx,r.y+91,66,S)
             if k:
                 cap=P.CAPSULES[k];fitcenter(str(cap[3]),r.centerx,r.y+119,60,S,gold)
             g.btn(r,go(t))
@@ -220,10 +228,23 @@ def draw(g,n,E):
                 button((x+15,380,300,48),f"Millora · {150*lv}",f"Upgrade · {150*lv}",lambda k=k:E.room(g,k),lv<10 and p["food"]>=150*lv)
         else:
             P.accrue(p);d=p["living"];f,c=P.rates(p)
+            mode=getattr(g,"ant_living_view","interior")
+            button((722,495,160,42),"Interior","Interior",lambda:setattr(g,"ant_living_view","interior"),True,mode=="interior")
+            button((890,495,174,42),"Exterior","Exterior",lambda:setattr(g,"ant_living_view","exterior"),True,mode=="exterior")
+            if mode=="exterior":
+                total=sum(d["rooms"].values());tier=min(4,total//4)
+                im=ant_environment.image("exterior-"+str(tier))
+                if im is not None:s.blit(im,im.get_rect(center=(540,225)))
+                else:ant("royal",540,225,330,220)
+                center(L("Ciutadella imperial","Imperial citadel")+f" · {total}/20",540,387,M,gold)
+                if tier<4:center(L("Següent etapa","Next stage")+f": {total}/{(tier+1)*4}",540,430,F)
+                return True
             for i,(k,desc) in enumerate(P.CHAMBERS.items()):
                 x=22+i*264;card((x,65,250,290));lv=d["rooms"][k]
                 center(L(*desc[:2]),x+125,91,F,gold)
-                ant(("worker","acid","shield","guard")[i],x+125,164,145,105)
+                im=ant_environment.room(k,lv)
+                if im is not None:s.blit(im,im.get_rect(center=(x+125,165)))
+                else:ant(("worker","acid","shield","guard")[i],x+125,164,145,105)
                 fitcenter(L(*desc[2:]),x+125,230,237,S)
                 center(f"{lv}/5",x+125,260,M)
                 cost,cr=P.chamber_cost(p,k)
