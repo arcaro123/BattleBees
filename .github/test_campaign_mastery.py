@@ -43,3 +43,25 @@ before=len(g.enemies);B.balance.formation(g,1.,vars(B))
 assert len(g.enemies)>before and len(g.enemies)<=g.stage["cap"]
 g.start(0);before=len(g.enemies);B.balance.formation(g,100.,vars(B));assert len(g.enemies)==before
 print("Mastery progression, original prices, mutation retirement, genes, optional mythics and formation rules verified.")
+
+# All owned and undiscovered bees share the same order, without changing battle slots.
+g=B.Game(headless=True)
+g.sv["owned"]={b["key"]:1 for b in reversed(B.BEE_UNITS)}
+g.sv["deck"]=["honey","leafcutter"]
+order={"common":0,"rare":1,"legend":2,"mythic":3}
+ranks=[order[X.rarity(g.sv,b["key"],b["rarity"])] for b in g.owned_bees()]
+assert ranks==sorted(ranks)
+assert g.sv["deck"]==["honey","leafcutter"]
+g.sv["pollen"]=300;before=g.sv["mel"]
+g.sv["shop"]["mel"]={"0":999,"1":999,"2":999}
+for _ in range(10):g.buy_mel(2)
+assert g.sv["pollen"]==0 and g.sv["mel"]==before+36000
+g.buy_mel(2);assert g.sv["mel"]==before+36000 and g.sv["pollen"]==0
+g.stage={"survival":True}
+assert len(g.btn_surv_speeds)==5
+for speed,rect in enumerate(g.btn_surv_speeds,1):
+    assert g.click_battle_speed(rect.center) and g.speed==speed
+g.toggle_speed();assert g.speed==1
+g.set_battle_speed(5);assert g.survival_speed==5
+g.stage={};g.set_battle_speed(5);assert g.speed==2
+print("Rarity order, unlimited exchanges, and x5 survival controls verified.")
