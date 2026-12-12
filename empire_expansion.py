@@ -55,7 +55,8 @@ ANTS={
 }
 ANTS.update(ant_roster.ants())
 ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress"),"signal":("Cambra de senyals","Signal chamber"),"infirmary":("Infermeria","Infirmary"),"logistics":("Logística","Logistics")}
-STATES=("ant_title","ant_news","ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
+ROOMS.update({"loot":("Botí de guerra","War spoils"),"reserve":("Reserves inicials","Starting reserves"),"victory":("Recompensa imperial","Imperial reward"),"repair":("Reparació","Repair"),"rally_cd":("Ordre ràpida","Quick rally"),"heal_cd":("Cura ràpida","Quick recovery")})
+STATES=("ant_detail","ant_title","ant_news","ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
 def defaults():
     return dict(faction="bees", handoff_done=False, credits_seen=False, ants_revealed=False, great_hive=great_hive.defaults(), ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
                 deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0,"wins":0,"losses":0,"kills":0},research={},claimed=[],challenges=[],**ant_progress.defaults()))
