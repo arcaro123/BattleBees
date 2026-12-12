@@ -794,3 +794,5 @@ LABELS.update({
   "La Cria Reial creix de pressa. No podem deixar que recuperi el poder de la Vespa Reina.": "The Royal Brood is growing fast. We cannot let it recover the Wasp Queen's power.",
   "La seva energia no para d’augmentar. Preparem-nos per enfrontar-nos a la seva forma evolucionada.": "Its energy keeps growing. Prepare to face its evolved form."
 })
+
+LABELS.update({"L’ou ha començat a eclosionar!":"The egg has begun to hatch!", "Hem arribat massa tard. Les vespes protegeixen la seva nova hereva.":"We arrived too late. The wasps are protecting their new heir.", "L\'OU VERITABLE S\'ESTÀ OBRINT!":"THE TRUE EGG IS HATCHING!"})
