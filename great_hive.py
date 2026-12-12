@@ -124,12 +124,15 @@ def draw(g,n):
                 radius=65;pts=[(x+round(radius*math.cos(j*math.pi/3)),y+round(radius*.77*math.sin(j*math.pi/3))) for j in range(6)]
                 pygame.draw.polygon(screen,(87,58,33) if lv else (54,44,37),pts)
                 pygame.draw.polygon(screen,r[-1] if lv else (115,88,60),pts,2)
-            hit=pygame.Rect(x-73,y-59,146,153)
-            if k==sel:pygame.draw.rect(screen,(222,175,79),hit,2,border_radius=4)
+            # Keep the selection outline around the artwork, away from the labels.
+            # The entire chamber (including its text) remains clickable.
+            hit=pygame.Rect(x-73,y-59,146,160)
+            selected=k==sel
+            if selected:pygame.draw.rect(screen,(222,175,79),(x-73,y-59,146,112),2,border_radius=4)
             labels=n["wrap_text"](L(*r[:2]),S,136)
             for j,line in enumerate(labels):
-                txt(line,x,y+55+j*15,S,n["C_TXT"],center=True)
-            txt((L("Per construir","Unbuilt") if not lv else L("Nivell","Level")+f" {lv}/5"),x,y+86,S,n["C_GOLD"],center=True)
+                txt(line,x,y+59+j*15,S,n["C_GOLD"] if selected else n["C_TXT"],center=True)
+            txt((L("Per construir","Unbuilt") if not lv else L("Nivell","Level")+f" {lv}/5"),x,y+89,S,n["C_GOLD"],center=True)
             g.btn(hit,lambda k=k:setattr(g,"great_hive_selected",k))
         txt(L("Selecciona una cambra per construir-la o ampliar-la.","Select a chamber to build or expand it."),panel.centerx,453,S,n["C_TXT"],center=True)
     r=ROOMS[sel];lv=d["rooms"][sel];mc,ac=price(sv,sel)
