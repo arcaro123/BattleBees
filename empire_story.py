@@ -1,5 +1,5 @@
 """Bilingual campaign screenplay. Each scene is a sequence of named dialogue beats.
-The second half is authored but intentionally not attached to unfinished battles.
+The two campaigns share one story, with a concealed perspective change after level 40.
 """
 SCENES = [
  [
@@ -215,35 +215,35 @@ SCENES = [
   [
    [
     "Reina de Formicària",
-    "La meva ciutat ha pagat un preu molt alt. Com sé que puc confiar en vosaltres?",
-    "My city has paid a heavy price. How can I trust you?"
+    "Vau obrir el segell i les arrels van envair la meva ciutat. Ara us presenteu davant del meu tron.",
+    "You opened the seal and roots invaded my city. Now you stand before my throne."
    ],
    [
     "Flor",
-    "No et demano que confiïs en la corona de les abelles. Confia en les proves que portem.",
-    "I ask you to trust the evidence, not the bees' crown."
+    "La llavor va trencar el segell, no pas nosaltres. Deixa'm apagar el cristall i aturar aquesta guerra.",
+    "The seed broke the seal, not us. Let me silence the crystal and end this war."
+   ],
+   [
+    "Reina de Formicària",
+    "No arriscaré el futur de les meves formigues a una promesa de les abelles.",
+    "I will not risk my ants' future on a promise from the bees."
    ]
   ],
   [
    [
-    "Reina de Formicària",
-    "Les proves són clares: el vostre Gran Rusc és el centre del senyal. Melissa no pot actuar lliurement.",
-    "The evidence is clear: your Great Hive is the signal's center. Melissa cannot act freely."
-   ],
-   [
     "Flor",
-    "Si torno amb un exèrcit d'abelles, el senyal podria dominar-lo també.",
-    "If I return with a bee army, the signal might control it too."
-   ],
-   [
-    "Reina de Formicària",
-    "Si ho desitges, podràs comandar les meves formigues. Tindràs una colònia pròpia i els nostres recursos.",
-    "If you wish, you can command my ants. You will have your own colony and our resources."
+    "El cristall del tron s'ha apagat. Els túnels deixen de tremolar. La derrota de la reina ha aturat el senyal d'aquí.",
+    "The throne crystal has gone dark. The tunnels have stopped shaking. The queen's defeat stopped the signal here."
    ],
    [
     "Ariadna",
-    "Formicària t'obre les portes. El teu rusc continuarà sent teu; torna quan estiguis preparada.",
-    "Formicaria welcomes you. Your hive will remain yours; return when you are ready."
+    "Per a vosaltres és una victòria. Per a nosaltres és una ciutat en ruïnes. No oblidaré què ha passat.",
+    "For you this is victory. For us it is a ruined city. I will not forget what happened."
+   ],
+   [
+    "Flor",
+    "No vull que la vostra colònia desaparegui. Ens retirem. Tant de bo algun dia puguem parlar sense exèrcits.",
+    "I do not want your colony to disappear. We withdraw. I hope one day we can speak without armies."
    ]
   ]
  ],
@@ -252,20 +252,30 @@ SCENES = [
   [
    [
     "Ariadna",
-    "Hem arribat a la superfície. Les patrulles del rusc no reconeixen ni les seves antigues aliades.",
-    "We have reached the surface. The hive patrols no longer recognize their former allies."
+    "Les abelles celebren la victòria mentre les nostres cambres continuen buides. L'Escarlata ens ha ordenat recuperar la superfície.",
+    "The bees celebrate while our chambers remain empty. Scarlet has ordered us to reclaim the surface."
    ],
    [
-    "Flor",
-    "No volem destruir la nostra llar. Obrim un pas i alliberem les obreres.",
-    "We do not want to destroy our home. Open a path and free the workers."
+    "Exploradora",
+    "Capitana, les seves patrulles tenen els ulls foscos. És la mateixa resina que vam veure a Formicària.",
+    "Captain, their patrols have dark eyes. It is the same resin we saw in Formicaria."
+   ],
+   [
+    "Ariadna",
+    "Obrim un camí. Si els responsables són al Gran Rusc, els exigirem respostes.",
+    "Open a path. If those responsible are in the Great Hive, we will demand answers."
    ]
   ],
   [
    [
+    "Exploradora",
+    "Una obrera ha recuperat la consciència quan el cristall s'ha trencat. Diu que la seva reina no respon.",
+    "A worker regained consciousness when the crystal broke. She says her queen does not respond."
+   ],
+   [
     "Ariadna",
-    "Les primeres obreres s'han refugiat fora del rusc. El senyal encara les persegueix.",
-    "The first workers have taken shelter outside the hive. The signal still follows them."
+    "Això no encaixa amb el que ens va explicar l'Escarlata. Necessitem testimonis abans de continuar.",
+    "That does not fit what Scarlet told us. We need witnesses before continuing."
    ]
   ]
  ],
@@ -274,20 +284,30 @@ SCENES = [
   [
    [
     "Ariadna",
-    "Les obreres lliures ens han indicat una entrada de servei.",
-    "The freed workers pointed out a service entrance."
+    "Alliberarem les obreres presoneres del senyal. Potser saben qui controla les patrulles.",
+    "We will free the workers held by the signal. They may know who controls the patrols."
    ],
    [
     "Flor",
-    "La corona ha tancat les portes. Recuperem els accessos sense abandonar ningú.",
-    "The crown sealed the doors. Recover the entrances without leaving anyone behind."
+    "Ariadna! Vaig pensar que havíem aturat la corrupció. Ha tornat amb més força i ara controla el meu rusc.",
+    "Ariadna! I thought we stopped the corruption. It returned stronger and now controls my hive."
+   ],
+   [
+    "Ariadna",
+    "No he vingut a salvar les abelles. Però si el senyal també ens amenaça, descobriré què hi ha darrere.",
+    "I did not come to save the bees. But if the signal threatens us too, I will find out what is behind it."
    ]
   ],
   [
    [
     "Flor",
-    "Les obreres han recuperat les cambres exteriors. Ara podem avançar cap a les muralles.",
-    "The workers recovered the outer chambers. Now we can move toward the walls."
+    "Les obreres lliures ens han indicat una entrada cap al Gran Rusc.",
+    "The freed workers pointed out an entrance to the Great Hive."
+   ],
+   [
+    "Ariadna",
+    "Vindràs amb nosaltres. Quan arribem a la reina, vull sentir tota la veritat.",
+    "You will come with us. When we reach the queen, I want to hear the whole truth."
    ]
   ]
  ],
@@ -296,20 +316,20 @@ SCENES = [
   [
    [
     "Ariadna",
-    "El Gran Rusc és més gran que tota la nostra ciutat. Les seves defenses s'activen soles.",
-    "The Great Hive is larger than our entire city. Its defenses activate by themselves."
+    "Les muralles del Gran Rusc amaguen els conductes que alimenten el senyal. Hem d'obrir tres passos.",
+    "The Great Hive walls conceal the conduits feeding the signal. We need to open three passages."
    ],
    [
     "Flor",
-    "Les muralles no són l'enemic. Cal obrir una via cap a la cambra reial.",
-    "The walls are not the enemy. We need a passage to the royal chamber."
+    "Si obrim els passos, podrem arribar a les cambres sense destruir tot el rusc.",
+    "If we open the passages, we can reach the chambers without destroying the whole hive."
    ]
   ],
   [
    [
     "Ariadna",
-    "Hem obert la muralla. Les arrels ocupen fins i tot els conductes de mel.",
-    "The wall is open. Roots have even reached the honey conduits."
+    "Aquests conductes tenen la mateixa marca que les nostres galeries. L'origen del senyal és més antic que aquesta guerra.",
+    "These conduits bear the same mark as our tunnels. The signal predates this war."
    ]
   ]
  ],
@@ -318,20 +338,25 @@ SCENES = [
   [
    [
     "Flor",
-    "Aquestes eren les cambres on entrenàvem les nostres guardianes. Ara protegeixen el cristall negre.",
-    "These were the chambers where our guardians trained. Now they protect the black crystal."
+    "Tres nodes mantenen Melissa sota control. Si els desconnectem, la corona deixarà de transmetre ordres.",
+    "Three nodes keep Melissa under control. If we disconnect them, the crown will stop transmitting orders."
    ],
    [
     "Ariadna",
-    "Podem tallar els nodes de la xarxa sense destruir el rusc.",
-    "We can sever the network nodes without destroying the hive."
+    "Després parlaré amb ella. No permetré que cap reina torni a decidir per les meves formigues.",
+    "Then I will speak to her. I will not let any queen decide for my ants again."
    ]
   ],
   [
    [
     "Flor",
-    "El senyal s'ha debilitat. Sento la veu de Melissa a l'altra banda de la porta.",
-    "The signal has weakened. I hear Melissa beyond the door."
+    "Els nodes s'han apagat. Però Melissa continua sota el control del cristall de la corona.",
+    "The nodes went dark. But Melissa is still controlled by the crystal in her crown."
+   ],
+   [
+    "Ariadna",
+    "Llavors cal alliberar-la. No busco una victòria sobre algú que no pot decidir per si mateix.",
+    "Then we must free her. I seek no victory over someone who cannot decide for herself."
    ]
   ]
  ],
@@ -340,13 +365,13 @@ SCENES = [
   [
    [
     "Melissa",
-    "Flor... no puc aturar les ordres. El cristall decideix per mi.",
-    "Flor... I cannot stop the orders. The crystal decides for me."
+    "Ariadna... Flor... no puc aturar les ordres. El cristall decideix per mi.",
+    "Ariadna... Flor... I cannot stop the orders. The crystal decides for me."
    ],
    [
-    "Flor",
-    "No t'hem abandonat, Melissa. Hem vingut a separar-te de l'arrel.",
-    "We have not abandoned you, Melissa. We came to separate you from the root."
+    "Ariadna",
+    "Vaig venir per venjar la meva colònia. Ara veig que les dues hem estat enganyades. Et traurem d'aquí.",
+    "I came to avenge my colony. Now I see we were both deceived. We will get you out."
    ]
   ],
   [
@@ -357,8 +382,13 @@ SCENES = [
    ],
    [
     "Ariadna",
-    "La xarxa segueix activa sota el temple. Anirem juntes a tancar-la.",
-    "The network remains active beneath the temple. We will go together to close it."
+    "La venjança no reconstruirà les nostres cambres. Si trenquem l'arrel, podrem tornar a casa.",
+    "Revenge will not rebuild our chambers. If we break the root, we can go home."
+   ],
+   [
+    "Flor",
+    "Aquesta vegada no avançarem com dos exèrcits enemics. Seguirem el senyal juntes.",
+    "This time we will not advance as opposing armies. We will follow the signal together."
    ]
   ]
  ],
