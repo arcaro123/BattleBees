@@ -183,7 +183,7 @@ def draw(g,n,E):
                 ids=list(dict.fromkeys(k for k,_,_ in spec["spawns"]))[:3]
                 for i,k in enumerate(ids):
                     im=n["fit"](ant_battle.surface(n,k,0),36,36);s.blit(im,im.get_rect(center=(r.x+330+i*40,r.y+52)))
-            tf(f"{num}. "+L(ca,en) if ok else L("Bloquejat","Locked"),r.x+120,r.y+8,235,(M,F,S),fc,shadow=False)
+            tf(f"{num-40}. "+(L(ca,en) if ok else L("Bloquejat","Locked")),r.x+120,r.y+8,235,(M,F,S),fc,shadow=False)
         txt(L("Estrelles: conserva un 60% de vida i guanya en 180 s.","Stars: keep 60% health and win within 180 s."),20,380,S,gold)
         txt(L("Equip actual:","Current army:"),20,404,F,fg)
         for i,k in enumerate(p["deck"]):
@@ -269,7 +269,7 @@ def draw(g,n,E):
                     tf(L(desc,descen),x+148,yy+12,180,(S,),fg)
                 button((x+10,y+359,318,36),f"Millora · {10*lv} cristalls / {15*lv} fragments" if lv<3 else "MÀXIM",f"Upgrade · {10*lv} crystals / {15*lv} fragments" if lv<3 else "MAX",lambda k=k:action(P.train_mythic,k),lv<3 and p["crystals"]>=10*lv and p["fragments"]>=15*lv)
             else:
-                checks=((p["evo"].get(k,False),L("Formiga original evolucionada","Original ant evolved")),(p["progress"]>=10,L("Supera la campanya","Complete the campaign")),(p["crystals"]>=30 and p["fragments"]>=40,L("30 cristalls · 40 fragments","30 crystals · 40 fragments")),(k not in p["deck"] or P.used(p)<(6 if p["slot6"] else 5),L("Una plaça extra lliure","One extra free slot")))
+                checks=((p["evo"].get(k,False),L("Formiga original evolucionada","Original ant evolved")),(p["progress"]>=10,L("Supera el nivell 10","Clear level 10")),(p["crystals"]>=30 and p["fragments"]>=40,L("30 cristalls · 40 fragments","30 crystals · 40 fragments")),(k not in p["deck"] or P.used(p)<(6 if p["slot6"] else 5),L("Una plaça extra lliure","One extra free slot")))
                 for j,(ok,label) in enumerate(checks):
                     pygame.draw.circle(s,(109,199,127) if ok else (162,94,83),(x+20,y+263+j*23),4);tf(label,x+32,y+254+j*23,294,(S,),fg)
                 button((x+10,y+359,318,36),"Ascendir a mítica","Ascend to mythic",lambda k=k:action(P.ascend,k),all(ok for ok,_ in checks),True)
@@ -286,7 +286,7 @@ def draw(g,n,E):
             elif cost:
                 button((x+15,y+148,300,42),f"Forja · {cost} fragments",f"Forge · {cost} fragments",lambda k=k:action(P.forge_relic,k),p["fragments"]>=cost)
             else:
-                ca_,en_={"queen_seal":("Supera el nivell 45","Clear level 45"),"origin_heart":("Supera el nivell 50","Clear level 50"),"guardian":("Supera un guardià","Defeat a guardian")}[k]
+                ca_,en_={"queen_seal":("Supera el nivell 5","Clear level 5"),"origin_heart":("Supera el nivell 10","Clear level 10"),"guardian":("Supera un guardià","Defeat a guardian")}[k]
                 fitcenter(L(ca_,en_),x+165,y+168,300,S)
         center(L("Relíquies equipades","Equipped relics")+f": {len(p['relic_equipped'])}/2",540,516,F,gold);return True
     if state=="ant_skins":
@@ -294,7 +294,7 @@ def draw(g,n,E):
             x=22+i*264;card((x,65,250,410));fitcenter(L(ca,en),x+125,105,235,F,gold)
             im=n["fit"](n["IMG"]["base_empire_"+str(base)],218,230);s.blit(im,im.get_rect(center=(x+125,245)))
             on=p["skin"]==k;ok=p["progress"]>=unlock
-            center(L("Disponible","Available") if ok else L("Supera el nivell","Clear level")+f" {40+unlock}",x+125,365,S)
+            center(L("Disponible","Available") if ok else L("Supera el nivell","Clear level")+f" {unlock}",x+125,365,S)
             button((x+10,404,230,45),"Actiu" if on else "Equipa","Active" if on else "Equip",lambda k=k:action(P.choose_skin,k),ok and not on,on)
         return True
     if state=="ant_enemy_codex":
