@@ -9,7 +9,7 @@ import main as B
 B.IMG=B.HeadlessImg()
 ap=argparse.ArgumentParser()
 ap.add_argument("--bot",type=int,required=True)
-ap.add_argument("--profile",choices=["baseline","candidate"],default="baseline")
+ap.add_argument("--profile",choices=["baseline","candidate","rebalanced"],default="rebalanced")
 ap.add_argument("--out",default="/tmp/campaign-economy")
 args=ap.parse_args()
 bot=args.bot
@@ -32,7 +32,7 @@ if args.profile=="candidate":
             st["mult"]*=.96;st["amult"]*=.96
         elif i<39:
             st["mult"]*=.98;st["amult"]*=.97
-g=B.Game(headless=True);g.refresh_daily()
+g=B.Game(headless=True);g.simulate_continues=args.profile=="rebalanced";g.refresh_daily()
 g.claim_gift()
 counts=collections.Counter();uses=collections.Counter();deployed=collections.Counter()
 rows=[];wins=collections.Counter();attempts=collections.Counter()
@@ -110,7 +110,7 @@ def shop(lv,fail):
         if g.sv["owned"][k]>=15 and not g.sv["evo"].get(k):action("evolution",g.evolve,k)
         if g.sv["evo"].get(k) and not g.sv["mut"].get(k) and g.sv["pollen"]>=B.MUT_POLLEN+18:
             action("mutation",g.set_mutation,k,"fer")
-    if lv==30 or fail>=2:
+    if lv in (24,30,40) or fail>=2:
         if not g.sv["items"].get("hp",0):action("shield",g.buy_item,"hp")
         if g.sv["items"].get("hp",0):g.sv["armed"]["hp"]=True
 def battle(lv):
@@ -122,6 +122,8 @@ def battle(lv):
     if "hp" in used:g.cat_base.hp*=1.3;g.cat_base.max*=1.3
     if "money" in used:g.money=300.
     if "cannon" in used:g.cannon=g.cannon_time
+    if args.profile=="rebalanced" and lv>=8:
+        g.sv["swarm_key"]=max(g.sv["deck"],key=lambda k:(B.BEE_BY_KEY[k]["hp"]*(1+.1*g.sv["owned"][k]))/max(1,B.BEE_BY_KEY[k]["cost"]**.5))
     for k in g.sv["deck"]:uses[k]+=1
     limit=1000 if lv>=31 else 780
     for frame in range(int(limit/B.STEP)):
@@ -150,6 +152,10 @@ def battle(lv):
                     if len(g.cats)>old:deployed[d["key"]]+=1
                 elif g.money>=.72*g.bee_price(d) and not threat:break
         g.update(B.STEP)
+        if g.cont_prompt:
+            if g.sv["pollen"]>=B.CONT_COST and g.continues<B.CONT_MAX and (lv>=15 or bot%5!=4):
+                action("continue",g.accept_continue)
+            else:g.decline_continue()
     if g.state=="play":g.finish(False)
     win=g.state=="win"
     if not win and g.stage.get("boss"):g.capture_deck()
@@ -158,12 +164,17 @@ def battle(lv):
     return win
 for lv in range(1,41):
     if g.sv["progress"]<lv-1:break
-    for retry in range(6):
+    for retry in range(10 if args.profile=="rebalanced" else 6):
         shop(lv,retry)
         if battle(lv):break
         # A normal replay to earn resources, not free grants.
-        if retry in (1,3) and lv>1:
-            shop(lv-1,0);battle(lv-1)
+        if retry in (1,3,5,7) and lv>1:
+            # Revisit a previously cleared stage, preferably one with strong rewards and a reasonable win time.
+            farm=lv-1
+            if args.profile=="rebalanced":
+                won=[r for r in rows if r["win"] and r["level"]<lv]
+                if won:farm=max(won,key=lambda r:B.STAGE_REWARD[r["level"]-1][0]/max(60,r["seconds"]))["level"]
+            shop(farm,0);battle(farm)
     if g.sv["progress"]<lv:break
     print(json.dumps({"bot":bot,"profile":args.profile,"level":lv,"attempts":attempts[lv],"mel":g.sv["mel"],"pollen":g.sv["pollen"]}),flush=True)
 claim()
