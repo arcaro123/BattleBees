@@ -16,7 +16,7 @@ d=E.permanent(B.BEE_BY_KEY[key],15,g.sv,B.MUTATIONS,B.EVO_MULT)
 g.use_swarm()
 assert g.cats
 for u in g.cats:
-    assert u.d["branch"]==bid and u.d["mutation"]=="cui"
+    assert u.d["branch"]==bid and "mutation" not in u.d
     assert math.isclose(u.d["hp"],d["hp"]*1.1)
     assert math.isclose(u.d["atk"],d["atk"]*1.1)
 g.time=1800;g.surv15_done=True;g.update_level(B.STEP)
