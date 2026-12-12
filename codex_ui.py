@@ -43,10 +43,10 @@ def draw(g,n):
     g.chrome("Enciclopèdia",theme="bestiary")
     if g.codex_detail is not None:
         return detail(g,n)
-    for i,(label,tab) in enumerate((("Abelles","bees"),("Enemics","enemies"),("Mutacions","mutations"))):
+    for i,(label,tab) in enumerate((("Abelles","bees"),("Enemics","enemies"),("Gens","genes"))):
         g.tab_button(pygame.Rect(16+i*168,54,160,34),label,lambda t=tab:g.set_btab(t),g.btab==tab,font)
-    if g.btab=="mutations":
-        return mutations(g,n)
+    if g.btab in ("genes","mutations"):
+        return genes(g,n)
     tab=g.btab;catalog=n["BEE_BY_KEY"] if tab=="bees" else n["ENEMIES"]
     discovered=sum(known(g,k,tab) for k in catalog)
     txt(f"Descoberts: {discovered}/{len(catalog)}",536,62,small,gold)
@@ -95,7 +95,7 @@ def detail(g,n):
         branches=[None,*evolution.BRANCHES.get(key,{})]
         bid=branches[g.codex_form%len(branches)]
         spec=evolution.BRANCHES.get(key,{}).get(bid,{})
-        mutation=MUTATIONS[g.codex_mutation%len(MUTATIONS)]
+        mutation=None
         lv=g.sv["owned"].get(key,1);actual_branch=evolution.active(g.sv,key)
         # Compare on a cloned save; never spend, unlock or mutate real progress.
         preview=dict(g.sv)
@@ -116,9 +116,9 @@ def detail(g,n):
         g.ui_button(pygame.Rect(30,343,37,33),"<",lambda:setattr(g,"codex_form",(g.codex_form-1)%len(branches)),True,font)
         tf(name,left.centerx,359,268,(font,small),gold,center=True)
         g.ui_button(pygame.Rect(337,343,37,33),">",lambda:setattr(g,"codex_form",(g.codex_form+1)%len(branches)),True,font)
-        g.ui_button(pygame.Rect(30,390,37,33),"<",lambda:setattr(g,"codex_mutation",(g.codex_mutation-1)%4),True,font)
-        tf(n["MUTATIONS"][mutation]["name"] if mutation else "Sense mutació",left.centerx,406,268,(font,small),fg,center=True)
-        g.ui_button(pygame.Rect(337,390,37,33),">",lambda:setattr(g,"codex_mutation",(g.codex_mutation+1)%4),True,font)
+        import hive_expansion as X
+        gene=g.sv.get("lab_genes",{}).get(key)
+        tf(X.L(*X.MUTATIONS[gene][:2]) if gene else X.L("Sense gen actiu","No active gene"),left.centerx,406,320,(font,small),fg,center=True)
         txt("Vista prèvia · no modifica l'abella",left.centerx,451,small,fg,center=True)
         x=right.x+16;rw=right.w-32
         txt(f"Estadístiques · nivell {level}",x,115,medium,gold)
@@ -152,15 +152,12 @@ def detail(g,n):
         advice="Utilitza tiradors o abelles antiaèries per fer el dany complet." if d["hover"]>=30 else "Combina tancs amb atacants o tiradors per protegir la primera línia."
         lines(advice,x,409,rw,3,gold)
 
-def mutations(g,n):
-    screen=n["screen"];txt=n["txt"];fit=n["fit"];small,font,medium=n["FONT_S"],n["FONT"],n["FONT_M"];gold,fg=n["C_GOLD"],n["C_TXT"]
-    key="honey"
-    for i,mutation in enumerate(MUTATIONS[1:]):
-        r=pygame.Rect(16+i*352,108,336,340);g.card(r)
-        spec=n["MUTATIONS"][mutation]
-        txt(spec["name"],r.centerx,122,medium,gold,center=True)
-        im=fit(evolution_art.frames(n["IMG"],key,None,mutation)[0],290,170)
-        screen.blit(im,im.get_rect(center=(r.centerx,246)))
-        for j,line in enumerate(n["wrap_text"](spec["desc"],font,r.w-24)):txt(line,r.centerx,342+j*22,font,fg,center=True)
-        txt(f'{n["MUT_MEL"]} mel + {n["MUT_POLLEN"]} pol·len',r.centerx,404,small,gold,center=True)
-    txt("Previsualitza les mutacions de cada espècie a la seva fitxa.",n["W"]//2,470,font,fg,center=True)
+def genes(g,n):
+    import hive_expansion as X
+    txt=n["txt"];tf=n["txt_fit"];font,small=n["FONT"],n["FONT_S"];gold,fg=n["C_GOLD"],n["C_TXT"]
+    for i,(gene,desc) in enumerate(X.MUTATIONS.items()):
+        r=pygame.Rect(16+(i%3)*352,108+(i//3)*178,336,164);g.card(r)
+        tf(X.L(*desc[:2]),r.centerx,r.y+22,310,(font,small),gold,center=True)
+        txt(X.L("Recerca","Research")+f" {X.gene_level(g.sv,gene)}/3",r.centerx,r.y+56,font,fg,center=True)
+        for j,line in enumerate(n["wrap_text"](X.L(*desc[2:]),small,r.w-28)):txt(line,r.centerx,r.y+90+j*18,small,fg,center=True)
+    txt(X.L("Investiga i equipa gens al laboratori.","Research and equip genes in the laboratory."),n["W"]//2,470,font,gold,center=True)
