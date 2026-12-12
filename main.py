@@ -6171,10 +6171,10 @@ class GameUI:
         for i, ln in enumerate(lines):
             txt(ln, x + 8, y + 6 + i * 18, FONT_S, C_GOLD if i == 0 else C_TXT, shadow=False)
 
-    def unit_slot(self, r, icon, key, cost, cd, cd_frac, hov, base=C_BTN):
+    def unit_slot(self, r, icon, key, cost, cd, cd_frac, hov, base=C_BTN, money=None):
         """Botó d'abella a la batalla. Tres estats que es distingeixen d'un cop d'ull:
         a punt (color ple) / falten diners (apagat, preu en vermell) / recarregant (es buida de dalt a baix)."""
-        afford = self.money >= cost
+        afford = (self.money if money is None else money) >= cost
         ready = cd <= 0 and afford
         col = (_mix(base, (255, 255, 255), 0.18) if hov else base) if ready else _mix(base, (40, 30, 20), 0.45)
         button(r, col)
