@@ -55,7 +55,7 @@ ANTS={
 }
 ANTS.update(ant_roster.ants())
 ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress"),"signal":("Cambra de senyals","Signal chamber"),"infirmary":("Infermeria","Infirmary"),"logistics":("Logística","Logistics")}
-STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges","ant_eggs","ant_egg_result","ant_living","ant_daily")
+STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges","ant_eggs","ant_egg_result","ant_living","ant_daily","ant_items")
 def defaults():
     return dict(faction="bees", handoff_done=False, great_hive=great_hive.defaults(), ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
                 deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0,"wins":0,"losses":0,"kills":0},research={},claimed=[],challenges=[],**ant_progress.defaults()))
@@ -159,133 +159,8 @@ def research(g,k):
     p["crystals"]-=cost;p["research"][k]=lv+1;g.save();return True
 
 def draw(g,n):
-    if ant_ui.draw(g,n,__import__(__name__)):return
-    screen=n["screen"];W=n["W"];H=n["H"];txt=n["txt"];fit=n["txt_fit"]
-    F=n["FONT"];S=n["FONT_S"];M=n["FONT_M"];B=n["FONT_B"]
-    english=g.sv["opts"].get("language")=="en"
-    L=lambda ca,en:en if english else ca
-    p=profile(g);state=g.state
-    # Distinct underground palette, no bee sprites, honey or hive UI.
-    screen.fill((28,27,29))
-    for j in range(0,H,48):
-        for i in range(-48,W,84):
-            x=i+(42 if j//48%2 else 0)
-            pygame.draw.polygon(screen,(45,40,37),[(x,j),(x+40,j-23),(x+81,j),(x+81,j+24),(x+40,j+47),(x,j+24)],1)
-    pygame.draw.rect(screen,(75,53,40),(0,0,W,48));pygame.draw.rect(screen,(75,53,40),(0,H-48,W,48))
-    gold=(238,196,116);fg=(240,230,215);muted=(192,177,163)
-    def panel(r):
-        pygame.draw.rect(screen,(54,45,41),r,border_radius=7)
-        pygame.draw.rect(screen,(120,86,58),r,2,border_radius=7)
-    def button(r,ca,en,fn,enabled=True,primary=False):
-        g.ui_button(pygame.Rect(*r),L(ca,en),fn,enabled,S,"primary" if primary else "normal")
-    def title(ca,en):fit(L(ca,en),18,12,520,(M,F),gold)
-    def center(s,x,y,font=F,color=fg):txt(s,x,y,font,color,center=True)
-    def go(s):return lambda:g._go(s)
-    def ant(x,y,key,scale=1):
-        frames=empire_world.menu_ant(key)
-        im=n["fit"](frames[int(g.anim*9)%6],int(116*scale),int(86*scale))
-        screen.blit(im,im.get_rect(center=(x,y)))
-    txt(L("Aliment","Food")+f": {p['food']}   "+L("Cristalls","Crystals")+f": {p['crystals']}",W-16,12,F,gold,right=True)
-    button((8,H-44,86,39),"<","<",lambda:back(g))
-    if state=="ant_base":
-        title("FORMICÀRIA · Colònia imperial","FORMICARIA · Imperial colony")
-        for i,(ca,en,s) in enumerate((("Jugar","Play","ant_campaign"),("Millora","Upgrade","ant_upgrade"),("Equipa","Equip","ant_equip"),
-              ("Colònia","Colony","ant_colony"),("Taller","Workshop","ant_lab"))):
-            button((24,65+i*58,340,48),ca,en,go(s),primary=i==0)
-        panel(pygame.Rect(394,64,656,298))
-        view=n["fit"](n["IMG"]["bg_empire_40_sky"],646,268)
-        screen.blit(view,view.get_rect(center=(722,211)))
-        center("FORMICÀRIA",722,94,B,gold)
-        center(L("La civilització sota la superfície","The civilization beneath the surface"),722,139,S,muted)
-        for i,k in enumerate(p["deck"]):ant(484+i*105,225,k,1.15)
-        center(L("Exèrcit propi · Economia independent","Own army · Independent economy"),722,310,S)
-        for i,(ca,en,s) in enumerate((("Missions","Quests","ant_missions"),("Botiga","Shop","ant_shop"),("Bestiari","Bestiary","ant_codex"),("Estadístiques","Stats","ant_stats"),("Opcions","Settings","ant_options"))):
-            button((24+i*206,390,194,61),ca,en,go(s))
-        button((W-280,H-44,268,39),"Tornar a la superfície","Return to the surface",lambda:leave(g))
-    elif state=="ant_campaign":
-        title("Campanya imperial","Imperial campaign")
-        center(L("Capítol III · La caiguda del rusc","Chapter III · The fall of the hive"),W//2,71,M,gold)
-        center(L("Capítol IV · L'origen de tot","Chapter IV · The origin of everything"),W//2,259,M,gold)
-        for i,(num,ca,en) in enumerate(LEVELS[10:]):
-            x=24+(i%5)*208;y=94+(i//5)*188;r=pygame.Rect(x,y,196,140);panel(r)
-            preview=n["fit"](ant_battle.finale.scenery(num),180,68)
-            screen.blit(preview,preview.get_rect(center=(r.centerx,y+39)))
-            fit(f"{num}. {L(ca,en)}",r.centerx,y+83,r.w-12,(S,),fg,center=True)
-            available=num in ant_battle.MISSIONS and num<=41+p["progress"]
-            status=L("Superat","Completed") if num<41+p["progress"] else L("Jugar","Play") if available else L("Bloquejat","Locked")
-            button((r.x+8,y+100,r.w-16,33),status,status,lambda num=num:ant_battle.begin(g,num,__import__(__name__)),available,available)
-        if p["progress"]>=10:
-            center(L("Campanya completada","Campaign complete"),W//2,440,S,gold)
-            button((400,470,280,40),"Desafiaments imperials","Imperial challenges",go("ant_challenges"),True,True)
-    elif state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
-        headings={"ant_upgrade":("Millora","Upgrade"),"ant_equip":("Equipa","Equip"),"ant_shop":("Botiga","Shop"),"ant_codex":("Bestiari","Bestiary")}
-        title(*headings[state])
-        keys=list(p["owned"]) if state in ("ant_upgrade","ant_equip") else list(ANTS)
-        for i,k in enumerate(keys):
-            ca,en,rc,re,hp,atk,cost,color=ANTS[k]
-            x=22+(i%4)*264;y=65+(i//4)*206;r=pygame.Rect(x,y,250,195);panel(r)
-            fit(L(ca,en),r.centerx,y+17,r.w-8,(F,S),gold,center=True)
-            ant(r.centerx,y+70,k,1.02)
-            lv=p["owned"].get(k,0);factor=1+.1*max(0,lv-1)
-            center(f"{L(rc,re)} · {L('Nv','Lv')} {lv}",r.centerx,y+108,S)
-            center(f"HP {int(hp*factor*(1+.08*p['research'].get('armor',0)))} · ATK {int(atk*factor*(1+.08*p['research'].get('force',0)))}",r.centerx,y+131,S,muted)
-            br=(x+10,y+148,230,36)
-            if state=="ant_upgrade":
-                button(br,f"Millora · {80*lv}",f"Upgrade · {80*lv}",lambda k=k:upgrade(g,k),lv<15 and p["food"]>=80*lv)
-            elif state=="ant_equip":
-                on=k in p["deck"];button(br,"Treu" if on else "Equipa","Remove" if on else "Equip",lambda k=k:equip(g,k),len(p["deck"])>1 if on else len(p["deck"])<5)
-            elif state=="ant_shop":
-                button(br,"Reclutada" if lv else f"Recluta · {cost}","Recruited" if lv else f"Recruit · {cost}",lambda k=k:recruit(g,k),not lv and p["food"]>=cost)
-    elif state=="ant_colony":
-        title("Colònia imperial","Imperial colony")
-        for i,(k,(ca,en)) in enumerate(ROOMS.items()):
-            r=pygame.Rect(30+i*348,110,326,290);panel(r);lv=p["rooms"][k]
-            center(L(ca,en),r.centerx,r.y+38,M,gold)
-            center(f"{L('Nivell','Level')} {lv}/10",r.centerx,r.y+125,F)
-            button((r.x+15,r.bottom-62,r.w-30,44),f"Millora · {150*lv}",f"Upgrade · {150*lv}",lambda k=k:room(g,k),lv<10 and p["food"]>=150*lv)
-    elif state=="ant_challenges":
-        title("Desafiaments imperials","Imperial challenges")
-        if p["progress"]<10:
-            center(L("Completa la campanya per desbloquejar-los","Complete the campaign to unlock challenges"),540,220,M,gold)
-        else:
-            for i,(lv,ca,en,desc,descen) in enumerate((
-                (43,"Setge implacable","Relentless siege","Muralles més resistents","Stronger walls"),
-                (49,"Resistència suprema","Ultimate defense","Resisteix 195 segons","Hold out for 195 seconds"),
-                (50,"L'Origen renascut","Origin reborn","Cap i reforços més forts","Stronger boss and reinforcements"))):
-                r=pygame.Rect(24+i*348,80,336,340);panel(r)
-                im=n["fit"](ant_battle.finale.scenery(lv),314,160)
-                screen.blit(im,im.get_rect(center=(r.centerx,165)))
-                center(L(ca,en),r.centerx,265,M,gold)
-                center(L(desc,descen),r.centerx,296,S,fg)
-                center(L("Superat","Completed") if str(lv) in p["challenges"] else L("Primera victòria: cristalls","First win: crystals"),r.centerx,326,S,muted)
-                button((r.x+12,365,r.w-24,42),"Jugar","Play",lambda lv=lv:ant_battle.begin_challenge(g,lv,__import__(__name__)),True,True)
-    elif state=="ant_stats":
-        title("Estadístiques imperials","Imperial statistics")
-        for i,(ca,en,v) in enumerate((("Formigues reclutades","Ants recruited",len(p["owned"])),("Millores","Upgrades",p["stats"]["upgrades"]),("Nivells superats","Levels cleared",p["progress"]),("Victòries","Wins",p["stats"]["wins"]),("Enemics superats","Enemies defeated",p["stats"]["kills"]))):
-            center(L(ca,en)+f": {v}",W//2,100+i*70,M)
-    elif state=="ant_options":
-        title("Opcions","Settings")
-        for i,(ca,en,key) in enumerate((("Música","Music","music"),("Efectes de so","Sound effects","sfx"),("Pantalla completa","Fullscreen","fullscreen"))):
-            on=g.sv["opts"].get(key,False)
-            button((W//2-210,105+i*76,420,58),ca+(" · Sí" if on else " · No"),en+(" · On" if on else " · Off"),lambda key=key:g.toggle_opt(key))
-        button((W//2-210,345,200,50),"Català","Català",lambda:g.choose_language("ca"))
-        button((W//2+10,345,200,50),"English","English",lambda:g.choose_language("en"))
-    elif state=="ant_lab":
-        title("Taller imperial","Imperial workshop")
-        for i,(k,(ca,en,desc,descen)) in enumerate(TECH.items()):
-            r=pygame.Rect(30+i*348,110,326,288);panel(r);lv=p["research"].get(k,0);cost=4+3*lv
-            fit(L(ca,en),r.centerx,r.y+32,r.w-16,(M,F),gold,center=True)
-            center(L(desc,descen),r.centerx,r.y+92,S)
-            center(f"{L('Nivell','Level')} {lv}/3",r.centerx,r.y+155,F)
-            button((r.x+15,r.bottom-62,r.w-30,44),f"Investiga · {cost} cristalls",f"Research · {cost} crystals",lambda k=k:research(g,k),lv<3 and p["crystals"]>=cost)
-    elif state=="ant_missions":
-        title("Missions de la colònia","Colony quests")
-        for i,(k,(ca,en,measure,goal,food,crystals)) in enumerate(QUESTS.items()):
-            y=64+i*81;r=pygame.Rect(26,y,W-52,70);panel(r)
-            done=k in p["claimed"];v=min(goal,measure(p))
-            fit(L(ca,en),r.x+14,y+11,350,(F,S),gold)
-            txt(f"{v}/{goal}   ·   +{food} "+L("aliment","food")+f"  +{crystals} "+L("cristalls","crystals"),r.x+14,y+38,S,fg)
-            button((W-250,y+12,205,44),"Cobrada" if done else "Cobra","Claimed" if done else "Claim",lambda k=k:claim(g,k),not done and v>=goal)
+    # All ant screens are maintained in one module, with shared BattleBees widgets.
+    ant_ui.draw(g,n,__import__(__name__))
 
 # Chapter I–II: campaign content with native Formicaria sprites and scenery.
 ENEMY_PLAN={
