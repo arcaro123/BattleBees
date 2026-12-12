@@ -434,8 +434,8 @@ def draw(g,n,E):
         for i,(cost,amount,limit) in enumerate(P.EXCHANGES):
             r=pygame.Rect(142+i*282,172,274,88);g.card(r)
             txt(f"{amount} "+L("aliment","food"),r.x+12,r.y+8,M,gold)
-            txt(L("Avui","Today")+f": {d['used'][i]}/{limit}",r.x+12,r.y+40,S,fg)
-            button((r.x+12,r.y+54,r.w-24,28),f"{cost} cristalls",f"{cost} crystals",lambda i=i:action(P.exchange,i),d["used"][i]<limit and p["crystals"]>=cost)
+            txt(L("Intercanvi il·limitat","Unlimited exchange"),r.x+12,r.y+40,S,fg)
+            button((r.x+12,r.y+54,r.w-24,28),f"{cost} cristalls",f"{cost} crystals",lambda i=i:action(P.exchange,i),p["crystals"]>=cost)
         g.shelf(274,104,L("CONSUMIBLES","ITEMS"),lambda x,y:n["draw_gift"](x,y,13))
         for i,(k,it) in enumerate(P.ITEMS.items()):
             r=pygame.Rect(142+i*282,282,274,88);g.card(r)
@@ -565,6 +565,9 @@ def draw(g,n,E):
                 else:ant("royal",540,225,330,220)
                 center(L("Ciutadella imperial","Imperial citadel")+f" · {total}/20",540,387,M,gold)
                 if tier<4:center(L("Següent etapa","Next stage")+f": {total}/{(tier+1)*4}",540,430,F)
+                else:center(L("Ciutadella completada","Citadel complete"),540,430,F,gold)
+                pygame.draw.rect(s,(62,49,39),(340,453,400,9),border_radius=4)
+                if total:pygame.draw.rect(s,(200,167,89),(340,453,int(400*min(20,total)/20),9),border_radius=4)
                 return True
             for i,(k,desc) in enumerate(P.CHAMBERS.items()):
                 x=22+i*264;card((x,65,250,290));lv=d["rooms"][k]
@@ -573,12 +576,24 @@ def draw(g,n,E):
                 if im is not None:s.blit(im,im.get_rect(center=(x+125,165)))
                 else:ant(("worker","acid","shield","guard")[i],x+125,164,145,105)
                 fitcenter(L(*desc[2:]),x+125,230,237,S)
-                center(f"{lv}/5",x+125,260,M)
+                for j in range(5):
+                    pygame.draw.rect(s,(183,155,82) if j<lv else (74,61,49),(x+18+j*43,249,38,7),border_radius=3)
+                center(L("Nivell","Level")+f" {lv}/5",x+125,275,S,gold)
                 cost,cr=P.chamber_cost(p,k)
-                button((x+10,298,230,42),f"Amplia · {cost} / {cr}",f"Build · {cost} / {cr}",lambda k=k:action(P.build,k),lv<5 and p["food"]>=cost and p["crystals"]>=cr)
-            card((22,370,1036,108));center(L("Producció","Production")+f": {f} "+L("aliment/h","food/h")+f" · {c:.1f} "+L("cristalls/h","crystals/h"),340,397,F,gold)
-            center(L("Acumulat","Stored")+f": {int(d['food'])}/2400 · {int(d['crystals'])}/24",340,439,F)
-            button((720,397,310,52),"Recull la producció","Collect production",lambda:action(P.collect),int(d["food"])+int(d["crystals"])>0,True)
+                button((x+10,298,230,42),L("MÀXIM","MAX") if lv>=5 else f"Amplia · {cost} / {cr}",L("MÀXIM","MAX") if lv>=5 else f"Build · {cost} / {cr}",lambda k=k:action(P.build,k),lv<5 and p["food"]>=cost and p["crystals"]>=cr)
+            card((22,370,1036,108))
+            for j,(key,cap,rate,col,unit) in enumerate((("food",P.FOOD_CAP,f,(194,156,78),L("aliment","food")),("crystals",P.CRYSTAL_CAP,c,(107,189,204),L("cristalls","crystals")))):
+                x=42+j*326
+                icon(s,x+13,394,key,12)
+                tf(unit.capitalize()+f" · +{rate:g}/h",x+31,384,272,(F,S),gold)
+                pygame.draw.rect(s,(54,44,38),(x,414,300,9),border_radius=4)
+                fill=int(300*min(1.,d[key]/cap))
+                if fill:pygame.draw.rect(s,col,(x,414,fill,9),border_radius=4)
+                txt(f"{int(d[key])} / {int(cap)}",x,435,S,fg)
+                full=d[key]>=cap
+                tf(L("PLE","FULL") if full else L("Producció activa","Producing") if rate else L("Sense producció","No production"),x+300,435,160,(S,),gold if full else fg,right=True)
+            button((720,385,310,46),"Recull la producció","Collect production",lambda:action(P.collect),int(d["food"])+int(d["crystals"])>0,True)
+            fitcenter(L("Reserva fora de línia: 48 h","Offline reserve: 48 h"),875,452,310,S,fg)
         return True
     if state=="ant_daily":
         d=P.day(p)
