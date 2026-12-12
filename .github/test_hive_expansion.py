@@ -185,16 +185,16 @@ g.sv["mel"]=300000;g.sv["pollen"]=100
 # A max-level duplicate grants 150 honey; include that legitimate random reward.
 before=(g.sv["mel"],g.sv["pollen"])
 g.open_capsules(2,1,"mel")
-assert (g.sv["mel"],g.sv["pollen"])==(before[0]-15000+150*(g.cap["res"]=="max"),before[1])
+assert (g.sv["mel"],g.sv["pollen"])==(before[0]-B.CAPSULES[2]["alternate"][1]+150*(g.cap["res"]=="max"),before[1])
 before=(g.sv["mel"],g.sv["pollen"])
 g.open_capsules(2,1,"pollen")
-assert (g.sv["mel"],g.sv["pollen"])==(before[0]+150*(g.cap["res"]=="max"),before[1]-8)
+assert (g.sv["mel"],g.sv["pollen"])==(before[0]+150*(g.cap["res"]=="max"),before[1]-B.CAPSULES[2]["cost"][1])
 before=(g.sv["mel"],g.sv["pollen"])
 previous_cap=g.cap
 g.open_capsules(1,1,"mel")
 assert (g.sv["mel"],g.sv["pollen"])==before and g.cap is previous_cap
 g.open_capsules(1,1)
-assert (g.sv["mel"],g.sv["pollen"])==(before[0]+150*(g.cap["res"]=="max"),before[1]-40)
+assert (g.sv["mel"],g.sv["pollen"])==(before[0]+150*(g.cap["res"]=="max"),before[1]-B.CAPSULES[1]["cost"][1])
 g.sv["owned"]={b["key"]:B.MAX_LV for b in B.BEE_UNITS}
 g.sv["mel"]=100000;g.sv["pollen"]=10000
 for lang in ("ca","en"):
