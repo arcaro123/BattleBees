@@ -2,6 +2,7 @@
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageOps
 from empire_world_visual import fit
+import ant_roster
 
 SPECS={
 "worker":((130,75,37),(168,106,65),1.0),
@@ -13,6 +14,7 @@ SPECS={
 "medic":((136,116,79),(195,167,122),1.0),
 "royal":((143,90,35),(215,159,68),1.50),
 }
+SPECS.update(ant_roster.art())
 def frames(n,key):
     body,head,scale=SPECS[key];pp=n["pp"];ep=n["ep"];out=[]
     for i in range(6):
@@ -32,7 +34,7 @@ def frames(n,key):
             pp(c,[(12,45),(23,33),(29,44),(37,37),(34,50),(20,53)],(229,115,49),fur=.25,seed=9)
         if key=="scout":
             pp(c,[(34,43),(48,38),(54,42),(43,49)],(215,166,83),fur=.2,seed=4)
-        if key=="royal":
+        if key in ("royal","queen"):
             pp(c,[(63,35),(62,25),(68,30),(74,20),(79,29),(85,25),(85,35)],(217,172,67),fur=.15,seed=7)
             ep(c,74,28,2.4,2.4,(186,81,73),gloss=True,seed=3)
         im.alpha_composite(c.result());out.append(n["pad"](n["hard"](im),12))
@@ -72,5 +74,5 @@ def bake(n,root):
                 for i,f in enumerate(fs):atlas.paste(f,(i*w,0))
                 atlas.save(out/(key+"__"+mode+".png"),optimize=True)
     finally:n.update(prev)
-    assert len(list(out.glob("*.png")))==40
-    print("Baked 40 ant forms and 320 native animation frames.",flush=True)
+    assert len(list(out.glob("*.png")))==len(SPECS)*5
+    print(f"Baked {len(SPECS)*5} ant forms and {len(SPECS)*40} native animation frames.",flush=True)
