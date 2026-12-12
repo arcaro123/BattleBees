@@ -16,6 +16,7 @@ ap.add_argument("--out",default="/tmp/campaign-economy")
 args=ap.parse_args()
 bot=args.bot
 style=("balanced","ranged","swarm","tank","collection")[bot%5]
+mythic_goal=(None,"giant","killer","queen")[bot%4]
 random.seed(93041+bot)
 rng=random.Random(3107+bot)
 g=B.Game(headless=True);g.simulate_continues=True;g.simulate_full_campaign=True;g.refresh_daily()
@@ -53,6 +54,7 @@ def choose():
     def add(pool,fn=score):
         opts=[k for k in pool if k not in picks]
         if opts:picks.append(max(opts,key=fn))
+    if mythic_goal in g.sv.get("legend_awakened",[]):add([mythic_goal])
     add([k for k in keys if B.BEE_BY_KEY[k]["role"]=="Tanc"],lambda k:B.BEE_BY_KEY[k]["hp"]*(1+.12*own[k]))
     add([k for k in keys if B.BEE_BY_KEY[k].get("air")])
     add(keys,lambda k:score(k)/(B.BEE_BY_KEY[k]["cost"]**.5))
@@ -80,6 +82,9 @@ def shop(lv,fail):
     choose()
     # Spend normal earned honey on both hive economy and a playable team.
     target=min(15,max(2,B.STAGES[lv-1]["rec"]+min(fail,3)))
+    if lv>=24 and mythic_goal in g.sv["owned"]:
+        while g.sv["owned"][mythic_goal]<15 and g.sv["mel"]>=g.upg_cost(mythic_goal):
+            if not action("mythic_training",g.upgrade_bee,mythic_goal):break
     for _ in range(80):
         candidates=[]
         for k in g.sv["deck"]:
@@ -129,13 +134,20 @@ def shop(lv,fail):
         if not g.sv.get("wild"):
             options=[k for k,v in g.sv["tamed"].items() if v>0]
             if options:action("tame_equip",g.equip_wild,max(options,key=lambda k:B.ENEMIES[k]["hp"]))
-        for key in X.LEGENDS:
+        for key in ([mythic_goal] if mythic_goal else []):
             if key not in g.sv["owned"] or g.sv["owned"][key]<15:continue
-            if key not in g.sv["legend_awakened"]:action("ascension_"+key,g.awaken_legend,key)
+            if key not in g.sv["legend_awakened"]:
+                # Remove the candidate from the deck before paying the genuine two-slot upgrade.
+                old=g.sv["deck"][:]
+                if key in old and X.deck_used(g.sv)+1>g.deck_size:g.sv["deck"]=[k for k in old if k!=key]
+                action("ascension_"+key,g.awaken_legend,key)
+                g.sv["deck"]=X.fit_deck(g.sv,old,g.deck_size) or old[:1]
             else:
                 g._go("legends");action("mastery_"+key,g.train_legend,key)
                 if key not in g.sv["legend_paths"]:action("mythic_path",g.choose_legend_path,key,bot%2)
     choose()
+    if lv>=24 and mythic_goal and g.sv["frag"]<X.MYTHIC_TRIALS[mythic_goal][4] and g.sv["pollen"]>=X.MYTHIC_TRIALS[mythic_goal][3]+40:
+        for _ in range(3):action("amber_royal_mythic",g.open_capsules,1,1)
     if lv in (24,30,40) or fail>=2:
         if not g.sv["items"].get("hp",0):action("shield",g.buy_item,"hp")
         if g.sv["items"].get("hp",0):g.sv["armed"]["hp"]=True
@@ -204,7 +216,17 @@ for lv in range(1,41):
     for retry in range(10):
         shop(lv,retry)
         if lv>=24 and (retry==1 or (retry==0 and lv in (24,27,30,33,36,39))):
-            for key,info in X.LAND.items():
+            lands=list(X.LAND.items())
+            if mythic_goal:
+                target_land=X.MYTHIC_TRIALS[mythic_goal][1]
+                needed=set()
+                def ancestors(k):
+                    if k in needed:return
+                    needed.add(k)
+                    for p in X.LAND[k][2]:ancestors(p)
+                ancestors(target_land)
+                lands.sort(key=lambda kv:(kv[0]!=target_land,kv[0] not in needed))
+            for key,info in lands:
                 if X.unlocked(g.sv,key) and g.sv["progress"]>=info[1]+1 and g.sv["conquest"].get(key,0)<3:
                     if battle(info[1]+1,key):
                         g._go("conquest");action("territory_reward",g.claim_territory,key)
@@ -223,7 +245,7 @@ for lv in range(1,41):
     print(json.dumps({"bot":bot,"profile":args.profile,"level":lv,"attempts":attempts[lv],"mel":g.sv["mel"],"pollen":g.sv["pollen"]}),flush=True)
 claim()
 out=Path(args.out);out.mkdir(parents=True,exist_ok=True)
-report=dict(bot=bot,style=style,profile=args.profile,progress=g.sv["progress"],attempts=dict(attempts),wins=dict(wins),actions=dict(counts),equipped=dict(uses),deployed=dict(deployed),seconds=round(elapsed*2,1),mel=g.sv["mel"],pollen=g.sv["pollen"],owned=g.sv["owned"],genes=g.sv.get("lab_genes",{}),gene_research=g.sv.get("gene_research",{}),mythics=g.sv.get("legend_awakened",[]),relics=g.sv.get("relic_equip",[]),conquest=g.sv.get("conquest",{}),great_hive=g.sv["empire"]["great_hive"]["rooms"],tamed=g.sv.get("tamed",{}),rows=rows)
+report=dict(bot=bot,style=style,mythic_goal=mythic_goal,stars=sum(g.sv["stars"].values()),profile=args.profile,progress=g.sv["progress"],attempts=dict(attempts),wins=dict(wins),actions=dict(counts),equipped=dict(uses),deployed=dict(deployed),seconds=round(elapsed*2,1),mel=g.sv["mel"],pollen=g.sv["pollen"],owned=g.sv["owned"],genes=g.sv.get("lab_genes",{}),gene_research=g.sv.get("gene_research",{}),mythics=g.sv.get("legend_awakened",[]),relics=g.sv.get("relic_equip",[]),conquest=g.sv.get("conquest",{}),great_hive=g.sv["empire"]["great_hive"]["rooms"],tamed=g.sv.get("tamed",{}),rows=rows)
 (out/f"{args.profile}-{bot:02}.json").write_text(json.dumps(report,indent=2))
 print("CAMPAIGN_RESULT "+json.dumps({k:v for k,v in report.items() if k not in ("rows","owned")}),flush=True)
 assert g.sv["progress"]<=40 and g.sv["empire"]["faction"]=="bees"
