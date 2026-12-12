@@ -204,3 +204,57 @@ def draw_ant_title(g,n,E):
     g.icon_button(pygame.Rect(14,H-72,58,58),lambda x,y:n["draw_chart"](x,y,15,n["C_DARK"]),lambda:g._go("ant_stats"))
     g.icon_button(pygame.Rect(W//2-29,H-72,58,58),lambda x,y:n["txt"]("?",x,y,n["FONT_M"],n["C_DARK"],center=True,shadow=False),lambda:g._go("ant_help"))
     g.icon_button(pygame.Rect(W-72,H-72,58,58),lambda x,y:n["draw_gear"](x,y,20,n["C_DARK"]),lambda:g._go("ant_options"))
+
+def dialogue_cinema(g,n,lines,speakers,index,elapsed,full,chapter,advance,skip,ants=False):
+    """Two-character stage, native animations and camera cuts; no static mockups."""
+    screen=n["screen"];W,H=n["W"],n["H"];gold=n["C_GOLD"];F=n["FONT"];M=n["FONT_M"];S=n["FONT_S"]
+    index=min(index,len(lines)-1);speaker=speakers[index]
+    # Preserve the sides of the characters throughout the conversation.
+    cast=list(dict.fromkeys(speakers))
+    if len(cast)==1:
+        cast.append("Ariadna" if ants and speaker!="Ariadna" else "Meruem" if ants else "Melissa" if speaker!="Melissa" else "Flor")
+    left=cast[0]
+    right=speaker if speaker!=left else next((k for k in speakers[index+1:] if k!=left),cast[1])
+    if index and speaker==left and speakers[index-1]!=left:right=speakers[index-1]
+    if speaker not in (left,right):right=speaker
+    g._veil(.23,(14,9,17))
+    # A gentle entrance and alternating close framing direct attention to the speaker.
+    for j,who in enumerate((left,right)):
+        active=who==speaker;cx=(270,810)[j];t=g.anim
+        if who in ("Flor","Melissa","Exploradora","Scout"):
+            key={"Flor":"honey","Melissa":"queen","Exploradora":"scout","Scout":"scout"}[who]
+            frames=n["IMG"]["ally_"+key]
+        elif who in ("Origen","Origin"):
+            import ant_battle as A
+            frames=[A.finale.boss_frame("origin",i,5,A.surface(n,"origin",i)) for i in range(8)]
+        else:
+            key="royal" if who=="Meruem" else "queen" if who in ("Reina de Formicària","Queen of Formicaria","Reina Escarlata","Scarlet Queen") else "guard"
+            frames=empire_world.menu_ant(key,who=="Meruem","agility" if who=="Meruem" else None)
+        im=fit_sprite(g,frames[int(t*(8 if active else 4))%len(frames)],330 if active else 265,210 if active else 180)
+        if j:im=pygame.transform.flip(im,True,False)
+        if not active:
+            im=im.copy();im.fill((145,139,145,255),special_flags=pygame.BLEND_RGBA_MULT)
+        offset=int((1-min(1.,elapsed/.35))*35)*(1 if j else -1)
+        cy=237+int(math.sin(t*2+j)*4)
+        g._glow(cx+offset,cy,135,(204,152,83) if not ants else (165,110,183),62 if active else 22)
+        screen.blit(im,im.get_rect(center=(cx+offset,cy)))
+        n["txt_fit"](who,cx,319,420,(M,F),gold if active else (171,165,155),center=True)
+    # Letterbox with chapter heading; readable subtitle area remains fixed.
+    pygame.draw.rect(screen,(19,15,17),(0,0,W,52))
+    pygame.draw.line(screen,(125,92,55),(0,51),(W,51),2)
+    n["txt_fit"](chapter,18,14,820,(M,F),gold)
+    g.ui_button(pygame.Rect(W-140,9,118,34),L(g,"Salta >>","Skip >>"),skip,True,S)
+    panel=pygame.Rect(32,352,W-64,176)
+    pygame.draw.rect(screen,(20,15,18),panel)
+    pygame.draw.rect(screen,(175,130,72),panel,2)
+    n["txt"](speaker,panel.x+22,panel.y+12,M,gold)
+    text=lines[index];visible=len(text) if full else int(elapsed*36)
+    for i,ln in enumerate(n["wrap_text"](text,M,panel.w-44)[:3]):
+        part=ln[:max(0,visible)];visible-=len(ln)+1
+        if part:n["txt"](part,panel.x+22,panel.y+49+i*28,M,n["C_TXT"])
+    n["txt"](f"{index+1}/{len(lines)}",panel.x+22,panel.bottom-23,S,gold)
+    g.ui_button(pygame.Rect(W-235,484,178,36),L(g,"Continua >","Continue >"),advance,True,S,"primary")
+    # Pixel motes give movement even to quiet establishing shots.
+    for i in range(12):
+        x=(i*173+int(g.anim*8))%W;y=65+(i*53+int(g.anim*5))%260
+        if math.sin(g.anim*1.7+i)>.3:pygame.draw.rect(screen,(179,143,89),(x,y,2,2))
