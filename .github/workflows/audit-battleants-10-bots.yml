@@ -1,0 +1,58 @@
+name: BattleAnts - 10 bot balance audit
+on:
+  push:
+    branches: [battleants-balance-round2-20261212]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        bot: [1,2,3,4,5,6,7,8,9,10]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pygame-ce pillow
+      - run: python .github/audit_battleants_bots.py ${{ matrix.bot }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: battleants-bot-${{ matrix.bot }}
+          path: bot-results/*.json
+  report:
+    needs: simulate
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: battleants-bot-*
+          merge-multiple: true
+          path: bot-results
+      - name: Summarize measured results
+        run: |
+          python - <<'PY'
+          import json, pathlib, collections
+          reports=[json.loads(p.read_text()) for p in sorted(pathlib.Path("bot-results").glob("bot-*.json"))]
+          levels=collections.defaultdict(lambda:dict(bots=0,wins=0,attempts=0,first_wins=0,timeouts=0))
+          for r in reports:
+              reached=set()
+              for x in r["campaign"]:
+                  s=levels[x["level"]];s["attempts"]+=1;s["wins"]+=x["won"];s["timeouts"]+=x["timed_out"]
+                  s["first_wins"]+=x["won"] and x["attempt"]==1
+                  if x["level"] not in reached:s["bots"]+=1;reached.add(x["level"])
+          summary=dict(completed=len(reports),campaign_finishers=sum(r["earned"]["progress"]==13 for r in reports),levels=levels,bots=[dict(bot=r["bot"],strategy=r["strategy"],cleared=r["earned"]["progress"],attempts=len(r["campaign"]),replays=len(r["replays"]),survival=r["survival"]) for r in reports])
+          pathlib.Path("bot-results/summary.json").write_text(json.dumps(summary,indent=2))
+          print("BALANCE_SUMMARY "+json.dumps(summary,separators=(",",":")))
+          assert len(reports)==10, "Incomplete audit"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: battleants-balance-report
+          path: bot-results/
