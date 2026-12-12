@@ -35,7 +35,7 @@ def defaults():
     return dict(evo={},mut={},pity={k:0 for k in CAPSULES},fragments=0,
                 living=dict(rooms={k:0 for k in CHAMBERS},food=0.,crystals=0.,last=0.),
                 daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},stars={},
-                best_times={},eggs_opened=0)
+                best_times={},eggs_opened=0,survival={"best":0.,"bosses":0,"runs":0})
 def normalize(p,old=None):
     raw=old if isinstance(old,dict) else p
     d=defaults()
@@ -75,6 +75,11 @@ def normalize(p,old=None):
                 v=group.get(str(lv))
                 if isinstance(v,(int,float)) and math.isfinite(v) and v>0:
                     d[k][str(lv)]=min(3,int(v)) if k=="stars" else float(v)
+    surv=raw.get("survival")
+    if isinstance(surv,dict):
+        for k in ("best","bosses","runs"):
+            v=surv.get(k,0)
+            if isinstance(v,(int,float)) and math.isfinite(v) and v>=0:d["survival"][k]=float(v) if k=="best" else int(v)
     p.update(d)
     return p
 def day(p,today=None):
@@ -155,3 +160,12 @@ def collect(p,now=None):
     accrue(p,now);d=p["living"];f,c=int(d["food"]),int(d["crystals"])
     d["food"]-=f;d["crystals"]-=c;p["food"]+=f;p["crystals"]+=c
     return f,c
+
+def record_survival(p,b):
+    d=p["survival"]
+    d["best"]=max(d["best"],b.time);d["bosses"]=max(d["bosses"],b.survival_bosses);d["runs"]+=1
+    food=int(b.time//3)+12*b.kills+300*b.survival_bosses
+    crystals=3*b.survival_bosses
+    p["food"]+=food;p["crystals"]+=crystals
+    daily=day(p);daily["kills"]+=b.kills
+    return food,crystals
