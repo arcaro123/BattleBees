@@ -9,8 +9,8 @@ import campaign_bridge as bridge
 
 _ANT_FIT={}
 
-STATES=("ant_detail","ant_title","ant_news","ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
-TITLES={"ant_detail":("Fitxa de la formiga","Ant entry"),
+STATES=("ant_mythics","ant_detail","ant_title","ant_news","ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
+TITLES={"ant_mythics":("Formigues mítiques — ascensió i mestratge","Mythic ants — ascension and mastery"),"ant_detail":("Fitxa de la formiga","Ant entry"),
 "ant_base":("Base del formiguer","Anthill base"),"ant_news":("Notícies de BattleAnts","BattleAnts news"),"ant_upgrade":("Taller: millora les formigues","Workshop: upgrade ants"),
 "ant_equip":("Equipa l'exèrcit","Equip your army"),"ant_colony":("Millores del Formiguer","Anthill upgrades"),
 "ant_lab":("Laboratori de cristall","Crystal laboratory"),"ant_shop":("Botiga imperial","Imperial shop"),
@@ -145,7 +145,7 @@ def draw(g,n,E):
         entries=((lambda x,y:n["draw_book"](x,y,13,n["C_DARK"]),go("ant_codex"),0),
                  (lambda x,y:n["draw_gift"](x,y,12),go("ant_daily"),int(P.day(p)["gift"]<P.day(p)["date"])),
                  (lambda x,y:n["draw_house"](x,y,13),go("ant_skins"),0),
-                 (lambda x,y:n["draw_star"](x,y,12,True),go("ant_relics"),0),
+                 (lambda x,y:n["draw_star"](x,y,12,True),go("ant_mythics"),0),
                  (lambda x,y:n["draw_chart"](x,y,13,n["C_DARK"]),go("ant_stats"),0),
                  (lambda x,y:n["draw_gear"](x,y,14,n["C_DARK"]),go("ant_options"),0))
         for i,(fn,act,bd) in enumerate(entries):g.icon_button(pygame.Rect(98+i*88,495,80,42),fn,act,bd)
@@ -249,6 +249,28 @@ def draw(g,n,E):
             fitcenter(L("Garantia llegendària","Legendary guarantee")+f" {p['pity'][k]}/{pity}",x+165,353,310,S,gold)
             for i,count in enumerate((1,10)):
                 button((x+10+i*156,390,150,55),f"{count} · {cost*count} "+L("aliment","food") if cur=="food" else f"{count} · {cost*count} "+L("cristalls","crystals"),f"{count} · {cost*count} "+("food" if cur=="food" else "crystals"),lambda k=k,count=count:incubate(k,count),p[cur]>=cost*count,True)
+        return True
+    if state=="ant_mythics":
+        for i,(k,data) in enumerate(P.MYTHICS.items()):
+            x=16+i*350;y=72;r=pygame.Rect(x,y,338,404);g.card(r,"legend",hl=k in p["mythics"])
+            d=p["mythics"].get(k);lv=d["level"] if d else 0
+            pygame.draw.rect(s,(202,110,177),r,2)
+            fitcenter(L(*data[:2]),r.centerx,y+24,320,M,gold)
+            pygame.draw.ellipse(s,(212,163,91),(x+40,y+85,258,94),2)
+            im=bridge.fit_sprite(g,empire_world.menu_ant(k,True,p["mut"].get(k))[int(g.anim*6)%6],260,152)
+            s.blit(im,im.get_rect(center=(r.centerx,y+129)))
+            fitcenter(L(*P.DESCRIPTIONS[k]),r.centerx,y+205,320,S)
+            center(L("Mítica · 2 places","Mythic · 2 slots")+f" · Nv {lv}/3",r.centerx,y+231,F,gold)
+            if d:
+                for j,(choice,ca,en,desc,descen) in enumerate((("a",data[2],data[3],"+15% vida","+15% health"),("b",data[4],data[5],"+10% atac i +8% vel.","+10% attack and +8% speed"))):
+                    yy=y+264+j*44;button((x+10,yy,130,38),ca,en,lambda k=k,choice=choice:action(P.mythic_path,k,choice),lv>=3 and d["path"]!=choice,d["path"]==choice)
+                    tf(L(desc,descen),x+148,yy+12,180,(S,),fg)
+                button((x+10,y+359,318,36),f"Millora · {10*lv} cristalls / {15*lv} fragments" if lv<3 else "MÀXIM",f"Upgrade · {10*lv} crystals / {15*lv} fragments" if lv<3 else "MAX",lambda k=k:action(P.train_mythic,k),lv<3 and p["crystals"]>=10*lv and p["fragments"]>=15*lv)
+            else:
+                checks=((p["evo"].get(k,False),L("Formiga original evolucionada","Original ant evolved")),(p["progress"]>=10,L("Supera la campanya","Complete the campaign")),(p["crystals"]>=30 and p["fragments"]>=40,L("30 cristalls · 40 fragments","30 crystals · 40 fragments")),(k not in p["deck"] or P.used(p)<(6 if p["slot6"] else 5),L("Una plaça extra lliure","One extra free slot")))
+                for j,(ok,label) in enumerate(checks):
+                    pygame.draw.circle(s,(109,199,127) if ok else (162,94,83),(x+20,y+263+j*23),4);tf(label,x+32,y+254+j*23,294,(S,),fg)
+                button((x+10,y+359,318,36),"Ascendir a mítica","Ascend to mythic",lambda k=k:action(P.ascend,k),all(ok for ok,_ in checks),True)
         return True
     if state=="ant_relics":
         for i,(k,(ca,en,desc,descen,effect,value,cost)) in enumerate(P.RELICS.items()):
@@ -359,11 +381,15 @@ def draw(g,n,E):
         return True
     if state=="ant_equip":
         keys=[k for k in E.ANTS if k in p["owned"]];deck=p["deck"];cap=6 if p["slot6"] else 5
-        txt(L("Formigues que lluitaran","Ants in battle")+f" ({len(deck)}/{cap})",24,54,F,fg)
+        txt(L("Formigues que lluitaran","Ants in battle")+f" ({P.used(p)}/{cap})",24,54,F,fg)
+        display=[]
+        for k in deck:
+            display.append(k)
+            if P.weight(p,k)==2:display.append(None)
         for i in range(cap):
             cx=int(540+(i-(cap-1)/2)*160);cy=120
             pts=[(cx+56*math.cos(math.radians(60*j-30)),cy+56*math.sin(math.radians(60*j-30))) for j in range(6)]
-            k=deck[i] if i<len(deck) else None
+            k=display[i] if i<len(display) else None
             pygame.draw.polygon(s,n["C_CARD"] if k else (40,66,70),pts)
             pygame.draw.polygon(s,n["RAR_COL"][P.RARITY[k]] if k else (80,120,120),pts,3)
             if k:
@@ -371,6 +397,7 @@ def draw(g,n,E):
                 n["rar_icon"](cx,cy-44,P.RARITY[k],6)
                 fitcenter(f"Nv{p['owned'][k]} "+L(*E.ANTS[k][:2]),cx,cy+68,154,S)
                 g.btn(pygame.Rect(cx-52,cy-52,104,104),lambda k=k:E.equip(g,k),len(deck)>1)
+            elif i<len(display):center(L("Reservada","Reserved"),cx,cy-7,S,gold);center(L("Mítica","Mythic"),cx,cy+12,S,fg)
             else:center(L("buit","empty"),cx,cy,S,(110,140,140))
         txt(L("Les teves formigues (clica per afegir / treure)","Your ants (click to add / remove)"),24,196,F,fg)
         tf(L("Equip equilibrat: +8% de vida","Balanced army: +8% health") if P.balanced(p,E.ANTS) else L("Combina 3 rols diferents: +8% de vida","Combine 3 different roles: +8% health"),1058,198,500,(S,),gold,right=True)
@@ -381,7 +408,7 @@ def draw(g,n,E):
             txt(f"Nv {p['owned'][k]}",r.x+10,r.y+92,S,gold)
             if on:tf(L("EQUIPADA","EQUIPPED"),r.right-6,r.y+92,80,(S,),gold,right=True)
             n["rar_icon"](r.right-12,r.y+12,P.RARITY[k],6)
-            g.btn(r,lambda k=k:E.equip(g,k),len(deck)>1 if on else len(deck)<cap)
+            g.btn(r,lambda k=k:E.equip(g,k),len(deck)>1 if on else P.used(p)+P.weight(p,k)<=cap)
         for i in range(3):
             button((280+i*190,498,80,36),f"Desa {i+1}",f"Save {i+1}",lambda i=i:action(P.preset,i))
             button((364+i*190,498,100,36),f"Carrega {i+1}",f"Load {i+1}",lambda i=i:action(P.preset,i,True),bool(p["presets"][i]))
