@@ -124,6 +124,20 @@ assert P.train_mythic(q,"obsidian") and P.train_mythic(q,"obsidian") and not P.t
 assert P.mythic_path(q,"obsidian","a") and P.mythic_bonus(q,"obsidian")[0]>1.5
 assert P.valid_deck(q,["obsidian","worker","guard","scout","royal","queen"])==["obsidian","worker","guard","scout","royal"]
 assert len(E.ROOMS)==12
+q["fragments"]=100
+assert P.research_gene(q,"chitin") and P.apply_gene(q,"guard","chitin")
+assert not P.apply_gene(q,"guard","chitin")
+assert P.multipliers(q,"guard")[0]==1.05
+assert P.research_gene(q,"resin") and P.apply_gene(q,"guard","resin")
+assert P.gene_level(q,"guard","chitin")==0 and P.gene_level(q,"guard","resin")==1
+q["deck"]=["guard"];b=A.Battle(q,41,E.ANTS);b.food=b.maxfood;assert b.deploy(0)
+u=b.units[0];e=b.spawn_enemy("corrupt_worker");hp=u.hp;b.hit(e,u,100)
+assert abs(hp-u.hp-85.36)<1e-6
+# Each new data group must survive the existing JSON save normalization.
+temp=copy.deepcopy(g.sv);temp["empire"]["ants"]=q;E.normalize(temp)
+assert temp["empire"]["ants"]["genes"]==q["genes"]
+assert temp["empire"]["ants"]["mythics"]==q["mythics"]
+assert temp["empire"]["ants"]["presets"]==q["presets"]
 g.ant_egg_results=P.open_eggs(p,"soil",10,random.Random(5))
 for lang in ("ca","en"):
     B.loc.set_language(lang);g.sv["opts"]["language"]=lang
@@ -133,7 +147,7 @@ for lang in ("ca","en"):
     g.draw();assert g.click((8+40,516)) and g.state=="ant_base"
     g.draw();assert g.click((721,386)) and g.state=="ant_living"
     g._go("ant_lab")
-    for mode in (0,1,2):
+    for mode in (0,1,2,3):
         g.ant_lab_tab=mode;g.draw();pygame.image.save(B.screen,str(out/(lang+f"-lab-{mode}.png")))
     g._go("ant_living");g.ant_living_view="exterior";g.draw();pygame.image.save(B.screen,str(out/(lang+"-living-exterior.png")));g.ant_living_view="interior"
     g._go("ant_campaign");g.ant_campaign_page=1;g.draw();pygame.image.save(B.screen,str(out/(lang+"-campaign-2.png")))
