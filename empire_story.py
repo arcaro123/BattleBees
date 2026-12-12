@@ -488,6 +488,18 @@ SCENES = [
   ]
  ]
 ]
+SCENES.extend([
+ [51,[["Arxivera","El Cor ha callat, però les galeries antigues encara emeten llum. Hi ha quatre segells per recuperar.","The Heart is silent, but the ancient galleries still glow. Four seals remain to be recovered."],
+      ["Meruem","Obriu el camí. Aquesta vegada protegirem els que hi viuen.","Open the way. This time we will protect those who live there."]],
+     [["Arxivera","Els quatre segells ens mostren la ruta cap al refugi.","The four seals reveal the path to the refuge."]]],
+ [52,[["Ariadna","Els habitants del refugi necessiten temps per evacuar. Mantinguem la ciutadella en peu.","The refuge residents need time to evacuate. Keep the citadel standing."],
+      ["Meruem","No deixarem ningú enrere.","We will leave no one behind."]],
+     [["Ariadna","El refugi és segur. Només queda obrir l'última porta.","The refuge is safe. Only the last gate remains."]]],
+ [53,[["Arxivera","El Guardià del Segell protegeix l'últim nucli. Canvia de fase quan perd energia.","The Seal Guardian protects the final core. It changes phase as it loses energy."],
+      ["Meruem","Acabem amb la corrupció i recuperem les galeries.","End the corruption and reclaim the galleries."]],
+     [["Meruem","El segell torna a brillar. Formicària té un futur.","The seal shines again. Formicaria has a future."],
+      ["Ariadna","Ara comença la reconstrucció.","Now the rebuilding begins."]]],
+])
 BY_LEVEL = {num: (before,after) for num,before,after in SCENES}
 SPEAKERS = {"Flor":"Flor","Melissa":"Melissa","Exploradora":"Scout","Ariadna":"Ariadna","Arxivera":"Archivist","Reina de Formicària":"Queen of Formicaria","Origen":"Origin","Meruem":"Meruem"}
 def scene(level,phase,english=False):
