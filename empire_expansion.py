@@ -7,6 +7,7 @@ import great_hive
 import ant_battle
 import ant_progression as ant_progress
 import ant_ui
+import ant_roster
 
 PREVIEW=False  # Formicaria unlocks after the level 40 story battle.
 CHAPTERS=(
@@ -52,6 +53,7 @@ ANTS={
 "medic":("Cuidadora","Caretaker","Suport","Support",200,8,340,(191,152,112)),
 "royal":("Guàrdia imperial","Imperial guard","Tanc","Tank",920,52,800,(187,136,51)),
 }
+ANTS.update(ant_roster.ants())
 ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress")}
 STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges","ant_eggs","ant_egg_result","ant_living","ant_daily")
 def defaults():
