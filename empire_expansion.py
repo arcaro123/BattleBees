@@ -5,6 +5,8 @@ import pygame
 import empire_world
 import great_hive
 import ant_battle
+import ant_progression as ant_progress
+import ant_ui
 
 PREVIEW=False  # Formicaria unlocks after the level 40 story battle.
 CHAPTERS=(
@@ -51,10 +53,10 @@ ANTS={
 "royal":("Guàrdia imperial","Imperial guard","Tanc","Tank",920,52,800,(187,136,51)),
 }
 ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress")}
-STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges")
+STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges","ant_eggs","ant_egg_result","ant_living","ant_daily")
 def defaults():
     return dict(faction="bees", handoff_done=False, great_hive=great_hive.defaults(), ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
-                deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0,"wins":0,"losses":0,"kills":0},research={},claimed=[],challenges=[]))
+                deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0,"wins":0,"losses":0,"kills":0},research={},claimed=[],challenges=[],**ant_progress.defaults()))
 
 def normalize(sv):
     raw=sv.get("empire")
@@ -80,6 +82,7 @@ def normalize(sv):
                 p["research"]={k:min(3,v) for k,v in a["research"].items() if k in TECH and isinstance(v,int) and v>0}
             if isinstance(a.get("claimed"),list):p["claimed"]=list(dict.fromkeys(k for k in a["claimed"] if isinstance(k,str) and k in QUESTS))
             if isinstance(a.get("challenges"),list):p["challenges"]=list(dict.fromkeys(k for k in a["challenges"] if k in ("43","49","50")))
+        ant_progress.normalize(data["ants"],a)
         data["handoff_done"]=bool(raw.get("handoff_done",False)) and can_enter(sv)
         if raw.get("faction")=="ants" and can_enter(sv):data["faction"]="ants"
     sv["empire"]=data
@@ -154,6 +157,7 @@ def research(g,k):
     p["crystals"]-=cost;p["research"][k]=lv+1;g.save();return True
 
 def draw(g,n):
+    if ant_ui.draw(g,n,__import__(__name__)):return
     screen=n["screen"];W=n["W"];H=n["H"];txt=n["txt"];fit=n["txt_fit"]
     F=n["FONT"];S=n["FONT_S"];M=n["FONT_M"];B=n["FONT_B"]
     english=g.sv["opts"].get("language")=="en"
