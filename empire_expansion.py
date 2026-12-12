@@ -250,9 +250,14 @@ def tick_boss(g,dt,n):
         return
     if b.hp<=0:
         if g.stage.get("empire_level")==40 and not g.empire_royal_started:
+            if getattr(g,"empire_hatch_remaining",None) is None:
+                g.empire_hatch_remaining=2.4
+                for timer in g.spawn:timer["n"]=99
+                g.ev_done.update(range(len(g.stage["events"])))
+                g.banner_say("L'OU VERITABLE S'ESTÀ OBRINT!","warn")
+            g.empire_hatch_remaining=max(0.,g.empire_hatch_remaining-dt)
+            if g.empire_hatch_remaining>0:return
             g.empire_royal_started=True
-            for timer in g.spawn:timer["n"]=99
-            g.ev_done.update(range(len(g.stage["events"])))
             g.spawn_enemy("royal_butterfly");u=g.enemies[-1]
             u.d.update(name="Veritable Cria Reial",atk=64*g.stage["amult"],atkcd=2.1,range=95,hover=18,speed=30)
             u.max=u.hp=6900*g.stage["mult"]
