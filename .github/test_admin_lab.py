@@ -27,8 +27,10 @@ for lang in ("ca","en"):
     g._go("relics");g.draw();assert g.click((40,515));assert g.state=="equip"
     g._go("base");g.draw();assert g.click((120,290));assert g.state=="laboratory"
     g.draw();i=getattr(g,"lab_index",0);assert g.click((710,24));assert g.lab_index==(i+1)%len(g.sv["owned"])
-    g._go("base");g.draw();assert g.click((770,365));assert g.state=="living_hive"
+    g._go("base");g.draw();assert g.click((760,350));assert g.state=="base" # locked until level 30
+    g.sv["progress"]=30;g.draw();assert g.click((760,350));assert g.state=="great_hive"
     g.draw();assert g.click((40,515));assert g.state=="base"
+    g.sv["progress"]=23
     g._go("legends");assert g.state=="base"
     g.sv["progress"]=24;g._go("base");g.draw()
     assert g.click((98+4*88+40,515));assert g.state=="legends"
@@ -46,4 +48,4 @@ assert not (Path(B.__file__).parent/"admin_lab.py").exists()
 writes=[];real_write=B.write_save;B.write_save=lambda sv:writes.append(copy.deepcopy(sv))
 g.headless=False;g.save();assert writes==[before]
 B.write_save=real_write;pygame.quit()
-print("Original menu, grouped tabs, bilingual living hive, normal saving and removed admin mode verified.")
+print("Original menu, grouped tabs, bilingual Great Hive access, normal saving and removed admin mode verified.")
