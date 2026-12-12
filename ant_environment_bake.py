@@ -57,8 +57,14 @@ def map_art(n,lv):
     else:
         for i in range(10):
             x=rng.randint(0,1000);end=max(0,min(1000,x+rng.randint(-140,140)))
-            c.line([(x,0),(x+25,95),(end-28,185),(end,270)],(41,26,43),8)
-            c.line([(x,0),(x+25,95),(end-28,185),(end,270)],col,2)
+            points=[(x,0),(x+rng.randint(-45,45),38),(x+rng.randint(-60,60),85),(end+rng.randint(-45,45),140),(end+rng.randint(-28,28),202),(end,270)]
+            widths=(15,13,10,7,4,1)
+            pp(c,[(xx-w,yy) for (xx,yy),w in zip(points,widths)]+[(xx+w,yy) for (xx,yy),w in reversed(list(zip(points,widths)))],(68,43,51),fur=.5,seed=i+20)
+            c.line([(xx-2,yy) for xx,yy in points],tuple(int(v*.65) for v in col),2)
+            for j in (2,3,4):
+                xx,yy=points[j];dx=rng.choice((-1,1))*rng.randint(15,48)
+                c.line([(xx,yy),(xx+dx*.6,yy+22),(xx+dx,yy+48)],(79,48,57),3)
+                c.line([(xx,yy),(xx+dx*.6,yy+22),(xx+dx,yy+48)],tuple(int(v*.5) for v in col),1)
         if lv in (48,49,50):
             arch(320,35,360,335,True)
             for x in (150,830):
@@ -126,6 +132,25 @@ def exterior(n,tier):
             for yy in (y-65,y-88):
                 if yy>y-h:ep(c,x,yy,7,9,(215,153,75),gloss=True,seed=i)
     canvas.alpha_composite(c.result());return canvas.convert("RGB")
+def egg_art(n,kind,cracks):
+    C=n["Canvas"];ep=n["ep"];c=C(160,190)
+    color={"soil":(171,132,90),"crystal":(86,166,162),"royal":(218,173,73)}[kind]
+    ep(c,80,97,52,71,color,gloss=True,fur=.5,seed=12,rim=.18)
+    rng=random.Random(44)
+    for i in range(50):
+        x=rng.randrange(39,122);y=rng.randrange(42,158)
+        if ((x-80)/47)**2+((y-97)/65)**2<1:
+            v=rng.choice((.70,.82,1.08,1.22));col=tuple(max(0,min(255,int(a*v))) for a in color)
+            ep(c,x,y,1+rng.randrange(3),1+rng.randrange(2),col,seed=i,ol=False)
+    if kind=="crystal":
+        for x,y in ((48,108),(99,64),(92,136)):n["crystal"](c,x,y,11,5,0,(148,215,201),x)
+    elif kind=="royal":
+        c.line([(49,95),(62,76),(80,85),(98,76),(111,95),(100,111),(60,111),(49,95)],(240,209,127),2)
+    patterns=(((80,33),(73,58),(87,75),(76,100)),((35,106),(56,102),(76,100),(99,119),(127,114)),((76,100),(66,125),(83,139),(76,164)))
+    for pts in patterns[:cracks]:
+        c.line(list(pts),(47,35,27),3)
+        c.line([(x+2,y) for x,y in pts],tuple(min(255,v+48) for v in color),1)
+    return c.result()
 def bake(n,root):
     out=root/"assets/ant_environment";out.mkdir(parents=True,exist_ok=True)
     prev={k:n[k] for k in ("F","PIX","DITH","RAMP_N")}
@@ -139,5 +164,7 @@ def bake(n,root):
             for lv in range(6):atlas.paste(chamber(n,k,lv),(lv*192,i*134))
         atlas.save(out/"rooms.png",optimize=True)
         for tier in range(5):exterior(n,tier).save(out/f"exterior-{tier}.png",optimize=True)
+        for kind in ("soil","crystal","royal"):
+            for cracks in range(4):egg_art(n,kind,cracks).save(out/f"egg-{kind}-{cracks}.png",optimize=True)
     finally:n.update(prev)
     print("Baked ten original-texture ant campaign maps, 24 chamber states, five anthill exteriors.")
