@@ -57,7 +57,12 @@ with zipfile.ZipFile(apk) as z:
         assert z.read(n)==(Path("assets/empire_visuals")/Path(n).name).read_bytes(),n
     ant_forms=[n for n in names if "/ant_visuals/" in n and n.endswith(".png")]
     ant_env=[n for n in names if "/ant_environment/" in n and n.endswith(".png")]
-    assert len(ant_forms)==90 and len(set(ant_forms))==90,len(ant_forms)
+    import sys
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    import ant_roster
+    keys=set(ant_roster.NEW)|{"worker","guard","scout","fire","acid","shield","medic","royal"}
+    expected_ant={f"{k}__{mode}.png" for k in keys for mode in ("base","evo","armor","force","agility")}
+    assert len(ant_forms)==len(expected_ant) and {Path(n).name for n in ant_forms}==expected_ant,len(ant_forms)
     assert len(ant_env)==38 and len(set(ant_env))==38,len(ant_env)
     for n in ant_forms:assert z.read(n)==(Path("assets/ant_visuals")/Path(n).name).read_bytes(),n
     for n in ant_env:assert z.read(n)==(Path("assets/ant_environment")/Path(n).name).read_bytes(),n
