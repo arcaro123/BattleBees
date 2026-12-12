@@ -115,7 +115,7 @@ for lang in ("ca","en"):
         g._go(state);g.draw();pygame.image.save(B.screen,str(out/(lang+"-"+state+".png")))
     g._go("ant_base");g.draw();assert g.click((120,80)) and g.state=="ant_campaign"
     g.draw();assert g.click((8+40,516)) and g.state=="ant_base"
-    g.draw();assert g.click((470,135)) and g.state=="ant_living"
+    g.draw();assert g.click((721,386)) and g.state=="ant_living"
     g._go("ant_lab")
     for mode in (0,1,2):
         g.ant_lab_tab=mode;g.draw();pygame.image.save(B.screen,str(out/(lang+f"-lab-{mode}.png")))
