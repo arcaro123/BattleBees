@@ -58,7 +58,7 @@ with zipfile.ZipFile(apk) as z:
     ant_forms=[n for n in names if "/ant_visuals/" in n and n.endswith(".png")]
     ant_env=[n for n in names if "/ant_environment/" in n and n.endswith(".png")]
     assert len(ant_forms)==90 and len(set(ant_forms))==90,len(ant_forms)
-    assert len(ant_env)==26 and len(set(ant_env))==26,len(ant_env)
+    assert len(ant_env)==38 and len(set(ant_env))==38,len(ant_env)
     for n in ant_forms:assert z.read(n)==(Path("assets/ant_visuals")/Path(n).name).read_bytes(),n
     for n in ant_env:assert z.read(n)==(Path("assets/ant_environment")/Path(n).name).read_bytes(),n
     assert any(n.endswith("/assets/titan_atlas.png") or n=="assets/titan_atlas.png" for n in names), "Titan atlas missing"
