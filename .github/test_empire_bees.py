@@ -11,7 +11,7 @@ for key in B.empire_fx.COLORS:
     assert len(frames)==8 and len({hashlib.sha256(pygame.image.tobytes(f,"RGBA")).digest() for f in frames})==8
 for key in ("emerald","magnetic","celestial"):assert B.IMG["proj_empire_"+key].get_size()==(28,16)
 assert len(B.BEE_UNITS)==30 and len(B.BEE_BY_KEY)==30
-assert set(S.BY_LEVEL)==set(range(31,51))
+assert set(S.BY_LEVEL)==set(range(31,54))
 for level in S.BY_LEVEL:
     for phase in ("before","after"):
         ca,sp=S.scene(level,phase);en,esp=S.scene(level,phase,True)
@@ -98,4 +98,4 @@ for k in E.DATA:
     for _ in range(60):g.update(B.STEP)
     g.draw();pygame.image.save(B.screen,str(out/(k+"-combat.png")))
 pygame.quit()
-print("20 bilingual story scenes, 30 species, 10 unique skill behaviours, native animations and real captures verified.")
+print("23 bilingual story scenes, 30 species, 10 unique skill behaviours, native animations and real captures verified.")
