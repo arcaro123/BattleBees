@@ -259,7 +259,7 @@ def tick_boss(g,dt,n):
             if g.empire_hatch_remaining>0:return
             g.empire_royal_started=True
             g.spawn_enemy("royal_butterfly");u=g.enemies[-1]
-            u.d.update(name="Veritable Cria Reial",atk=64*g.stage["amult"],atkcd=2.1,range=95,hover=18,speed=30)
+            u.d.update(name="Veritable Cria Reial",atk=64*g.stage["amult"],atkcd=2.1,range=95,hover=18,speed=30,scale=1.2,true_royal=True)
             u.max=u.hp=6900*g.stage["mult"]
             u.empire_phase=1;u.empire_timer=10.;u.empire_windup=0.
             u.empire_atk=u.d["atk"];u.empire_speed=u.d["speed"]
