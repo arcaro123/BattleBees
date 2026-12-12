@@ -4098,6 +4098,7 @@ import empire_fx
 import empire_world
 import great_hive
 import ant_battle
+import campaign_bridge as bridge
 import survival_bosses as guardians
 import guardian_art
 screen = None
@@ -5389,6 +5390,8 @@ def apply_audio():
 def music_for_game(g):
     if g.state == "intro":
         return g.story_music()
+    if g.state in ("bee_epilogue","bee_credits"):return "calm"
+    if g.state=="battleants_prologue":return "empire_rebellion"
     if g.state=="ant_battle":return ant_battle.finale.music(g.ant_battle.level,g.ant_battle.boss_phase)
     if g.state=="ant_story":return "empire_rebellion" if g.ant_story["level"]<=45 else "empire_alliance"
     if g.state.startswith("ant_") and g.state!="ant_result":return "empire_rebellion"
@@ -6558,27 +6561,9 @@ class GameUI:
         self.ui_button(pygame.Rect(W // 2 - 190, 322, 380, 50), "Abandona", self.decline_continue, True, FONT_M)
         txt("Tens %d pol·len" % self.sv["pollen"], W // 2, 396, FONT, C_GOLD, center=True)
 
-    def decline_empire_handoff(self):
-        # Record the choice, not a faction change. All bee data stays intact.
-        self.sv["empire"]["handoff_done"]=True
-        self.save()
-        self.go("base")
-
-    def draw_empire_handoff(self):
-        self._bg("bg_empire_40")
-        self._veil(.72,(10,8,6))
-        L=expansion.L
-        panel=pygame.Rect(180,63,720,414)
-        self.card(panel)
-        txt(L("CAPÍTOL DE LES ABELLES COMPLETAT","BEE CHAPTER COMPLETE"),540,91,FONT_S,C_GOLD,center=True)
-        txt_fit(L("Una nova civilització","A new civilization"),540,139,650,(FONT_B,FONT_M),C_GOLD,center=True)
-        for i,line in enumerate(wrap_text(L("Has arribat al final del capítol de les abelles. Vols continuar la història a Formicària?","You have reached the end of the bee chapter. Continue the story in Formicaria?"),FONT_M,610)):
-            txt(line,540,190+i*30,FONT_M,C_TXT,center=True)
-        for i,line in enumerate(wrap_text(L("Conservaràs les abelles, les mutacions, la mel, l'ambre i totes les millores. Podràs tornar a cada colònia sempre que vulguis.","Your bees, mutations, honey, amber and upgrades remain saved. You can return to either colony whenever you wish."),FONT,610)):
-            txt(line,540,270+i*25,FONT,C_TXT,center=True)
-        self.ui_button(pygame.Rect(210,369,320,54),L("Quedar-me amb les abelles","Stay with the bees"),self.decline_empire_handoff,True,FONT)
-        self.ui_button(pygame.Rect(550,369,320,54),L("Continuar a Formicària","Continue to Formicaria"),lambda:empire.enter(self),empire.can_enter(self.sv),FONT,"primary")
-        txt_fit(L("També hi podràs accedir des del menú principal.","You can also access it from the main menu."),540,449,660,(FONT_S,),C_TXT,center=True)
+    def draw_bee_epilogue(self):bridge.draw_scene(self,globals(),empire)
+    def draw_bee_credits(self):bridge.draw_credits(self,globals())
+    def draw_battleants_prologue(self):bridge.draw_scene(self,globals(),empire)
 
     def draw_dialogue(self):
         d = self.dlg
@@ -6632,7 +6617,7 @@ class GameUI:
         txt("ESC o P per continuar", W // 2, 406, FONT_S, C_TXT, center=True)
 
     # =================================================== MENÚS
-    def build_logo(self):
+    def build_logo(self,title="BattleBees"):
         def layered(text, size, top, bot, ow):
             font = _mkfont(size)
             base = font.render(text, True, (255, 255, 255))
@@ -6661,7 +6646,7 @@ class GameUI:
             surf.blit(clip, (ox, oy))
             return surf
         the = layered("The", 54, (255, 236, 160), (232, 168, 40), 3)
-        bb = layered("BattleBees", 104, (255, 232, 110), (230, 130, 20), 5)
+        bb = layered(title, 104, (255, 232, 110), (224, 90, 38) if title=="BattleAnts" else (230, 130, 20), 5)
         w = max(the.get_width(), bb.get_width()) + 20
         logo = pygame.Surface((w, the.get_height() + bb.get_height() - 18), pygame.SRCALPHA)
         logo.blit(the, (30, 0))
@@ -6726,6 +6711,7 @@ class GameUI:
                          lambda: self.go("stats"))
         self.icon_button(pygame.Rect(W // 2 - 29, H - 72, 58, 58), lambda x, y: txt("?", x, y, FONT_M, C_DARK, center=True, shadow=False),
                          lambda: self.go("help"))
+        bridge.draw_secret(self,globals(),empire)
         if self.toast[1] > 0:
             txt(self.toast[0], W // 2, H - 24, FONT, (250, 236, 180), center=True)
 
@@ -6860,8 +6846,7 @@ class GameUI:
         key = "queen" if "queen" in self.sv["owned"] else "honey"
         frames = evolution_art.frames(IMG,key,evolution.active(self.sv,key),self.sv.get("mut",{}).get(key))
         frame=anim_img(frames,self.anim,6)
-        ratio=min(400/frame.get_width(),202/frame.get_height())
-        big=pygame.transform.scale(frame,(max(1,int(frame.get_width()*ratio)),max(1,int(frame.get_height()*ratio))))
+        big=bridge.fit_sprite(self,frame,400,202)
         queen_rect=big.get_rect(center=(760,350+int(math.sin(self.anim*2)*4)))
         screen.blit(big,queen_rect)
         available=great_hive.unlocked(self.sv)
@@ -7506,6 +7491,10 @@ class GameUI:
             txt(f"{label}: {int(val*100)}%", 260, yy+9, FONT, C_TXT)
             self.ui_button(pygame.Rect(600,yy,58,35), "-", lambda k=key: self.vol_step(-.1,k), val > .05, FONT_B)
             self.ui_button(pygame.Rect(670,yy,58,35), "+", lambda k=key: self.vol_step(.1,k), val < .99, FONT_B)
+        if self.sv["empire"].get("ants_revealed") and empire.can_enter(self.sv):
+            txt(expansion.L("Bàndol","Faction"),870,257,FONT_M,C_GOLD,center=True)
+            self.ui_button(pygame.Rect(784,284,172,46),expansion.L("Abelles","Bees"),lambda:None,False,FONT)
+            self.ui_button(pygame.Rect(784,340,172,46),expansion.L("Formigues","Ants"),lambda:bridge.switch(self,empire,"ants"),True,FONT,"primary")
         lab = "Segur? Clica de nou per esborrar" if self.confirm_reset else "Esborrar partida"
         self.ui_button(pygame.Rect(240, y+85, 520, 42), lab, self.reset_save, True, FONT, "danger")
         if not AUDIO["ok"]:
@@ -9127,7 +9116,9 @@ class Game(GameUI):
                 self.state = "intro"
                 self.intro_enter()
             elif self.sv["empire"]["faction"]=="ants":
-                self.state="ant_base"
+                self.state="ant_title"
+            elif empire.can_enter(self.sv) and not self.sv["empire"].get("credits_seen"):
+                self.bridge_page=0;self.state="bee_epilogue"
             elif not self.sv.get("tut_done"):
                 self.tut_replay = False
 
@@ -9145,8 +9136,9 @@ class Game(GameUI):
     def _go(self, state):
         ant_states=empire.STATES+ant_battle.STATES
         if state in ant_states and (not empire.can_enter(self.sv) or self.sv["empire"]["faction"]!="ants"):state="base"
-        if self.sv["empire"]["faction"]=="ants" and state not in ant_states:
+        if self.sv["empire"]["faction"]=="ants" and state not in ant_states and state!="battleants_prologue":
             state="ant_base"
+        if state=="empire_handoff":state="bee_epilogue"
         if state=="living_hive":state="great_hive" if great_hive.unlocked(self.sv) else "base"
         if state=="legends" and self.sv["progress"]<24:state="base"
         self.state = state
@@ -9316,12 +9308,12 @@ class Game(GameUI):
         level=self.stage.get("empire_level")
         if res and res["win"] and level:
             tag="empire_after_"+str(level)
-            handoff=level==40 and not self.sv["empire"]["handoff_done"]
+            handoff=level==40 and not self.sv["empire"].get("credits_seen",False)
             if handoff or tag not in self.sv["dlg_seen"]:
                 def finish_scene():
                     if tag not in self.sv["dlg_seen"]:self.sv["dlg_seen"].append(tag)
                     self.save()
-                    if handoff:self.go("empire_handoff")
+                    if handoff:bridge.begin_ending(self)
                     else:self.go("stages")
                 if self.headless:finish_scene()
                 else:empire_story.start(self,level,"after",finish_scene,self.stage["bg"])
@@ -9397,6 +9389,7 @@ class Game(GameUI):
             self.dlg["t"] += dt
         if self.state == "intro" and not self.trans:
             self.intro_t += dt
+        bridge.tick(self,dt)
         tr = self.trans
         if tr:
             tr["t"] += dt
@@ -11614,7 +11607,10 @@ async def _main_inner():
                         if g.state == "play":
                             g.toggle_pause()
                         elif ev.key == pygame.K_ESCAPE:
-                            if g.state in empire.STATES:
+                            if g.state in ("bee_epilogue","battleants_prologue"):
+                                bridge.advance(g,empire)
+                            elif g.state=="bee_credits":bridge.finish_credits(g)
+                            elif g.state in empire.STATES:
                                 empire.back(g)
                             elif g.state in ("capsule_open", "capsule_multi"):
                                 g.go("capsules")
@@ -11624,6 +11620,8 @@ async def _main_inner():
                                 g.go(g.newbee[1])
                             elif g.state not in ("title", "win", "lose", "language"):
                                 g.go(hive_ui.PARENT.get(g.state,"base"))
+                    elif g.state in ("bee_epilogue","battleants_prologue") and ev.key in (pygame.K_SPACE,pygame.K_RETURN,pygame.K_RIGHT):
+                        bridge.advance(g,empire)
                     elif g.state == "dialogue" and ev.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_RIGHT):
                         g.dlg_advance()
                     elif g.state == "play" and not g.paused and not g.modal:
