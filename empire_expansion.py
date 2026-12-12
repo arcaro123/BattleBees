@@ -45,12 +45,12 @@ BEE_PLAN=(
 # Ants have unique IDs, separate collection, stats, and economy.
 ANTS={
 "worker":("Obrera","Worker","Atacant","Attacker",110,13,0,(160,98,57)),
-"guard":("Guàrdia","Guard","Tanc","Tank",430,9,0,(124,86,67)),
+"guard":("Guàrdia","Guard","Tanc","Tank",430,12,0,(124,86,67)),
 "scout":("Exploradora","Scout","Control","Control",95,18,0,(193,133,67)),
 "fire":("Formiga de foc","Fire ant","Atacant","Attacker",180,35,220,(209,83,44)),
 "acid":("Escopidora","Acid ant","Tirador","Ranged",150,31,280,(128,159,68)),
-"shield":("Sentinella","Sentinel","Tanc","Tank",700,12,400,(110,125,140)),
-"medic":("Cuidadora","Caretaker","Suport","Support",200,8,340,(191,152,112)),
+"shield":("Sentinella","Sentinel","Tanc","Tank",700,19,400,(110,125,140)),
+"medic":("Cuidadora","Caretaker","Suport","Support",200,12,340,(191,152,112)),
 "royal":("Guàrdia imperial","Imperial guard","Tanc","Tank",920,52,800,(187,136,51)),
 }
 ANTS.update(ant_roster.ants())
