@@ -51,6 +51,21 @@ NEW={
  (270,14.0,34,95,1.7,30,"queen"),"legend",
  ("Invoca fins a dues obreres temporals cada 16 s.","Summons up to two temporary workers every 16 s."),
  ((143,93,36),(226,181,83),1.55)),
+"mason":(
+ ("Terrissaire","Mason ant","Tanc","Tank",370,16,390,(135,113,91)),
+ (100,5.5,40,20,1.3,21,"mason"),"common",
+ ("Redueix un 40% un impacte cada 6 s.","Reduces one hit by 40% every 6 s."),
+ ((100,77,57),(158,125,94),1.18)),
+"amber":(
+ ("Formiga d'ambre","Amber ant","Control","Control",205,21,690,(207,145,54)),
+ (150,7.0,48,125,1.65,18,"amber"),"rare",
+ ("Alenteix l'objectiu i fins a dos enemics propers durant 2,5 s.","Slows its target and up to two nearby enemies for 2.5 s."),
+ ((150,92,29),(225,164,64),1.08)),
+"hunter":(
+ ("Caçadora","Hunter ant","Atacant","Attacker",245,37,710,(79,115,116)),
+ (155,7.0,85,24,1.0,19,"hunter"),"rare",
+ ("Fa un 35% més de dany contra objectius marcats.","Deals 35% more damage to marked targets."),
+ ((49,75,79),(94,143,141),1.12)),
 }
 def ants():return {k:v[0] for k,v in NEW.items()}
 def combat():return {k:v[1] for k,v in NEW.items()}
