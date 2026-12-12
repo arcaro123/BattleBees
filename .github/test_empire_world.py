@@ -8,9 +8,12 @@ pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_
 g=B.Game(headless=True);g.sv["progress"]=40
 out=Path("/tmp/battlebees-empire");out.mkdir(exist_ok=True)
 hashes=set()
+assert len(list((Path(W.ART_DIR)).glob("*.png")))==28
 for num in range(31,41):
     bg=B.IMG[f"bg_empire_{num}_sky"]
     assert bg.get_size()==(1080,540)
+    expected=pygame.image.load(str(Path(W.ART_DIR)/f"map-{num}.png")).convert()
+    assert pygame.image.tobytes(bg,"RGB")==pygame.image.tobytes(expected,"RGB")
     hashes.add(hashlib.sha256(pygame.image.tobytes(bg,"RGB")).digest())
     g.start(num-1)
     assert not g.night_allowed()
@@ -26,6 +29,8 @@ assert len(hashes)==10
 for key in E.ENEMY_PLAN:
     assert B.ENEMIES[key]["sprite"]==key
     fr=B.IMG["enemy_"+key]
+    native=W.enemy_frames(key)
+    assert pygame.image.tobytes(fr[0],"RGBA")==pygame.image.tobytes(pygame.transform.flip(native[0],True,False),"RGBA")
     assert len(fr)==8 and len({hashlib.sha256(pygame.image.tobytes(s,"RGBA")).digest() for s in fr})>=4
 for k in E.ANTS:assert len(W.menu_ant(k))==8
 # Distinct level mechanics remain bounded and only apply to the designated map.

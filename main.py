@@ -5016,7 +5016,7 @@ def load_images_iter(progress=None, out=None):
             yield 0.45 + 0.2 * n_ / len(BEE_UNITS)
     keys = sorted({e.get("sprite", n) for n, e in ENEMIES.items()})
     for n_, k in enumerate(keys):
-        native=empire_world.ant_frames(k) if k in empire_world.ANT_COLORS else [surf(f) for f in spr["enemy_" + k]]
+        native=empire_world.enemy_frames(k) if k in empire_world.ANT_COLORS else [surf(f) for f in spr["enemy_" + k]]
         fr = [pygame.transform.flip(f, True, False) for f in native]
         img["enemy_" + k] = fr
         m = pygame.mask.from_surface(fr[0])

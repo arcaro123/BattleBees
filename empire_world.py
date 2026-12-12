@@ -1,7 +1,7 @@
 """Native pixel-art assets for Formicaria and the first ten expansion maps.
 All scenery is generated once at load time; no external art dependency.
 """
-import math,random
+import math,random,os
 import pygame
 ANT_COLORS={
 "worker":(164,99,51),"guard":(123,91,67),"scout":(211,144,65),"fire":(195,68,35),
@@ -62,6 +62,16 @@ def ant_frames(key):
             line(lit,[(-17,-5),(-12,-7),(-7,-5)],2)
         out.append(pygame.transform.scale(s,size))
     return out
+
+# Assets baked from the original artwork, no Pillow required in the browser.
+ART_DIR=os.path.join(os.path.dirname(os.path.abspath(__file__)),"assets","empire_visuals")
+def enemy_frames(key):
+    path=os.path.join(ART_DIR,key+".png")
+    if not os.path.isfile(path):return ant_frames(key)
+    atlas=pygame.image.load(path).convert_alpha()
+    w,h=atlas.get_size()
+    assert w%8==0,(key,w,h)
+    return [atlas.subsurface((i*(w//8),0,w//8,h)).copy() for i in range(8)]
 
 MENU_ART={}
 def menu_ant(key):
@@ -211,5 +221,13 @@ def fortress(level):
 def install(images):
     for level in range(31,41):
         name="bg_empire_"+str(level)
-        for suffix,layer in zip(("_sky","_mid","_ground","_fg"),scenery(level)):images[name+suffix]=layer
-        images["base_empire_"+str(level)]=fortress(level)
+        map_path=os.path.join(ART_DIR,f"map-{level}.png")
+        base_path=os.path.join(ART_DIR,f"base-{level}.png")
+        if os.path.isfile(map_path) and os.path.isfile(base_path):
+            blank=pygame.Surface((1,1),pygame.SRCALPHA)
+            layers=(pygame.image.load(map_path).convert(),blank,blank,blank)
+            base=pygame.image.load(base_path).convert_alpha()
+        else:
+            layers=scenery(level);base=fortress(level)
+        for suffix,layer in zip(("_sky","_mid","_ground","_fg"),layers):images[name+suffix]=layer
+        images["base_empire_"+str(level)]=base

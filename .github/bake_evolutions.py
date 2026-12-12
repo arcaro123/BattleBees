@@ -51,3 +51,6 @@ for page in range((len(masters)+7)//8):
     sheet.save(preview/f"redisseny-{page+1}.png",optimize=True)
 assert len(list(out.glob("*.png")))==364
 print("364 complete forms, 2912 animated frames. Native-size atlases baked.",flush=True)
+
+from empire_world_visual import bake as bake_empire_world
+bake_empire_world(vars(B),root)
