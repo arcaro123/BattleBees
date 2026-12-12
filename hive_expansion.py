@@ -23,14 +23,14 @@ LEGENDS={
  "queen":("Llum de Melissa","Melissa's Light","Cura aliats cada tercer atac","Heal allies every third attack",(233,196,126)),
 }
 MUTATIONS={
- "shell":("Cuirassa de cera","Wax armour","15% més vida","15% more health"),
- "swift":("Ales lleugeres","Light wings","15% més velocitat","15% more speed"),
- "nectar":("Nèctar vital","Vital nectar","Recupera vida en atacar","Recover health when attacking"),
+ "shell":("Cuirassa de cera","Wax armour","+20/30/40% vida","+20/30/40% health"),
+ "swift":("Ales lleugeres","Light wings","+15/25/35% velocitat","+15/25/35% speed"),
+ "nectar":("Nèctar vital","Vital nectar","Cura 1,5/2,5/3,5% PV per atac","Heal 1.5/2.5/3.5% HP per attack"),
 }
 MUTATIONS.update({
- "focus":("Ull compost","Compound eye","Més abast d'atac","Increased attack range"),
- "fury":("Fibra elàstica","Elastic fibre","Atacs més ràpids","Faster attacks"),
- "resin":("Resina protectora","Protective resin","Menys dany rebut","Reduced incoming damage"),
+ "focus":("Ull compost","Compound eye","+12/20/28 abast","+12/20/28 range"),
+ "fury":("Fibra elàstica","Elastic fibre","−10/18/26% interval d’atac","−10/18/26% attack interval"),
+ "resin":("Resina protectora","Protective resin","−10/18/26% dany rebut","−10/18/26% damage received"),
 })
 JOBS=("harvest","study","guard")
 LEGEND_MAX=3
@@ -123,9 +123,12 @@ MYTHIC_TRIALS={
 }
 def mythic_requirements(sv,key,max_lv,cap):
     boss,land,rank,pol,frag,ca,en=MYTHIC_TRIALS[key]
+    chapter,goal={"giant":(24,52),"killer":(28,64),"queen":(30,72)}[key]
+    stars=sum(sv.get("stars",{}).get(str(i),0) for i in range(chapter))
+    trial=boss in sv.get("relic_bosses",[]) or (sv.get("progress",0)>=chapter and stars>=goal)
     return [
         (sv.get("owned",{}).get(key,0)>=max_lv,L("Abella original al nivell màxim","Original bee at max level")),
-        (boss in sv.get("relic_bosses",[]),L(ca,en)),
+        (trial,L(f"{goal} estrelles fins a Nv {chapter} o cap de supervivència",f"{goal} stars by Lv {chapter} or survival boss")),
         (sv.get("conquest",{}).get(land,0)>=rank,L(LAND[land][4],LAND[land][5])+" · "+L("control III","control III")),
         (sv.get("pollen",0)>=pol and sv.get("frag",0)>=frag,str(pol)+L(" pol · "," pollen · ")+str(frag)+L(" fragments"," shards")),
         (key not in sv.get("deck",[]) or deck_used(sv)+1<=cap,L("Una plaça extra lliure a l'equip","One extra free deck slot")),
@@ -150,16 +153,16 @@ def gene(sv,key,gene):
 def enhance(sv,d,legend=True):
     k=d["key"];gene=sv.get("lab_genes",{}).get(k)
     lv=gene_level(sv,gene)
-    if gene=="shell":d["hp"]*=1+.15+.05*(lv-1)
-    elif gene=="swift":d["speed"]*=1+.15+.05*(lv-1)
-    elif gene=="nectar":d["lab_nectar"]=.012+.006*(lv-1)
-    elif gene=="focus":d["range"]+=8+4*(lv-1)
-    elif gene=="fury":d["atkcd"]*=1-(.08+.04*(lv-1))
-    elif gene=="resin":d["lab_resist"]=.08+.04*(lv-1)
+    if gene=="shell":d["hp"]*=1+.20+.10*(lv-1)
+    elif gene=="swift":d["speed"]*=1+.15+.10*(lv-1)
+    elif gene=="nectar":d["lab_nectar"]=.015+.01*(lv-1)
+    elif gene=="focus":d["range"]+=12+8*(lv-1)
+    elif gene=="fury":d["atkcd"]*=1-(.10+.08*(lv-1))
+    elif gene=="resin":d["lab_resist"]=.10+.08*(lv-1)
     if legend and k in sv.get("legend_awakened",[]):
         lv=legend_level(sv,k);path=sv.get("legend_paths",{}).get(k,-1)
         d["legend_power"]=k;d["legend_level"]=lv;d["legend_path"]=path
-        d["hp"]*=1.25+.08*(lv-1);d["atk"]*=1.15+.05*(lv-1);d["scale"]=max(1.15,d.get("scale") or 1.0);d["cd"]*=1.35
+        d["hp"]*=1.40+.12*(lv-1);d["atk"]*=1.25+.10*(lv-1);d["scale"]=max(1.15,d.get("scale") or 1.0);d["cd"]*=1.22
         if k=="giant" and path==0:d["legend_resist"]=.12
         if k=="killer" and path==1:d["speed"]*=1.20;d["atkcd"]*=.88
     return d
