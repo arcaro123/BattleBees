@@ -263,6 +263,7 @@ class Battle:
     def step(self,dt):
         if self.outcome is not None or self.pause:return
         self.time+=dt;self.food=min(self.maxfood,self.food+self.income*dt)
+        self.hp=min(self.maxhp,self.hp+self.maxhp*.0002*(self.rooms.get("repair",1)-1)*dt)
         self.cds=[max(0.,c-dt) for c in self.cds]
         self.rally=max(0.,self.rally-dt);self.rally_cd=max(0.,self.rally_cd-dt);self.medic_cd=max(0.,self.medic_cd-dt)
         self.effects=[(x,l,t-dt,s) for x,l,t,s in self.effects if t>dt]
@@ -373,6 +374,7 @@ def finish(g,empire):
         if key not in p["challenges"]:
             p["challenges"].append(key);reward=b.spec["reward"];crystals=b.spec["crystals"]
         else:reward=b.spec["reward"]//2
+    if b.outcome:reward=int(reward*(1+.05*(b.rooms.get("victory",1)-1)))
     p["food"]+=reward;p["crystals"]+=crystals
     P.record_battle(p,b)
     if first:p["progress"]=min(10,p["progress"]+1)
