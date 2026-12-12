@@ -1,7 +1,9 @@
 """Persistent full-campaign bot playthroughs; no injected collection or currency.
-Run with --bot N and --profile baseline|candidate. Each game starts with default_save().
+Twenty persistent players; all purchases and side activities use real game rules.
 """
-import os,sys,random,json,math,collections,argparse
+import os,sys,random,json,math,collections,argparse,time
+from types import SimpleNamespace
+import copy
 from pathlib import Path
 os.environ["SDL_VIDEODRIVER"]="dummy";os.environ["SDL_AUDIODRIVER"]="dummy"
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
@@ -9,38 +11,23 @@ import main as B
 B.IMG=B.HeadlessImg()
 ap=argparse.ArgumentParser()
 ap.add_argument("--bot",type=int,required=True)
-ap.add_argument("--profile",choices=["baseline","candidate","rebalanced"],default="rebalanced")
+ap.add_argument("--profile",choices=["mastery"],default="mastery")
 ap.add_argument("--out",default="/tmp/campaign-economy")
 args=ap.parse_args()
 bot=args.bot
 style=("balanced","ranged","swarm","tank","collection")[bot%5]
 random.seed(93041+bot)
 rng=random.Random(3107+bot)
-if args.profile=="candidate":
-    # Experimental candidate, not an automatic production change.
-    B.STAGE_REWARD[:]=[(round(m*(1.20 if i<12 else 1.10 if i<24 else 1.0)),p) for i,(m,p) in enumerate(B.STAGE_REWARD)]
-    B.CAPSULES[0]["cost"]=("mel",250)
-    B.CAPSULES[1]["cost"]=("pollen",34)
-    B.CAPSULES[2]["cost"]=("pollen",7)
-    B.SHOP_MEL[:]=[(3,450,3),(10,1600,2),(30,4900,1)]
-    B.UPG_BASE.update({k:round(v*.90) for k,v in B.UPG_BASE.items()})
-    B.BEE_PRICE.update(common=15,rare=36,legend=110)
-    B.SHOP_SLOT_COST=70
-    # Preserve the last boss's role; modestly reduce ordinary wave pressure.
-    for i,st in enumerate(B.STAGES):
-        if i<24:
-            st["mult"]*=.96;st["amult"]*=.96
-        elif i<39:
-            st["mult"]*=.98;st["amult"]*=.97
-g=B.Game(headless=True);g.simulate_continues=args.profile=="rebalanced";g.refresh_daily()
+g=B.Game(headless=True);g.simulate_continues=True;g.simulate_full_campaign=True;g.refresh_daily()
+elapsed=0.;epoch=time.time();B._time=SimpleNamespace(time=lambda:epoch+elapsed)
+X=B.expansion
 g.claim_gift()
 counts=collections.Counter();uses=collections.Counter();deployed=collections.Counter()
 rows=[];wins=collections.Counter();attempts=collections.Counter()
 def action(name,fn,*a):
-    before=(g.sv["mel"],g.sv["pollen"],g.sv["frag"],g.sv["stats"].get("upgrades",0),g.sv["stats"].get("capsules",0),len(g.sv["owned"]),g.sv["slot6"])
-    fn(*a)
-    after=(g.sv["mel"],g.sv["pollen"],g.sv["frag"],g.sv["stats"].get("upgrades",0),g.sv["stats"].get("capsules",0),len(g.sv["owned"]),g.sv["slot6"])
-    if before!=after:counts[name]+=1;return True
+    before=copy.deepcopy(g.sv)
+    result=fn(*a)
+    if g.sv!=before:counts[name]+=1;return True
     return False
 def claim():
     for m in B.MISSIONS:
@@ -51,13 +38,15 @@ def choose():
     own=g.sv["owned"];keys=list(own)
     def score(k):
         d=B.BEE_BY_KEY[k];lv=own[k]
-        factor=1+.12*lv
-        hp=d["hp"]*factor;atk=d["atk"]/max(.4,d["atkcd"])*factor
+        stats=X.enhance(g.sv,B.evolution.permanent(d,lv,g.sv,B.MUTATIONS,B.EVO_MULT))
+        hp=stats["hp"];atk=stats["atk"]/max(.4,stats["atkcd"])
         role=d["role"];eff=(hp/22+atk*2)/(max(50,d["cost"])**.55)
         if style=="ranged" and d.get("air"):eff*=1.7
         if style=="tank" and role=="Tanc":eff*=1.6
         if style=="swarm":eff*= (150/max(45,d["cost"]))**.35
         if role=="Suport":eff*=.9
+        if k in g.sv.get("legend_awakened",[]):eff*=1.22
+        if style=="collection" and d["rarity"]=="legend":eff*=1.4
         return eff
     # At least one frontline, one anti-air, an affordable unit, then damage/support.
     picks=[]
@@ -68,6 +57,7 @@ def choose():
     add([k for k in keys if B.BEE_BY_KEY[k].get("air")])
     add(keys,lambda k:score(k)/(B.BEE_BY_KEY[k]["cost"]**.5))
     add([k for k in keys if B.BEE_BY_KEY[k]["role"]=="Suport"])
+    if g.sv["progress"]>=22 and style!="swarm":add([k for k in keys if B.BEE_BY_KEY[k]["rarity"]=="legend"])
     for _ in range(g.deck_size):add(keys)
     g.sv["deck"]=B.expansion.fit_deck(g.sv,picks,g.deck_size) or keys[:1]
 def shop(lv,fail):
@@ -107,22 +97,61 @@ def shop(lv,fail):
         _,name,fn,k=min(candidates,key=lambda x:x[0])
         if not action(name,fn,*(() if k is None else (k,))):break
     for k in g.sv["deck"]:
-        if g.sv["owned"][k]>=15 and not g.sv["evo"].get(k):action("evolution",g.evolve,k)
-        if g.sv["evo"].get(k) and not g.sv["mut"].get(k) and g.sv["pollen"]>=B.MUT_POLLEN+18:
-            action("mutation",g.set_mutation,k,"fer")
+        role=B.BEE_BY_KEY[k]["role"]
+        if g.sv["owned"][k]>=15:
+            branches=B.evolution.BRANCHES.get(k,{})
+            if branches and not B.evolution.active(g.sv,k):
+                bid=list(branches)[bot%len(branches)]
+                action("branch_"+k,B.evolution.choose,g.sv,k,bid,B.MAX_LV,B.EVO_MEL,B.EVO_POLLEN)
+            elif not g.sv["evo"].get(k):action("evolution",g.evolve,k)
+        if lv>=9 and g.sv["owned"][k]>=5:
+            gene={"Tanc":"resin","Tirador":"focus","Control":"fury","Suport":"swift"}.get(role,"fury" if style!="tank" else "shell")
+            if g.sv.get("lab_genes",{}).get(k)!=gene:action("apply_gene_"+gene,g.apply_gene,k,gene)
+            if lv>=15 and g.sv.get("lab_genes",{}).get(k)==gene:
+                g._go("laboratory");action("research_gene_"+gene,g.research_gene,gene)
+    if lv>=12:
+        for key in g.sv.get("relics",[])[:B.relics.MAX_EQUIPPED]:
+            if key not in g.sv["relic_equip"]:
+                g._go("relics");action("equip_relic",g.toggle_relic,key)
+            g._go("relics");action("upgrade_relic",g.upgrade_relic,key)
+    if lv>=31:
+        for key in ("royal","lab","nursery","fortress","honey","amber"):
+            if B.great_hive.level(g.sv,key)<(3 if fail else 2):
+                action("great_hive_"+key,B.great_hive.upgrade,g,key,epoch+elapsed)
+        action("great_hive_claim",B.great_hive.claim,g,epoch+elapsed)
+    if lv>=25:
+        action("tame_finish",g.check_tame)
+        if not g.sv.get("tame_job"):
+            candidates=[e for e in g.tame_candidates() if isinstance(e,str) and e not in g.sv["tamed"]]
+            for eid in candidates:
+                if action("tame_start",g.start_tame,eid):break
+        if g.sv.get("wild") and g.sv["tamed"].get(g.sv["wild"],0)<=1:action("tame_feed",g.feed_tamed,g.sv["wild"])
+        if not g.sv.get("wild"):
+            options=[k for k,v in g.sv["tamed"].items() if v>0]
+            if options:action("tame_equip",g.equip_wild,max(options,key=lambda k:B.ENEMIES[k]["hp"]))
+        for key in X.LEGENDS:
+            if key not in g.sv["owned"] or g.sv["owned"][key]<15:continue
+            if key not in g.sv["legend_awakened"]:action("ascension_"+key,g.awaken_legend,key)
+            else:
+                g._go("legends");action("mastery_"+key,g.train_legend,key)
+                if key not in g.sv["legend_paths"]:action("mythic_path",g.choose_legend_path,key,bot%2)
+    choose()
     if lv in (24,30,40) or fail>=2:
         if not g.sv["items"].get("hp",0):action("shield",g.buy_item,"hp")
         if g.sv["items"].get("hp",0):g.sv["armed"]["hp"]=True
-def battle(lv):
+def battle(lv,territory=None):
+    global elapsed
     used=[k for k,v in g.sv["armed"].items() if v and g.sv["items"].get(k,0)>0]
-    g.start(lv-1)
+    if territory:
+        g.launch_conquest(territory)
+    else:g.start(lv-1)
     # Headless normally bypasses consumables and the metamorphosis shield. Match browser rules.
     for k in used:g.sv["items"][k]-=1
     g.used_items=used;g.shielded="hp" in used
     if "hp" in used:g.cat_base.hp*=1.3;g.cat_base.max*=1.3
     if "money" in used:g.money=300.
     if "cannon" in used:g.cannon=g.cannon_time
-    if args.profile=="rebalanced" and lv>=8:
+    if lv>=8:
         g.sv["swarm_key"]=max(g.sv["deck"],key=lambda k:(B.BEE_BY_KEY[k]["hp"]*(1+.1*g.sv["owned"][k]))/max(1,B.BEE_BY_KEY[k]["cost"]**.5))
     for k in g.sv["deck"]:uses[k]+=1
     limit=1000 if lv>=31 else 780
@@ -135,6 +164,9 @@ def battle(lv):
             if g.wallet<cap and not threat and (g.time<55 or g.money>g.wallet_cost+160):g.upgrade_wallet()
             if g.cannon>=g.cannon_time and (len(enemies)>=2 or threat or lv in (24,30,35,40)):g.fire_cannon()
             if g.abil_cd[0]<=0:g.use_swarm()
+            if g.wild and g.wild_cd<=0:
+                before=len(g.cats);g.spawn_wild()
+                if len(g.cats)>before:counts["wild_deploy"]+=1
             if g.abil_cd[1]<=0 and (g.cat_base.hp<g.cat_base.max*.92 or any(a.hp<a.max*.72 for a in g.cats)):g.use_heal()
             def pr(i):
                 d=g.deck[i];k=d["key"];role=d["role"]
@@ -159,19 +191,31 @@ def battle(lv):
     if g.state=="play":g.finish(False)
     win=g.state=="win"
     if not win and g.stage.get("boss"):g.capture_deck()
+    elapsed+=g.time/2
+    if territory:
+        counts["conquest_battle"]+=1
+        if win:counts["conquest_win"]+=1
+        return win
     attempts[lv]+=1;wins[lv]+=int(win)
     rows.append(dict(level=lv,win=win,seconds=round(g.time,1),mel=g.sv["mel"],pollen=g.sv["pollen"],avg_level=round(sum(g.sv["owned"].get(k,1) for k in g.sv["deck"])/max(1,len(g.sv["deck"])),2),deck=list(g.sv["deck"]),hive_hp=round(g.cat_base.hp/g.cat_base.max,3),boss=bool(getattr(g,"empire_royal_started",False))))
     return win
 for lv in range(1,41):
     if g.sv["progress"]<lv-1:break
-    for retry in range(10 if args.profile=="rebalanced" else 6):
+    for retry in range(10):
         shop(lv,retry)
+        if lv>=24 and (retry==1 or (retry==0 and lv in (24,27,30,33,36,39))):
+            for key,info in X.LAND.items():
+                if X.unlocked(g.sv,key) and g.sv["progress"]>=info[1]+1 and g.sv["conquest"].get(key,0)<3:
+                    if battle(info[1]+1,key):
+                        g._go("conquest");action("territory_reward",g.claim_territory,key)
+                    if counts["conquest_battle"]%3==bot%3:break
+            shop(lv,retry)
         if battle(lv):break
         # A normal replay to earn resources, not free grants.
         if retry in (1,3,5,7) and lv>1:
             # Revisit a previously cleared stage, preferably one with strong rewards and a reasonable win time.
             farm=lv-1
-            if args.profile=="rebalanced":
+            if True:
                 won=[r for r in rows if r["win"] and r["level"]<lv]
                 if won:farm=max(won,key=lambda r:B.STAGE_REWARD[r["level"]-1][0]/max(60,r["seconds"]))["level"]
             shop(farm,0);battle(farm)
@@ -179,7 +223,7 @@ for lv in range(1,41):
     print(json.dumps({"bot":bot,"profile":args.profile,"level":lv,"attempts":attempts[lv],"mel":g.sv["mel"],"pollen":g.sv["pollen"]}),flush=True)
 claim()
 out=Path(args.out);out.mkdir(parents=True,exist_ok=True)
-report=dict(bot=bot,style=style,profile=args.profile,progress=g.sv["progress"],attempts=dict(attempts),wins=dict(wins),actions=dict(counts),equipped=dict(uses),deployed=dict(deployed),seconds=round(sum(r["seconds"] for r in rows),1),mel=g.sv["mel"],pollen=g.sv["pollen"],owned=g.sv["owned"],rows=rows)
+report=dict(bot=bot,style=style,profile=args.profile,progress=g.sv["progress"],attempts=dict(attempts),wins=dict(wins),actions=dict(counts),equipped=dict(uses),deployed=dict(deployed),seconds=round(elapsed*2,1),mel=g.sv["mel"],pollen=g.sv["pollen"],owned=g.sv["owned"],genes=g.sv.get("lab_genes",{}),gene_research=g.sv.get("gene_research",{}),mythics=g.sv.get("legend_awakened",[]),relics=g.sv.get("relic_equip",[]),conquest=g.sv.get("conquest",{}),great_hive=g.sv["empire"]["great_hive"]["rooms"],tamed=g.sv.get("tamed",{}),rows=rows)
 (out/f"{args.profile}-{bot:02}.json").write_text(json.dumps(report,indent=2))
 print("CAMPAIGN_RESULT "+json.dumps({k:v for k,v in report.items() if k not in ("rows","owned")}),flush=True)
 assert g.sv["progress"]<=40 and g.sv["empire"]["faction"]=="bees"
