@@ -1,7 +1,7 @@
 name: Campaign economy — 20 persistent players
 on:
   push:
-    branches: ['dev/royal-story']
+    branches: ['dev/campaign-mestratge']
     paths: ['.github/test_campaign_economy.py', '.github/workflows/campaign-economy.yml']
   workflow_dispatch:
 permissions:
@@ -24,8 +24,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pygame-ce Pillow
-      - name: Play from a new save with the actual rebalanced game
-        run: python .github/test_campaign_economy.py --bot ${{ matrix.bot }} --profile rebalanced
+      - name: Play from a new save with the actual mastery campaign
+        run: python .github/test_campaign_economy.py --bot ${{ matrix.bot }} --profile mastery
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -62,7 +62,7 @@ jobs:
               output[name]=dict(bots=n,finished=sum(r['progress']==40 for r in rs),median_progress=statistics.median(r['progress'] for r in rs),median_seconds=statistics.median(r['seconds'] for r in rs),actions=dict(actions),equipped=dict(used),deployed=dict(deployed),levels=levels)
           print('ECONOMY_REPORT '+json.dumps(output),flush=True)
           with open('summary.json','w') as f:json.dump(output,f,indent=2)
-          assert len(profiles['rebalanced'])==20, 'Incomplete run: do not infer missing results'
+          assert len(profiles['mastery'])==20, 'Incomplete run: do not infer missing results'
           PY
       - uses: actions/upload-artifact@v4
         if: always()
