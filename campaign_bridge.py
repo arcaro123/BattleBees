@@ -1,0 +1,198 @@
+"""Native Pygame story bridge. No flattened mockups or generated menu screenshots."""
+import math
+import pygame
+import empire_world
+import ant_environment
+
+ENDING=(
+ ("La darrera batalla","The last battle",
+  "Flor ha derrotat l'exèrcit de Formicària. El cristall que transmetia el senyal s'ha apagat i els camins cap al prat tornen a ser segurs.",
+  "Flor defeated the army of Formicaria. The crystal carrying the signal has gone dark, and the paths back to the meadow are safe again."),
+ ("El retorn de Flor","Flor returns",
+  "Melissa rep les exploradores al Gran Rusc. Les obreres reprenen la feina, les guardianes reconstrueixen les muralles i la mel torna a omplir les cambres.",
+  "Melissa welcomes the scouts at the Great Hive. The workers return to their duties, the guards rebuild the walls, and honey fills the chambers again."),
+ ("Una pau merescuda","A well-earned peace",
+  "Flor contempla el prat que ha protegit durant quaranta batalles. Les colònies celebren la victòria. Per primera vegada en molt de temps, poden tornar a casa.",
+  "Flor looks over the meadow she defended through forty battles. The colonies celebrate their victory. For the first time in a long while, they can go home."),
+)
+PROLOGUE=(
+ ("L'altra cara de la victòria","The other side of victory",
+  "Sota el prat, la derrota de Formicària ha deixat les galeries tancades i les reserves buides. Per a les formigues, aquella no va ser una història amb final feliç.",
+  "Beneath the meadow, Formicaria's defeat left its tunnels sealed and stores empty. For the ants, this was no happy ending."),
+ ("La promesa escarlata","The scarlet promise",
+  "La reina de Formicària, coneguda com l'Escarlata, ha sobreviscut. Creu que les abelles han provocat la destrucció del seu imperi i exigeix recuperar allò que han perdut.",
+  "Formicaria's queen, known as the Scarlet Queen, survived. She believes the bees caused her empire's ruin and demands that they reclaim what was lost."),
+ ("Una nova colònia","A new colony",
+  "Ariadna accepta comandar les formigues que encara són lliures. Vol venjança, però abans haurà d'alimentar la colònia, formar un exèrcit i descobrir què passa a la superfície.",
+  "Ariadna agrees to lead the ants who remain free. She wants revenge, but first she must feed the colony, build an army and discover what is happening above ground."),
+)
+# Intentionally fictional, in-universe credits rather than false real-person attributions.
+CREDITS=(
+ ("Direcció creativa","Creative direction","Consell del Gran Rusc"),
+ ("Disseny del joc","Game design","Flor i el Gremi de les Exploradores"),
+ ("Producció","Production","Melissa, Cambra Reial"),
+ ("Programació de galeries","Tunnel programming","Equip de les Sis Potes"),
+ ("Sistemes de combat","Battle systems","Capitana Bastió"),
+ ("Equilibri de nivells","Level balancing","Mestre Pòlen"),
+ ("Disseny de biomes","Biome design","Gremi de Cartògrafes"),
+ ("Direcció artística","Art direction","Atelier de l’Ambre"),
+ ("Animació de vol","Flight animation","Esquadró Esmeralda"),
+ ("Animació d’enemics","Enemy animation","Taller de les Ombres"),
+ ("Efectes visuals","Visual effects","Alquimistes del Prat"),
+ ("Il·luminació","Lighting","Lluc de les Cuques de Llum"),
+ ("Música del rusc","Hive music","Orquestra de les Ales"),
+ ("Efectes de so","Sound effects","Cor de les Cigales"),
+ ("Història i diàlegs","Story and dialogue","Arxiveres de la Mel"),
+ ("Interfície","Interface","Equip de les Bresques"),
+ ("Traducció","Localization","Biblioteca de la Corona"),
+ ("Proves de joc","Playtesting","Patrulla de les Quaranta Batalles"),
+ ("Manteniment de servidors","Server maintenance","Obreres del Torn de Nit"),
+ ("Control de qualitat","Quality assurance","Sentinelles de Cristall"),
+ ("Economia","Economy","Tresoreria de la Mel"),
+ ("Investigació","Research","Laboratori Ancestral"),
+ ("Construcció","Construction","Gremi de les Fusteres"),
+ ("Transport de pol·len","Pollen transport","Brigada de les Flors"),
+ ("Conservació de llavors","Seed preservation","Jardineres del Prat"),
+ ("Agraïments","Acknowledgements","Totes les colònies del bosc"),
+ ("Gràcies especials","Special thanks","A tu, que has arribat fins aquí"),
+)
+def L(g,ca,en):return en if g.sv["opts"].get("language")=="en" else ca
+def fit_sprite(g,im,w,h):
+    cache=getattr(g,"bridge_sprite_cache",None)
+    if cache is None:cache={};g.bridge_sprite_cache=cache
+    key=(id(im),w,h)
+    if key not in cache:
+        if len(cache)>96:cache.clear()
+        ratio=min(w/im.get_width(),h/im.get_height())
+        cache[key]=(im,pygame.transform.scale(im,(max(1,int(im.get_width()*ratio)),max(1,int(im.get_height()*ratio)))))
+    return cache[key][1]
+def can_reveal(g,E):
+    d=g.sv["empire"]
+    return E.can_enter(g.sv) and d.get("credits_seen",False) and not d.get("ants_revealed",False)
+def begin_ending(g):
+    g.bridge_page=0;g.go("bee_epilogue")
+def begin_credits(g):
+    g.credit_offset=0.;g.credit_done=0.;g.go("bee_credits")
+def finish_credits(g):
+    d=g.sv["empire"];d["credits_seen"]=True;d["handoff_done"]=True
+    g.save();g.go("title")
+def begin_prologue(g,E,replay=False):
+    if not (can_reveal(g,E) or (replay and g.sv["empire"].get("ants_revealed"))):return False
+    g.bridge_page=0;g.go("battleants_prologue");return True
+def finish_prologue(g,E):
+    if not E.can_enter(g.sv):return
+    E.enter(g);g._go("ant_title")
+def switch(g,E,side):
+    if side=="ants":
+        if not (E.can_enter(g.sv) and g.sv["empire"].get("ants_revealed")):return False
+        if E.enter(g):g._go("ant_title");return True
+    else:
+        E.leave(g);g._go("title");return True
+    return False
+def tick(g,dt):
+    if g.state=="bee_credits" and not g.trans:
+        max_scroll=len(CREDITS)*34+96
+        g.credit_offset=min(max_scroll,getattr(g,"credit_offset",0.)+dt*32)
+        if g.credit_offset>=max_scroll:
+            g.credit_done=getattr(g,"credit_done",0.)+dt
+            if g.credit_done>=2.:finish_credits(g)
+def advance(g,E):
+    if g.state=="bee_epilogue":
+        if getattr(g,"bridge_page",0)+1>=len(ENDING):begin_credits(g)
+        else:g.bridge_page+=1
+    elif g.state=="battleants_prologue":
+        if getattr(g,"bridge_page",0)+1>=len(PROLOGUE):finish_prologue(g,E)
+        else:g.bridge_page+=1
+def draw_secret(g,n,E):
+    if not can_reveal(g,E):return
+    s=n["screen"];x,y=174,356
+    # Native ant silhouette inside an earthy rift, pulsing without flashing.
+    g._glow(x,y,79,(195,43,47),int(64+20*math.sin(g.anim*2)))
+    pygame.draw.ellipse(s,(53,33,25),(x-84,y-50,168,104))
+    pygame.draw.ellipse(s,(120,70,44),(x-84,y-50,168,104),5)
+    pygame.draw.ellipse(s,(24,15,20),(x-65,y-37,130,78))
+    for j in range(6):
+        a=j*math.tau/6;xx=x+int(74*math.cos(a));yy=y+int(45*math.sin(a))
+        pygame.draw.line(s,(185,58,51),(xx,yy),(xx+int(13*math.cos(a+.4)),yy+int(10*math.sin(a+.4))),3)
+    im=fit_sprite(g,empire_world.menu_ant("guard")[0],94,60)
+    glyph=pygame.mask.from_surface(im).to_surface(setcolor=(240,103,85,255),unsetcolor=(0,0,0,0))
+    s.blit(glyph,glyph.get_rect(center=(x,y)))
+    n["txt"]("?",x,y-68,n["FONT_B"],(255,154,109),center=True)
+    g.btn(pygame.Rect(x-88,y-72,176,132),lambda:begin_prologue(g,E))
+def draw_scene(g,n,E):
+    ant=g.state=="battleants_prologue";pages=PROLOGUE if ant else ENDING
+    i=min(len(pages)-1,getattr(g,"bridge_page",0));ca,en,body,body_en=pages[i]
+    s=n["screen"];W,H=n["W"],n["H"];gold=n["C_GOLD"]
+    g._bg(("bg_empire_40" if i==1 else "bg_empire_37") if ant else "bg_meadow")
+    g._veil(.38 if ant else .24,(35,10,19) if ant else (65,37,21))
+    if ant:
+        key=("guard","queen","scout")[i]
+        im=fit_sprite(g,empire_world.menu_ant(key)[int(g.anim*6)%6],265,190)
+        g._glow(192,257,116,(213,70,61),60)
+    else:
+        key=("honey","queen","honey")[i]
+        im=fit_sprite(g,n["anim_img"](n["IMG"]["ally_"+key],g.anim,8),270,185)
+        g._glow(192,257,116,(235,185,69),65)
+    s.blit(im,im.get_rect(center=(192,257)))
+    # Draw real localized text rather than baking words into an image.
+    n["txt_fit"](L(g,"BattleAnts · Pròleg","BattleAnts · Prologue") if ant else L(g,"Final de la història","Story ending"),W//2,49,W-60,(n["FONT_B"],n["FONT_M"]),gold,center=True)
+    panel=pygame.Rect(326,116,704,291);g.card(panel)
+    pygame.draw.rect(s,(169,114,64),panel,3)
+    n["txt_fit"](L(g,ca,en),panel.centerx,155,panel.w-30,(n["FONT_B"],n["FONT_M"]),gold,center=True)
+    pygame.draw.line(s,(153,112,68),(panel.x+28,192),(panel.right-28,192),2)
+    for j,line in enumerate(n["wrap_text"](L(g,body,body_en),n["FONT_M"],panel.w-68)):
+        n["txt"](line,panel.centerx,222+j*31,n["FONT_M"],n["C_TXT"],center=True)
+    for j in range(len(pages)):
+        pygame.draw.circle(s,gold if j==i else (107,80,54),(W//2+(j-1)*25,435),6)
+    g.ui_button(pygame.Rect(390,463,300,58),L(g,"Continua","Continue") if i<len(pages)-1 or not ant else L(g,"Comença BattleAnts","Start BattleAnts"),lambda:advance(g,E),True,n["FONT_M"],"primary")
+def draw_credits(g,n):
+    s=n["screen"];W,H=n["W"],n["H"];g._bg("bg_meadow");g._veil(.50,(34,19,30))
+    gold=n["C_GOLD"];fg=n["C_TXT"]
+    n["txt_fit"](L(g,"Gràcies per jugar a BattleBees","Thank you for playing BattleBees"),W//2,38,W-50,(n["FONT_B"],n["FONT_M"]),gold,center=True)
+    r=pygame.Rect(162,78,756,367);g.card(r)
+    pygame.draw.rect(s,(172,126,69),r,3)
+    n["txt"](L(g,"CRÈDITS","CREDITS"),540,101,n["FONT_M"],gold,center=True)
+    n["txt"](L(g,"Crèdits ficticis del món del joc","Fictional in-world credits"),540,129,n["FONT_S"],fg,center=True)
+    clip=s.get_clip();s.set_clip(pygame.Rect(183,153,714,270))
+    offset=getattr(g,"credit_offset",0.)
+    for j,(ca,en,name) in enumerate(CREDITS):
+        yy=162+j*34-int(offset)
+        if 110<yy<450:
+            n["txt_fit"](L(g,ca,en),195,yy,300,(n["FONT"],n["FONT_S"]),gold)
+            n["txt_fit"](name,505,yy,375,(n["FONT"],n["FONT_S"]),fg)
+            pygame.draw.line(s,(83,66,47),(195,yy+24),(882,yy+24))
+    yy=162+len(CREDITS)*34-int(offset)
+    n["txt_fit"](L(g,"El Gran Rusc sempre serà casa teva.","The Great Hive will always be your home."),540,yy,680,(n["FONT_M"],n["FONT"]),gold,center=True)
+    s.set_clip(clip)
+    g.ui_button(pygame.Rect(390,466,300,55),L(g,"Tornar al menú","Return to menu"),lambda:finish_credits(g),True,n["FONT_M"])
+    g.ui_button(pygame.Rect(188,466,172,55),L(g,"Més amunt","Scroll up"),lambda:setattr(g,"credit_offset",max(0.,g.credit_offset-170)),True,n["FONT_S"])
+    g.ui_button(pygame.Rect(720,466,172,55),L(g,"Més avall","Scroll down"),lambda:setattr(g,"credit_offset",min(len(CREDITS)*34+96,g.credit_offset+170)),True,n["FONT_S"])
+def draw_ant_title(g,n,E):
+    s=n["screen"];W,H=n["W"],n["H"];p=E.profile(g)
+    g._bg("bg_empire_37")
+    g._veil(.20,(50,25,16))
+    for j,key in enumerate(("worker","scout","harvester","guard")):
+        x=int((g.anim*(24+j*5)+j*255)%(W+120))-60;y=366+(j%2)*38
+        im=fit_sprite(g,empire_world.menu_ant(key)[int(g.anim*7+j)%6],90,65)
+        s.blit(im,im.get_rect(midbottom=(x,y)))
+    if not hasattr(g,"ant_logo"):g.ant_logo=g.build_logo("BattleAnts")
+    logo=fit_sprite(g,g.ant_logo,720,148)
+    s.blit(logo,logo.get_rect(center=(W//2,117)))
+    pygame.draw.rect(s,(65,40,28),(0,440,W,H-440))
+    pygame.draw.line(s,(154,102,61),(0,440),(W,440),4)
+    def btn(r,ca,en,fn,primary=False,font=None):
+        g.ui_button(pygame.Rect(*r),L(g,ca,en),fn,True,font or n["FONT_M"],"primary" if primary else "normal")
+    btn((390,262,300,66),"JUGAR","PLAY",lambda:g._go("ant_base"),True,n["FONT_B"])
+    btn((390,344,300,54),"SORTIR","EXIT",g.quit_game)
+    btn((390,407,146,40),"La història","Story",lambda:begin_prologue(g,E,True),font=n["FONT_S"])
+    btn((544,407,146,40),"El tutorial","Tutorial",lambda:g._go("ant_help"),font=n["FONT_S"])
+    btn((850,14,216,42),"Notícies","News",lambda:g._go("ant_news"),font=n["FONT"])
+    key="queen"
+    im=fit_sprite(g,empire_world.menu_ant(key)[int(g.anim*6)%6],320,202)
+    g._glow(881,324,111,(218,134,65),55)
+    r=im.get_rect(center=(879,324));s.blit(im,r)
+    g.btn(r,lambda:g._go("ant_living"))
+    n["txt_fit"](L(g,"Gran Formiguer","Great Anthill"),879,424,300,(n["FONT_M"],n["FONT"]),n["C_GOLD"],center=True)
+    g.icon_button(pygame.Rect(14,H-72,58,58),lambda x,y:n["draw_chart"](x,y,15,n["C_DARK"]),lambda:g._go("ant_stats"))
+    g.icon_button(pygame.Rect(W//2-29,H-72,58,58),lambda x,y:n["txt"]("?",x,y,n["FONT_M"],n["C_DARK"],center=True,shadow=False),lambda:g._go("ant_help"))
+    g.icon_button(pygame.Rect(W-72,H-72,58,58),lambda x,y:n["draw_gear"](x,y,20,n["C_DARK"]),lambda:g._go("ant_options"))
