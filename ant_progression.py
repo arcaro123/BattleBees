@@ -1,10 +1,12 @@
 """Formicaria progression. Never mutates the bee profile or currencies."""
 import datetime, math, random, time
+import ant_roster
 
 RARITY={
     "worker":"common","guard":"common","scout":"common","fire":"rare",
     "acid":"rare","shield":"rare","medic":"rare","royal":"legend",
 }
+RARITY.update(ant_roster.rarity())
 CAPSULES={
     "soil":("Ou de terra","Earth egg","food",300,(80,19,1),30),
     "crystal":("Ou de cristall","Crystal egg","crystals",10,(45,45,10),12),
@@ -25,6 +27,7 @@ DESCRIPTIONS={
     "medic":("Cura fins a dues aliades ferides.","Heals up to two injured allies."),
     "royal":("Guàrdia d'elit amb un atac d'àrea.","Elite guard with area damage."),
 }
+DESCRIPTIONS.update(ant_roster.descriptions())
 CHAMBERS={
     "fungus":("Jardí de fongs","Fungus garden","Produeix aliment","Produces food"),
     "mine":("Mina de cristalls","Crystal mine","Produeix cristalls","Produces crystals"),
