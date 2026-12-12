@@ -11,7 +11,7 @@ _ANT_FIT={}
 
 STATES=("ant_title","ant_news","ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
 TITLES={
-"ant_base":("Base del formiguer","Anthill base"),"ant_news":("Notícies de BattleAnts","BattleAnts news"),"ant_upgrade":("Millora les formigues","Upgrade ants"),
+"ant_base":("Base del formiguer","Anthill base"),"ant_news":("Notícies de BattleAnts","BattleAnts news"),"ant_upgrade":("Taller: millora les formigues","Workshop: upgrade ants"),
 "ant_equip":("Equipa l'exèrcit","Equip your army"),"ant_colony":("Formiguer","Anthill"),
 "ant_lab":("Laboratori imperial","Imperial laboratory"),"ant_shop":("Botiga imperial","Imperial shop"),
 "ant_codex":("Enciclopèdia de formigues","Ant encyclopedia"),"ant_stats":("Estadístiques","Statistics"),
@@ -306,7 +306,64 @@ def draw(g,n,E):
             ca,en={"new":("Nova formiga","New ant"),"upgrade":("Nivell +1","Level +1"),"fragment":("Fragment +1","Fragment +1")}[result]
             center(L(ca,en),x+98,y+144,S,gold)
         button((390,438,300,42),"Continua","Continue",go("ant_eggs"),True,True);return True
-    if state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
+    def stats(k,lv):
+        hp,atk=E.ANTS[k][4:6];a,b,_=P.multipliers(p,k);f=1+.1*max(0,lv-1)
+        return int(hp*f*a*(1+.08*p["research"].get("armor",0))),int(atk*f*b*(1+.08*p["research"].get("force",0)))
+    def select_ant(k,tab=0):
+        g.ant_selected=k;g.ant_lab_tab=tab;g._go("ant_lab")
+    if state=="ant_upgrade":
+        keys=[k for k in E.ANTS if k in p["owned"]]
+        for i,k in enumerate(page(keys,"page_ant_upgrade",9)):
+            x=16+(i%3)*350;y=58+(i//3)*143;r=pygame.Rect(x,y,338,136);lv=p["owned"][k]
+            g.card(r,P.RARITY[k])
+            tf(L(*E.ANTS[k][:2]),x+8,y+6,265,(S,),fg)
+            button((r.right-61,y+3,56,22),"Arbre","Tree",lambda k=k:select_ant(k,1))
+            ant(k,x+73,y+46,132,65)
+            txt(f"Nv {lv}/15",x+150,y+26,F,gold)
+            for j,(label,v,new) in enumerate(zip((L("PV","HP"),L("ATQ","ATK")),stats(k,lv),stats(k,min(15,lv+1)))):
+                yy=y+46+j*14;txt(f"{label} {v}",x+150,yy,S,fg)
+                if new>v:txt("→ "+str(new),x+150+S.size(f"{label} {v}")[0]+8,yy,S,(150,230,140))
+            txt(L(*E.ANTS[k][2:4]),x+8,y+70,S,gold)
+            tf(L(*P.DESCRIPTIONS[k]),x+8,y+84,322,(S,),fg)
+            if lv<15:button((x+8,y+100,322,28),f"Millora   {80*lv} aliment",f"Upgrade   {80*lv} food",lambda k=k:E.upgrade(g,k),p["food"]>=80*lv,font=F)
+            elif not p["evo"].get(k):button((x+8,y+100,322,28),"Tria evolució","Choose evolution",lambda k=k:select_ant(k,1))
+            else:
+                mut=p["mut"].get(k);name=L(*P.MUTATIONS[mut][:2]) if mut in P.MUTATIONS else L("Tria","Choose")
+                button((x+8,y+100,322,28),"Mutació: "+name,"Mutation: "+name,lambda k=k:select_ant(k,2))
+        return True
+    if state=="ant_equip":
+        keys=[k for k in E.ANTS if k in p["owned"]];deck=p["deck"];cap=6 if p["slot6"] else 5
+        txt(L("Formigues que lluitaran","Ants in battle")+f" ({len(deck)}/{cap})",24,54,F,fg)
+        for i in range(cap):
+            cx=int(540+(i-(cap-1)/2)*160);cy=120
+            pts=[(cx+56*math.cos(math.radians(60*j-30)),cy+56*math.sin(math.radians(60*j-30))) for j in range(6)]
+            k=deck[i] if i<len(deck) else None
+            pygame.draw.polygon(s,n["C_CARD"] if k else (40,66,70),pts)
+            pygame.draw.polygon(s,n["RAR_COL"][P.RARITY[k]] if k else (80,120,120),pts,3)
+            if k:
+                ant(k,cx,cy-4,90,62)
+                n["rar_icon"](cx,cy-44,P.RARITY[k],6)
+                fitcenter(f"Nv{p['owned'][k]} "+L(*E.ANTS[k][:2]),cx,cy+68,154,S)
+                g.btn(pygame.Rect(cx-52,cy-52,104,104),lambda k=k:E.equip(g,k),len(deck)>1)
+            else:center(L("buit","empty"),cx,cy,S,(110,140,140))
+        txt(L("Les teves formigues (clica per afegir / treure)","Your ants (click to add / remove)"),24,196,F,fg)
+        tf(L("Equip equilibrat: +8% de vida","Balanced army: +8% health") if P.balanced(p,E.ANTS) else L("Combina 3 rols diferents: +8% de vida","Combine 3 different roles: +8% health"),1058,198,500,(S,),gold,right=True)
+        for i,k in enumerate(page(keys,"page_ant_equip",12)):
+            r=pygame.Rect(20+(i%6)*160,222+(i//6)*124,150,114);on=k in deck
+            g.card(r,P.RARITY[k],hl=on);ant(k,r.centerx,r.y+40,130,56)
+            fitcenter(L(*E.ANTS[k][:2]),r.centerx,r.y+80,140,S)
+            txt(f"Nv {p['owned'][k]}",r.x+10,r.y+92,S,gold)
+            if on:tf(L("EQUIPADA","EQUIPPED"),r.right-6,r.y+92,80,(S,),gold,right=True)
+            n["rar_icon"](r.right-12,r.y+12,P.RARITY[k],6)
+            g.btn(r,lambda k=k:E.equip(g,k),len(deck)>1 if on else len(deck)<cap)
+        for i in range(3):
+            button((280+i*190,498,80,36),f"Desa {i+1}",f"Save {i+1}",lambda i=i:action(P.preset,i))
+            button((364+i*190,498,100,36),f"Carrega {i+1}",f"Load {i+1}",lambda i=i:action(P.preset,i,True),bool(p["presets"][i]))
+        button((344,4,43,38),"<","<",go("ant_relics"),font=B)
+        center(L("Formigues","Ants"),540,24,M,gold)
+        button((690,4,43,38),">",">",go("ant_relics"),font=B)
+        return True
+    if state in ("ant_shop","ant_codex"):
         if state=="ant_shop":button((300,495,210,42),"Consumibles","Consumables",go("ant_items"))
         if state=="ant_codex":button((300,495,210,42),"Enemics","Enemies",go("ant_enemy_codex"))
         if state=="ant_equip":center(L("Equip","Army")+f": {len(p['deck'])}/{6 if p['slot6'] else 5}",370,516,S,gold)
