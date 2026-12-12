@@ -439,22 +439,9 @@ def draw(g,n,empire):
         screen.fill((34,26,30))
         if d is None:return
         screen.blit(finale.scenery(d["level"]),(0,0))
-        veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((15,12,16,145));screen.blit(veil,(0,0))
-        speaker=d["speakers"][d["index"]];line=d["lines"][d["index"]]
-        portrait="royal" if speaker in ("Reina de Formicària","Queen of Formicaria","Meruem") else "guard"
-        if speaker in ("Flor","Melissa"):
-            fr=n["IMG"]["ally_"+("honey" if speaker=="Flor" else "queen")]
-        elif speaker in ("Origen","Origin"):fr=[finale.boss_frame("origin",i,5,surface(n,"origin",i)) for i in range(8)]
-        else:fr=empire_world.menu_ant(portrait,speaker=="Meruem","agility" if speaker=="Meruem" else None)
-        im=n["fit"](fr[int(g.anim*7)%6],245,170)
-        screen.blit(im,im.get_rect(center=(185,295)))
-        panel=pygame.Rect(326,210,710,232);pygame.draw.rect(screen,(49,38,34),panel,border_radius=8);pygame.draw.rect(screen,gold,panel,2,border_radius=8)
-        txt(speaker,350,230,M,gold)
-        visible=line[:int(d["t"]*36)]
-        for j,s in enumerate(n["wrap_text"](visible,M,650)[:4]):txt(s,350,279+j*28,M,fg)
-        txt(str(d["index"]+1)+"/"+str(len(d["lines"])),350,407,S,gold)
-        btn((810,388,200,40),"Continua","Continue",lambda:next_line(g))
-        btn((910,20,146,40),"Salta","Skip",lambda:next_line(g,True));return
+        import campaign_bridge as bridge
+        bridge.dialogue_cinema(g,n,d["lines"],d["speakers"],d["index"],d["t"],False,f"{d['level']}. "+L(*MISSIONS[d["level"]]["name"]),lambda:next_line(g),lambda:next_line(g,True),True)
+        return
     if b is None:screen.fill((28,27,29));btn((20,490,110,40),"Torna","Back",lambda:g._go("ant_campaign"));return
     # Surface battlefield: distinct colony UI, no bee resources or abilities.
     if b.level<=42 and not b.survival:
