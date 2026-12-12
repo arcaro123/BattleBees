@@ -129,30 +129,64 @@ def draw_scene(g,n,E):
     ant=g.state=="battleants_prologue";pages=PROLOGUE if ant else ENDING
     i=min(len(pages)-1,getattr(g,"bridge_page",0));ca,en,body,body_en=pages[i]
     s=n["screen"];W,H=n["W"],n["H"];gold=n["C_GOLD"]
-    g._bg(("bg_empire_40" if i==1 else "bg_empire_37") if ant else "bg_meadow")
-    g._veil(.38 if ant else .24,(35,10,19) if ant else (65,37,21))
+    if getattr(g,"bridge_shot",None)!=(g.state,i):
+        g.bridge_shot=(g.state,i);g.bridge_shot_start=g.anim
+    t=max(0.,g.anim-g.bridge_shot_start)
+    g._bg(("bg_empire_40" if i>=1 else "bg_empire_37") if ant else ("bg_empire_40" if i==0 else "bg_meadow"))
+    g._veil(.36 if ant else .13,(35,10,19) if ant else (65,37,21))
+    # A sequence of distinct shots, rather than a portrait beside a text card.
+    def ant_actor(key,x,y,w,h,royal=False,flip=False,opacity=255):
+        fr=empire_world.menu_ant(key,royal,"agility" if royal else None)
+        im=fit_sprite(g,fr[int(g.anim*6)%len(fr)],w,h)
+        if flip:im=pygame.transform.flip(im,True,False)
+        if opacity!=255:im=im.copy();im.set_alpha(opacity)
+        s.blit(im,im.get_rect(midbottom=(x,y)))
+    def bee_actor(key,x,y,w,h,flip=False):
+        fr=n["IMG"]["ally_"+key];im=fit_sprite(g,n["anim_img"](fr,g.anim,8),w,h)
+        if flip:im=pygame.transform.flip(im,True,False)
+        s.blit(im,im.get_rect(midbottom=(x,y+int(math.sin(g.anim*3)*4))))
     if ant:
-        key=("guard","queen","queen","royal","royal")[i]
-        im=fit_sprite(g,empire_world.menu_ant(key,i>=3,"agility" if i>=3 else None)[int(g.anim*6)%6],265,190)
-        g._glow(192,257,116,(119,180,83) if i>=3 else (213,70,61),60)
+        if i==0:
+            # Survivors gather around the ruined palace.
+            for j,(x,key) in enumerate(((150,"worker"),(350,"scout"),(600,"guard"),(850,"worker"))):
+                ant_actor(key,x,342+(j%2)*10,145,100,flip=j>=2)
+        elif i==1:
+            g._glow(420,247,170,(202,136,68),60)
+            ant_actor("queen",430,335,385,230)
+            ant_actor("guard",840,335,150,95,flip=True)
+        elif i==2:
+            # Non-graphic birth: the chamber darkens, then the new prince appears.
+            ant_actor("queen",430,335,385,230,opacity=max(0,255-int(t*125)))
+            g._veil(max(0.,1.-abs(t-1.6)/1.1),(8,5,12))
+            if t>1.8:
+                g._glow(620,248,172,(138,170,84),min(72,int((t-1.8)*65)))
+                ant_actor("royal",620,335,310,210,royal=True,opacity=min(255,int((t-1.8)*180)))
+        else:
+            g._glow(540,245,190,(139,181,88),64)
+            ant_actor("royal",540,335,340,220,royal=True)
+            for x in (185,890):ant_actor("guard",x,346,175,100,flip=x>540)
     else:
-        key=("honey","queen","honey")[i]
-        im=fit_sprite(g,n["anim_img"](n["IMG"]["ally_"+key],g.anim,8),270,185)
-        g._glow(192,257,116,(235,185,69),65)
-    if ant and i==2:
-        fade=max(0.,min(1.,.5+.5*math.sin(g.anim*1.6)));im=im.copy();im.set_alpha(int(110*fade))
-    s.blit(im,im.get_rect(center=(192,257)))
-    # Draw real localized text rather than baking words into an image.
-    n["txt_fit"](L(g,"BattleAnts · Pròleg","BattleAnts · Prologue") if ant else L(g,"Final de la història","Story ending"),W//2,49,W-60,(n["FONT_B"],n["FONT_M"]),gold,center=True)
-    panel=pygame.Rect(326,116,704,291);g.card(panel)
-    pygame.draw.rect(s,(169,114,64),panel,3)
-    n["txt_fit"](L(g,ca,en),panel.centerx,155,panel.w-30,(n["FONT_B"],n["FONT_M"]),gold,center=True)
-    pygame.draw.line(s,(153,112,68),(panel.x+28,192),(panel.right-28,192),2)
-    for j,line in enumerate(n["wrap_text"](L(g,body,body_en),n["FONT_M"],panel.w-68)):
-        n["txt"](line,panel.centerx,222+j*31,n["FONT_M"],n["C_TXT"],center=True)
+        if i==0:
+            bee_actor("honey",310,325,245,170)
+            bee_actor("guard",740,335,215,145,True)
+        elif i==1:
+            g._glow(350,218,165,(255,205,98),78)
+            bee_actor("queen",350,334,330,210)
+            bee_actor("honey",730,325,270,180,True)
+        else:
+            for j,k in enumerate(("honey","bumble","carpenter","queen","nurse","orchid","sweat")):
+                x=130+j*135;bee_actor(k,x,300+int(math.sin(g.anim*2+j)*25),120,88,j>=4)
+    pygame.draw.rect(s,(19,15,17),(0,0,W,55))
+    n["txt_fit"](L(g,ca,en),W//2,13,W-50,(n["FONT_B"],n["FONT_M"]),gold,center=True)
+    panel=pygame.Rect(32,356,W-64,100)
+    pygame.draw.rect(s,(23,18,19),panel);pygame.draw.rect(s,(169,114,64),panel,2)
+    for j,line in enumerate(n["wrap_text"](L(g,body,body_en),n["FONT_M"],panel.w-40)[:3]):
+        n["txt"](line,panel.centerx,370+j*27,n["FONT_M"],n["C_TXT"],center=True)
     for j in range(len(pages)):
-        pygame.draw.circle(s,gold if j==i else (107,80,54),(int(W//2+(j-(len(pages)-1)/2)*25),435),6)
-    g.ui_button(pygame.Rect(390,463,300,58),L(g,"Continua","Continue") if i<len(pages)-1 or not ant else L(g,"Comença BattleAnts","Start BattleAnts"),lambda:advance(g,E),True,n["FONT_M"],"primary")
+        pygame.draw.circle(s,gold if j==i else (107,80,54),(int(W//2+(j-(len(pages)-1)/2)*25),469),4)
+    g.ui_button(pygame.Rect(390,478,300,48),L(g,"Continua","Continue") if i<len(pages)-1 or not ant else L(g,"Comença BattleAnts","Start BattleAnts"),lambda:advance(g,E),True,n["FONT_M"],"primary")
+    g._veil(max(0.,1.-t/.36),(9,6,12))
+    
 def draw_credits(g,n):
     s=n["screen"];W,H=n["W"],n["H"];g._bg("bg_meadow");g._veil(.50,(34,19,30))
     gold=n["C_GOLD"];fg=n["C_TXT"]
