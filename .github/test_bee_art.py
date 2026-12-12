@@ -21,6 +21,6 @@ for key,branches in E.BRANCHES.items():
                 sv=B.default_save();sv["mut"][key]=mutation;sv["evo"][key]=True;sv["owned"][key]=15
                 if branch:sv["branches"][key]=branch
                 d=E.permanent(B.BEE_BY_KEY[key],15,sv,B.MUTATIONS,B.EVO_MULT)
-                u=B.Unit(d,0);assert u.key==A.sprite_key(key,branch,mutation)
+                u=B.Unit(d,0);assert u.key==A.sprite_key(key,branch,None) and "mutation" not in d
 assert count==364
-print("364 distinct native forms, 2912 animation frames and mutation routing verified.")
+print("364 distinct native forms, 2912 legacy animation frames validated; live bees no longer route to mutations.")
