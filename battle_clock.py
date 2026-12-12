@@ -22,14 +22,14 @@ def advance_battle(g, elapsed, acc, catchup=False, auto_continue=False):
         elapsed -= consumed
     if survival:
         g.hitstop = 0.
-    speed = max(1, min(4 if survival else 2, int(g.speed)))
+    speed = max(1, min(5 if survival else 2, int(g.speed)))
     if catchup:
         acc = max(0., acc) + elapsed * speed
     else:
         acc = min(1., acc + min(.25, elapsed) * speed)
     advanced = 0.
     # Retain ALL accumulated time while restricting work per callback.
-    steps = 180 if catchup and acc > 1. else 24
+    steps = 180 if catchup and acc > 1. else 30
     for _ in range(steps):
         if acc + 1e-10 < STEP or not active(g):
             break
