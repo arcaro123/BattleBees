@@ -14,14 +14,14 @@ import empire_finale as finale
 STATES=("ant_story","ant_battle","ant_result")
 # cost, cooldown, speed, range, attack interval, radius, special
 SPECS={
-"worker":(35,2.4,72,16,.85,15,"basic"),
-"guard":(85,4.8,43,17,1.15,21,"guard"),
-"scout":(45,3.0,105,19,.8,14,"mark"),
-"fire":(105,5.5,68,22,.95,17,"fire"),
-"acid":(115,6.0,48,150,1.4,17,"acid"),
-"shield":(155,8.0,32,20,1.5,25,"shield"),
-"medic":(125,7.0,48,18,1.2,17,"heal"),
-"royal":(210,11.0,40,28,1.5,29,"royal"),
+"worker":(35,2.3,72,16,.85,15,"basic"),
+"guard":(85,4.5,43,17,1.15,21,"guard"),
+"scout":(45,3.0,105,23,.8,14,"mark"),
+"fire":(110,5.5,68,22,.95,17,"fire"),
+"acid":(115,6.0,48,145,1.35,17,"acid"),
+"shield":(145,7.5,35,20,1.5,25,"shield"),
+"medic":(115,7.0,48,90,1.2,17,"heal"),
+"royal":(225,11.0,40,28,1.5,29,"royal"),
 }
 SPECS.update(ant_roster.combat())
 # enemy roster uses recognisable corrupted bee silhouettes with individual stats.
@@ -296,7 +296,7 @@ class Battle:
             if u.side==0 and u.key=="harvester" and u.skill_cd<=0:
                 self.food=min(self.maxfood,self.food+9);u.skill_cd=7.
             if u.side==0 and u.key=="legionary" and u.skill_cd<=0:
-                allies=sorted((a for a in self.units if a.side==0 and a is not u and a.hp>0 and abs(a.x-u.x)<=140),key=lambda a:abs(a.x-u.x))[:2]
+                allies=sorted((a for a in self.units if a.side==0 and a is not u and a.hp>0 and abs(a.x-u.x)<=140),key=lambda a:(a.buff>0,-a.atk/max(.1,a.interval),abs(a.x-u.x)))[:2]
                 for a in allies:a.buff=max(a.buff,4.)
                 if allies:u.skill_cd=6.
             if u.side==0 and u.key=="queen" and u.skill_cd<=0:
@@ -307,7 +307,7 @@ class Battle:
                     self.units.append(Unit("worker",0,max(LEFT+40,u.x-30-j*12),hp,hp,u.atk*.32,72,16,.85,15,lane=j,lifetime=12.,summoned=True))
                 u.skill_cd=16.
             if u.side==0 and u.key in ("medic","fungus") and u.skill_cd<=0:
-                targets=sorted((a for a in self.units if a.side==0 and a is not u and 0<a.hp<a.maxhp and abs(a.x-u.x)<=140),key=lambda a:a.hp/a.maxhp)[:2]
+                targets=sorted((a for a in self.units if a.side==0 and a is not u and 0<a.hp<a.maxhp and abs(a.x-u.x)<=140),key=lambda a:(a.hp/a.maxhp,-(a.maxhp-a.hp)))[:2]
                 if targets:
                     for a in targets:a.hp=min(a.maxhp,a.hp+a.maxhp*(.07 if u.key=="fungus" else .09))
                     if u.key=="fungus":self.food=min(self.maxfood,self.food+6)
