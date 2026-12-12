@@ -499,14 +499,22 @@ def draw(g,n,E):
         button((344,4,43,38),"<","<",lambda:setattr(g,"ant_selected",keys[(idx-1)%len(keys)]),font=B)
         fitcenter(L(*E.ANTS[k][:2]),540,24,290,F,gold)
         button((690,4,43,38),">",">",lambda:setattr(g,"ant_selected",keys[(idx+1)%len(keys)]),font=B)
-        for i,(ca,en) in enumerate((("Recerca","Research"),("Evolució","Evolution"),("Mutació","Mutation"))):
-            g.tab_button(pygame.Rect(330+i*242,58,234,32),L(ca,en),lambda i=i:setattr(g,"ant_lab_tab",i),mode==i,F)
+        for i,(ca,en) in enumerate((("Gens","Genes"),("Evolució","Evolution"),("Mutació","Mutation"),("Recerca","Research"))):
+            g.tab_button(pygame.Rect(330+i*175,58,168,32),L(ca,en),lambda i=i:setattr(g,"ant_lab_tab",i),mode==i,F)
         fitcenter(L(*E.ANTS[k][:2]),165,115,300,F,gold)
         ant(k,165,245,300,210)
         center(f"Nv {p['owned'][k]}",165,342,M,gold)
-        center(L("Mutació activa","Active mutation"),165,383,S)
-        mut=p["mut"].get(k);center(L(*P.MUTATIONS[mut][:2]) if mut in P.MUTATIONS else L("Cap","None"),165,410,F,gold)
+        center(L("Gen actiu","Active gene"),165,383,S)
+        gene=p["genes"].get(k);center(L(*P.GENES[gene][:2]) if gene in P.GENES else L("Cap","None"),165,410,F,gold)
         if mode==0:
+            for i,(key,desc) in enumerate(P.GENES.items()):
+                x=330+(i%2)*350;y=102+(i//2)*124;lv=p["gene_levels"].get(key,0);cost=4+3*lv;on=p["genes"].get(k)==key
+                card((x,y,338,116));tf(L(*desc[:2])+f" · {lv}/3",x+12,y+9,310,(F,S),gold)
+                tf(L(*desc[2:]),x+12,y+38,310,(S,),fg)
+                button((x+10,y+72,152,34),"ACTIU" if on else "Aplica · 3","ACTIVE" if on else "Apply · 3",lambda key=key:action(P.apply_gene,k,key),lv>0 and not on and p["fragments"]>=3,on)
+                button((x+174,y+72,154,34),f"Investiga · {cost}" if lv<3 else "MÀXIM",f"Research · {cost}" if lv<3 else "MAX",lambda key=key:action(P.research_gene,key),lv<3 and p["fragments"]>=cost)
+            center(L("Un gen actiu per formiga; investigar millora les que l'utilitzen.","One active gene per ant; research improves ants using it."),690,479,S)
+        elif mode==3:
             for i,(key,(ca,en,desc,descen)) in enumerate(E.TECH.items()):
                 x=330+(i%2)*350;y=102+(i//2)*124;lv=p["research"].get(key,0);cost=4+3*lv
                 card((x,y,338,116));tf(L(ca,en)+f" · {lv}/3",x+12,y+9,310,(F,S),gold)
