@@ -74,9 +74,9 @@ class Battle:
         if difficulty:
             self.spec["spawns"]=tuple((k,max(2,t*(1-.055*difficulty)),max(4,interval*(1-.043*difficulty))) for k,t,interval in self.spec["spawns"])
             if self.spec.get("objective")!="defend":self.spec["enemy_hp"]*=1+.065*difficulty
-        if level==50:
+        if level in (50,53):
             # Final boss is the main obstacle; normal waves must not overwhelm the army.
-            self.enemy_scale=1.15;self.enemy_attack=1.10
+            self.enemy_scale=1.15 if level==50 else 1.65;self.enemy_attack=1.10 if level==50 else 1.45
             self.spec["spawns"]=tuple((k,t,max(4,interval*.95)) for k,t,interval in MISSIONS[level]["spawns"])
             self.spec["enemy_hp"]=MISSIONS[level]["enemy_hp"]*1.12
         if challenge:
@@ -104,7 +104,7 @@ class Battle:
     @property
     def maxfood(self):return 300+90*(self.wallet-1)+35*(self.rooms["storage"]-1)
     @property
-    def income(self):return (13+4*(self.wallet-1)+.5*(self.rooms["storage"]-1)+.6*(self.rooms.get("logistics",1)-1))*(1+self.relics.get("income",0.))
+    def income(self):return (13+4*(self.wallet-1)+.5*(self.rooms["storage"]-1)+.6*(self.rooms.get("logistics",1)-1))*(1+self.relics.get("income",0.))*(1+.05*self.research.get("economy",0))
     def deploy(self,index):
         if self.outcome is not None or self.pause or not 0<=index<len(self.deck):return False
         key=self.deck[index];cost,cd,speed,rng,interval,radius,skill=SPECS[key]
@@ -114,7 +114,7 @@ class Battle:
         a,b,c=P.multipliers({"evo":self.evo,"mut":self.mut,"mythics":self.mythics,"genes":self.genes,"gene_levels":self.gene_levels},key)
         hp*=a*(1.08 if P.balanced({"deck":self.deck},self.ants) else 1.);atk*=b*(1+.03*self.living.get("training",0))*(1.10 if "pheromones" in self.items else 1.)*(1+self.relics.get("attack",0.));speed*=c*(1+.05*self.research.get("speed",0))
         rng*=1+.05*P.gene_level(vars(self),key,"senses");interval*=1-.03*P.gene_level(vars(self),key,"fiber")
-        self.food-=cost;self.cds[index]=cd*(1-.025*(self.rooms["nursery"]-1))*(1-self.relics.get("cd",0.))
+        self.food-=cost;self.cds[index]=cd*(1-.025*(self.rooms["nursery"]-1))*(1-self.relics.get("cd",0.))*(1-.04*self.research.get("readiness",0))
         self.units.append(Unit(key,0,LEFT+65,hp,hp,atk,speed,rng,interval,radius,lane=self.deployed%3))
         self.deployed+=1;return True
     def expand_wallet(self):
@@ -138,7 +138,7 @@ class Battle:
         if self.pause or self.outcome is not None or self.medic_cd>0:return False
         allies=[u for u in self.units if u.side==0 and 0<u.hp<u.maxhp]
         if not allies:return False
-        for u in allies:u.hp=min(u.maxhp,u.hp+u.maxhp*(.18+.015*(self.rooms.get("infirmary",1)-1)))
+        for u in allies:u.hp=min(u.maxhp,u.hp+u.maxhp*(.18+.015*(self.rooms.get("infirmary",1)-1))*(1+.1*self.research.get("support",0)))
         self.medic_cd=38.-(self.rooms.get("heal_cd",1)-1);return True
     def spawn_enemy(self,key):
         self.seen.add(key)
@@ -153,6 +153,7 @@ class Battle:
     def hit(self,u,t,amount):
         if t.hp<=0:return
         if t.mark>0:amount*=1.12
+        if t.side==1 and t.key=="amber_sentry" and t.mark<=0:amount*=.80
         if t is self.boss and self.windup>0 and self.boss_phase>=3:amount*=.85
         if t.side==0 and any(a.side==0 and a.key=="shield" and a.hp>0 and a is not t and 0<=a.x-t.x<=100 for a in self.units):amount*=.8
         if t.side==0:
@@ -248,7 +249,10 @@ class Battle:
         if self.windup>0:
             self.windup=max(0.,self.windup-dt)
             if self.windup>0:return
-            if self.level==45 and phase%2==1 or self.level==50 and phase in (2,4):
+            if self.level==53 and phase==2:
+                for ally in self.units:
+                    if ally.side==1 and ally is not b and ally.hp>0:ally.buff=max(ally.buff,5.)
+            elif self.level==45 and phase%2==1 or self.level==50 and phase in (2,4):
                 enemy="corrupt_worker" if self.level==45 else "root_worker"
                 for i in range(min(phase+1,max(0,9-sum(u.side==1 and u.hp>0 for u in self.units)))):
                     a=self.spawn_enemy(enemy);a.x=min(RIGHT-40,b.x+b.radius+a.radius+8+i*12)
@@ -300,6 +304,10 @@ class Battle:
             if u.summoned:
                 u.lifetime-=dt
                 if u.lifetime<=0:u.hp=0;continue
+            if u.side==1 and u.key=="cave_mender" and u.skill_cd<=0:
+                wounded=sorted((a for a in self.units if a.side==1 and a is not u and 0<a.hp<a.maxhp and abs(a.x-u.x)<=140),key=lambda a:a.hp/a.maxhp)[:2]
+                for a in wounded:a.hp=min(a.maxhp,a.hp+a.maxhp*.06)
+                if wounded:u.skill_cd=6.
             if u.side==0 and u.key=="harvester" and u.skill_cd<=0:
                 self.food=min(self.maxfood,self.food+9);u.skill_cd=7.
             if u.side==0 and u.key=="legionary" and u.skill_cd<=0:
@@ -316,7 +324,7 @@ class Battle:
             if u.side==0 and u.key in ("medic","fungus") and u.skill_cd<=0:
                 targets=sorted((a for a in self.units if a.side==0 and a is not u and 0<a.hp<a.maxhp and abs(a.x-u.x)<=140),key=lambda a:(a.hp/a.maxhp,-(a.maxhp-a.hp)))[:2]
                 if targets:
-                    for a in targets:a.hp=min(a.maxhp,a.hp+a.maxhp*(.07 if u.key=="fungus" else .09))
+                    for a in targets:a.hp=min(a.maxhp,a.hp+a.maxhp*(.07 if u.key=="fungus" else .09)*(1+.1*self.research.get("support",0)))
                     if u.key=="fungus":self.food=min(self.maxfood,self.food+6)
                     u.skill_cd=4.5 if u.key=="fungus" else 3.5
             dir=1 if u.side==0 else -1
@@ -398,7 +406,7 @@ def finish(g,empire):
     if b.outcome:reward=int(reward*(1+.05*(b.rooms.get("victory",1)-1)))
     p["food"]+=reward;p["crystals"]+=crystals
     P.record_battle(p,b)
-    if first:p["progress"]=min(10,p["progress"]+1)
+    if first:p["progress"]=min(max(MISSIONS)-40,p["progress"]+1)
     b.reward=reward;b.crystals=crystals;b.first=first
     g.save();g._go("ant_result")
 def tick(g,dt,empire):
@@ -510,7 +518,7 @@ def draw(g,n,empire):
         x,left=b.hazard;pygame.draw.ellipse(screen,(143,220,154),(int(x)-75,FLOOR-7,150,22),3)
     if b.boss and b.boss.hp>0:
         bar(355,66,370,12,b.boss.hp/b.boss.maxhp,(208,114,221))
-        txt(L("Guardià de supervivència","Survival guardian") if b.survival else L("Reina Corrompuda","Corrupted Queen") if b.level==45 else L("Cor de l’Origen","Heart of Origin"),540,84,S,gold,center=True)
+        txt(L("Guardià de supervivència","Survival guardian") if b.survival else L(*P.ENEMY_NAMES[b.boss.key]),540,84,S,gold,center=True)
         if not b.survival:txt(L("Fase","Phase")+f" {b.boss_phase}/{b.goal}",540,104,S,fg,center=True)
         if b.windup>0:
             radius=155 if b.level==50 and b.boss_phase==5 else 125
