@@ -49,7 +49,7 @@ def frame(g,n,E,title=None):
     for x,w,k,v in ((610,194,"food",p["food"]),(812,130,"crystals",p["crystals"]),(950,118,"fragment",p["fragments"])):
         pygame.draw.rect(s,(39,29,25),(x,8,w,32),border_radius=4)
         icon(s,x+19,24,k)
-        n["txt_fit"](str(v),x+w-15,12,w-46,(F,S),n["C_GOLD"],right=True) if False else n["txt"](str(v),x+w-10,12,F,n["C_GOLD"],right=True)
+        n["txt_fit"](str(v),x+w-10,12,w-44,(F,S),n["C_GOLD"],right=True)
     target="ant_eggs" if g.state=="ant_egg_result" else "ant_base"
     g.ui_button(pygame.Rect(8,495,80,42),"<",lambda:E.leave(g) if g.state=="ant_base" else g._go(target),True,B)
     return L,p
@@ -64,7 +64,7 @@ def draw(g,n,E):
     def fitcenter(t,x,y,w,font=F,c=fg):tf(t,x,y,w,(font,S),c,center=True)
     def card(r,rar=None):g.card(pygame.Rect(*r),rar)
     def ant(key,x,y,w=90,h=70):
-        im=n["fit"](empire_world.menu_ant(key)[int(g.anim*8)%6],w,h)
+        im=n["fit"](empire_world.menu_ant(key,p["evo"].get(key,False),p["mut"].get(key))[int(g.anim*8)%6],w,h)
         s.blit(im,im.get_rect(center=(x,y)))
     def action(fn,*args):
         value=fn(p,*args)
@@ -133,7 +133,9 @@ def draw(g,n,E):
             elif state=="ant_equip":
                 on=k in p["deck"];button(r,"Treu" if on else "Equipa","Remove" if on else "Equip",lambda k=k:E.equip(g,k),len(p["deck"])>1 if on else len(p["deck"])<5,on)
             elif state=="ant_shop":button(r,"Reclutada" if lv else f"Recluta · {cost}","Recruited" if lv else f"Recruit · {cost}",lambda k=k:E.recruit(g,k),not lv and p["food"]>=cost)
-            else:fitcenter(L(*P.DESCRIPTIONS[k]),x+125,y+164,232,S,gold)
+            else:
+                for j,line in enumerate(n["wrap_text"](L(*P.DESCRIPTIONS[k]),S,232)[:3]):
+                    center(line,x+125,y+151+j*15,S,gold)
         return True
     if state=="ant_lab":
         mode=getattr(g,"ant_lab_tab",0)
