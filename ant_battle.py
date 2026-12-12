@@ -8,6 +8,7 @@ import pygame
 import empire_world
 import empire_story
 import ant_progression as P
+import ant_roster
 import empire_finale as finale
 
 STATES=("ant_story","ant_battle","ant_result")
@@ -22,6 +23,7 @@ SPECS={
 "medic":(125,7.0,48,18,1.2,17,"heal"),
 "royal":(210,11.0,40,28,1.5,29,"royal"),
 }
+SPECS.update(ant_roster.combat())
 # enemy roster uses recognisable corrupted bee silhouettes with individual stats.
 ENEMIES={
 "corrupt_worker":("honey",120,13,64,18,1.1,16),
