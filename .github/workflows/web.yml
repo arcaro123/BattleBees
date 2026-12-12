@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat, dev/royal-story]
+    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat, dev/royal-story, dev/campaign-mestratge]
   workflow_dispatch:
 
 concurrency:
@@ -41,6 +41,7 @@ jobs:
           python .github/test_guardians.py
           python .github/bake_adaptive_audio.py
           python .github/test_hive_expansion.py
+          python .github/test_campaign_mastery.py
           python .github/test_admin_lab.py
           python .github/test_render_performance.py
           python .github/test_empire.py
