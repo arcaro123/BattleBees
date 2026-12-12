@@ -4703,7 +4703,7 @@ LEVEL_DIALOGUES = {
     20: ["Això és molt dur... Recorda que l'Eixam (Q) i la Cura (E) ens poden salvar."],
     24: ["La Vespa Reina ha caigut, però el seu ou ha estat traslladat a les cavernes. Hem de trobar-lo abans que eclosioni!"],
     25: ["Les vespes espectrals custodien el camí cap a l’ou. Cada minut que passa és important."],
-    26: ["L’ou ha començat a eclosionar! Hem arribat massa tard. Les vespes protegeixen la seva nova hereva."],
+    26: ["L’ou ha començat a eclosionar!", "Hem arribat massa tard. Les vespes protegeixen la seva nova hereva."],
     27: ["La Cria Reial creix de pressa. No podem deixar que recuperi el poder de la Vespa Reina."],
     28: ["La seva energia no para d’augmentar. Preparem-nos per enfrontar-nos a la seva forma evolucionada."],
     29: ["Aquest és el Tron de la Cria Reial. Porta tot el que tinguis, guardiana!",
@@ -6529,6 +6529,8 @@ class GameUI:
             a_ = min(1.0, self.banner[1] / 0.8)
             txt(self.banner[0], W // 2, 96, FONT_B if len(self.banner[0]) < 22 else FONT_M,
                 (255, int(120 + 100 * a_), int(100 + 90 * a_)), center=True)
+        if self.stage.get("empire_level")==40 and not getattr(self,"empire_royal_started",False) and getattr(self,"empire_hatch_remaining",None) is not None:
+            self.draw_royal_egg(ENEMY_BASE_X-85,GROUND-55,106,1-self.empire_hatch_remaining/2.4,True)
         eb=getattr(self,"empire_boss_unit",None)
         if eb is not None and eb.hp>0 and self.stage.get("empire_boss"):
             bar(W//2,122,310,9,eb.hp/eb.max,C_RED)
@@ -6570,6 +6572,20 @@ class GameUI:
     def draw_bee_credits(self):bridge.draw_credits(self,globals())
     def draw_battleants_prologue(self):bridge.draw_scene(self,globals(),empire)
 
+    def draw_royal_egg(self,x,y,size,progress=0.,true_egg=False):
+        # Both eggs share their silhouette and shell. The true egg has a cooler rim.
+        r=max(10,int(size));w=int(r*.77);h=r
+        progress=max(0.,min(1.,progress))
+        self._glow(x,y,r*1.35,(200,105,205) if true_egg else (220,74,112),55+35*progress)
+        shk=int(math.sin(self.anim*24)*3*progress)
+        box=pygame.Rect(int(x-w/2+shk),int(y-h/2),w,h)
+        pygame.draw.ellipse(screen,(12,8,20) if true_egg else (10,6,16),box)
+        pygame.draw.ellipse(screen,(67,36,82) if true_egg else (60,28,70),box,max(2,r//25))
+        pygame.draw.ellipse(screen,(123,81,148) if true_egg else (110,70,130),pygame.Rect(box.x+int(w*.22),box.y+int(h*.12),max(3,int(w*.23)),max(4,int(h*.33))))
+        pts=[(x+shk-w*.1,y-h*.39),(x+shk+w*.12,y-h*.15),(x+shk-w*.14,y+h*.06),(x+shk+w*.15,y+h*.29),(x+shk,y+h*.43)]
+        for j in range(min(4,int(progress*4.99))):
+            pygame.draw.line(screen,(200,145,185) if true_egg else (255,60,70),pts[j],pts[j+1],max(1,r//30))
+
     def draw_dialogue(self):
         d = self.dlg
         self._bg(d.get("bg", "bg_meadow"))
@@ -6577,7 +6593,10 @@ class GameUI:
         a = self.anim
         speaker=d.get("speakers",[PROTA]*len(d["lines"]))[min(d["i"],len(d["lines"])-1)]
         self._glow(190, 330, 150, (255, 214, 90), 60 + 20 * math.sin(a * 2))
-        if d.get("empire_scene") and speaker not in ("Flor","Melissa","Exploradora","Scout"):
+        if d.get("royal_egg"):
+            if d["i"]==0:self.draw_royal_egg(190,320,138,min(1.,d["t"]/2.4))
+            else:self._walker("royal_spawn",190,390,230,165,True,8)
+        elif d.get("empire_scene") and speaker not in ("Flor","Melissa","Exploradora","Scout"):
             # Portraits for Formicaria speakers use the ant animation, never a bee portrait.
             key="empire_queen" if speaker in ("Reina de Formicària","Queen of Formicaria") else "empire_guard" if speaker=="Ariadna" else "empire_acid"
             fr=IMG["enemy_"+key]
@@ -9275,6 +9294,7 @@ class Game(GameUI):
                 self.sv["dlg_seen"].append(story_tag)
                 self.save()
             self.start_dialogue(lines, lambda: self._launch_level(i), STAGES[i]["bg"])
+            if i==26:self.dlg["royal_egg"]=True
             return
         self._launch_level(i)
 
@@ -9851,6 +9871,7 @@ class Game(GameUI):
         self.stage = dict(stage or STAGES[i])
         self.empire_boss_unit=None
         self.empire_royal_started=False
+        self.empire_hatch_remaining=None
         self.empire_mechanic_t=18.
         self.battle_skin = self.sv.get("skin","classic")
         self.battle_relics=relics.effects(self.sv)
