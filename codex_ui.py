@@ -16,7 +16,7 @@ def known(g,key,tab):
 def items(g,n):
     tab=g.btab
     if tab=="bees":
-        keys=list(n["BEE_BY_KEY"])
+        keys=[b["key"] for b in g.ordered_bees()]
         filters=BEE_FILTERS
     else:
         keys=list(dict.fromkeys([*n["bestiary_order"](),*n["ENEMIES"]]))
