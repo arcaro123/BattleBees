@@ -1,0 +1,202 @@
+"""Native BattleBees-style Formicaria interface, with no bee economy references."""
+import math
+import pygame
+import ant_progression as P
+import empire_world
+import ant_battle
+
+STATES=("ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_result","ant_living","ant_daily")
+TITLES={
+"ant_base":("Base del formiguer","Anthill base"),"ant_upgrade":("Millora les formigues","Upgrade ants"),
+"ant_equip":("Equipa l'exèrcit","Equip your army"),"ant_colony":("Formiguer","Anthill"),
+"ant_lab":("Laboratori imperial","Imperial laboratory"),"ant_shop":("Botiga imperial","Imperial shop"),
+"ant_codex":("Enciclopèdia de formigues","Ant encyclopedia"),"ant_stats":("Estadístiques","Statistics"),
+"ant_options":("Opcions","Settings"),"ant_eggs":("Cambra d'incubació","Hatchery"),
+"ant_egg_result":("Eclosió dels ous","Egg hatching"),"ant_living":("Formiguer viu","Living anthill"),
+"ant_daily":("Missions diàries","Daily quests"),
+"ant_campaign":("Campanya imperial","Imperial campaign"),"ant_missions":("Missions imperials","Imperial quests"),
+"ant_challenges":("Desafiaments imperials","Imperial challenges"),
+}
+def icon(screen,x,y,kind,r=13):
+    if kind=="food":
+        for dx,dy in ((-5,3),(4,2),(0,-5)):
+            pygame.draw.ellipse(screen,(60,42,26),(x+dx-r//2,y+dy-r//2,r,r+3))
+            pygame.draw.ellipse(screen,(194,156,82),(x+dx-r//2+2,y+dy-r//2+1,r-4,r-1))
+            pygame.draw.line(screen,(238,209,135),(x+dx-2,y+dy-3),(x+dx+2,y+dy-5),2)
+    elif kind in ("crystals","fragment"):
+        c=(97,192,185) if kind=="crystals" else (196,145,218)
+        pts=[(x-r,y),(x-r//2,y-r),(x+r//2,y-r),(x+r,y),(x,y+r)]
+        pygame.draw.polygon(screen,(31,45,43),pts)
+        pygame.draw.polygon(screen,c,[(x-r+2,y),(x-r//2+1,y-r+2),(x,y-r//2),(x,y+r-2)])
+        pygame.draw.polygon(screen,tuple(min(255,v+40) for v in c),[(x,y-r//2),(x+r//2-1,y-r+2),(x+r-2,y),(x,y+r-2)])
+    elif kind in P.CAPSULES:
+        col={"soil":(171,133,91),"crystal":(95,171,161),"royal":(216,177,79)}[kind]
+        rr=pygame.Rect(x-int(r*.7),y-r,int(1.4*r),2*r)
+        pygame.draw.ellipse(screen,(43,30,26),rr.inflate(4,4))
+        pygame.draw.ellipse(screen,col,rr)
+        pygame.draw.ellipse(screen,tuple(min(255,v+45) for v in col),(rr.x+r//6,rr.y+r//6,r//2,r))
+        pygame.draw.arc(screen,(246,220,171),rr.inflate(-8,-8),.4,2.1,2)
+def frame(g,n,E,title=None):
+    s=n["screen"];F=n["FONT"];M=n["FONT_M"];S=n["FONT_S"];B=n["FONT_B"]
+    L=lambda ca,en:en if g.sv["opts"].get("language")=="en" else ca
+    p=E.profile(g)
+    s.blit(n["IMG"]["bg_empire_37_sky"],(0,0))
+    veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((23,17,14,218));s.blit(veil,(0,0))
+    for y in (0,492):
+        pygame.draw.rect(s,(76,53,36),(0,y,1080,48))
+        pygame.draw.line(s,(163,119,72),(0,y+1),(1080,y+1),2)
+    n["txt_fit"](title or L(*TITLES.get(g.state,("Formicària","Formicaria"))),16,10,570,(M,F),n["C_TXT"])
+    for x,w,k,v in ((610,194,"food",p["food"]),(812,130,"crystals",p["crystals"]),(950,118,"fragment",p["fragments"])):
+        pygame.draw.rect(s,(39,29,25),(x,8,w,32),border_radius=4)
+        icon(s,x+19,24,k)
+        n["txt_fit"](str(v),x+w-15,12,w-46,(F,S),n["C_GOLD"],right=True) if False else n["txt"](str(v),x+w-10,12,F,n["C_GOLD"],right=True)
+    target="ant_eggs" if g.state=="ant_egg_result" else "ant_base"
+    g.ui_button(pygame.Rect(8,495,80,42),"<",lambda:E.leave(g) if g.state=="ant_base" else g._go(target),True,B)
+    return L,p
+def draw(g,n,E):
+    if g.state not in STATES:return False
+    s=n["screen"];txt=n["txt"];tf=n["txt_fit"];F=n["FONT"];M=n["FONT_M"];S=n["FONT_S"];B=n["FONT_B"]
+    fg=n["C_TXT"];gold=n["C_GOLD"];L,p=frame(g,n,E);state=g.state
+    def button(r,ca,en,fn,ok=True,primary=False,font=S):
+        g.ui_button(pygame.Rect(*r),L(ca,en),fn,ok,font,"primary" if primary else "normal")
+    def go(t):return lambda:g._go(t)
+    def center(t,x,y,font=F,c=fg):txt(t,x,y,font,c,center=True)
+    def fitcenter(t,x,y,w,font=F,c=fg):tf(t,x,y,w,(font,S),c,center=True)
+    def card(r,rar=None):g.card(pygame.Rect(*r),rar)
+    def ant(key,x,y,w=90,h=70):
+        im=n["fit"](empire_world.menu_ant(key)[int(g.anim*8)%6],w,h)
+        s.blit(im,im.get_rect(center=(x,y)))
+    def action(fn,*args):
+        value=fn(p,*args)
+        if value:g.save()
+        return value
+    def incubate(k,count):
+        results=action(P.open_eggs,k,count)
+        if results:g.ant_egg_results=results;g._go("ant_egg_result")
+    if state=="ant_base":
+        for i,(ca,en,t) in enumerate((("Jugar","Play","ant_campaign"),("Millora","Upgrade","ant_upgrade"),("Equipa","Equip","ant_equip"),("Formiguer","Anthill","ant_colony"),("Laboratori","Laboratory","ant_lab"))):
+            button((24,56+i*53,350,46),ca,en,go(t),True,i==0,M)
+        button((390,56,160,46),"Abelles","Bees",lambda:E.leave(g))
+        button((390,110,160,50),"Formiguer viu","Living anthill",go("ant_living"),True,True)
+        card((562,56,490,183))
+        center(L("FORMICÀRIA","FORMICARIA"),807,85,M,gold)
+        for i,line in enumerate(n["wrap_text"](L("Construeix una colònia pròpia. Incuba ous, entrena l'exèrcit i protegeix la civilització subterrània.","Build your colony. Hatch eggs, train your army and defend the underground civilization."),F,446)):
+            center(line,807,125+i*26,F)
+        center(L("Campanya","Campaign")+f" · {p['progress']}/10",807,218,S,gold)
+        for i,k in enumerate(p["deck"]):ant(k,610+i*91,285,88,65)
+        card((390,326,662,147));ant("royal",790,388,280,130)
+        button((402,342,172,46),"Formiguer viu","Living anthill",go("ant_living"),True,True)
+        center(L("Clica la formiga reial","Click the royal ant"),790,458,S,gold)
+        g.btn(pygame.Rect(650,335,280,115),go("ant_living"))
+        for j,(ca,en,t,k) in enumerate((("Missions","Quests","ant_missions",None),("Terra","Earth","ant_eggs","soil"),("Cristall","Crystal","ant_eggs","crystal"),("Reial","Royal","ant_eggs","royal"),("Botiga","Shop","ant_shop",None))):
+            r=pygame.Rect(28+j*70,330,66,142);g.card(r)
+            if k:icon(s,r.centerx,r.y+48,k,23)
+            else: (n["draw_book"] if j==0 else n["draw_stall"])(r.centerx,r.y+48,18)
+            fitcenter(L(ca,en),r.centerx,r.y+91,62,S)
+            if k:
+                cap=P.CAPSULES[k];fitcenter(str(cap[3]),r.centerx,r.y+119,60,S,gold)
+            g.btn(r,go(t))
+        for i,(ca,en,t) in enumerate((("Enciclopèdia","Encyclopedia","ant_codex"),("Diàries","Daily","ant_daily"),("Estadístiques","Stats","ant_stats"),("Opcions","Settings","ant_options"),("Reptes","Challenges","ant_challenges"))):
+            button((98+i*145,495,138,42),ca,en,go(t))
+        return True
+    if state=="ant_eggs":
+        for j,(k,cap) in enumerate(P.CAPSULES.items()):
+            ca,en,cur,cost,odds,pity=cap;x=25+j*345;card((x,63,330,415),"legend" if k=="royal" else "rare" if k=="crystal" else "common")
+            icon(s,x+165,150,k,64)
+            center(L(ca,en),x+165,234,M,gold)
+            for i,(odds_,label) in enumerate(zip(odds,(L("Comuna","Common"),L("Rara","Rare"),L("Llegendària","Legendary")))):
+                center(f"{odds_}% · {label}",x+165,269+i*25,S)
+            fitcenter(L("Garantia llegendària","Legendary guarantee")+f" {p['pity'][k]}/{pity}",x+165,353,310,S,gold)
+            for i,count in enumerate((1,10)):
+                button((x+10+i*156,390,150,55),f"{count} · {cost*count} "+L("aliment","food") if cur=="food" else f"{count} · {cost*count} "+L("cristalls","crystals"),f"{count} · {cost*count} "+("food" if cur=="food" else "crystals"),lambda k=k,count=count:incubate(k,count),p[cur]>=cost*count,True)
+        return True
+    if state=="ant_egg_result":
+        for i,(k,result) in enumerate(getattr(g,"ant_egg_results",[])):
+            x=25+(i%5)*208;y=72+(i//5)*183;card((x,y,196,171),P.RARITY[k])
+            ant(k,x+98,y+61,144,90)
+            fitcenter(L(*E.ANTS[k][:2]),x+98,y+116,188,S)
+            ca,en={"new":("Nova formiga","New ant"),"upgrade":("Nivell +1","Level +1"),"fragment":("Fragment +1","Fragment +1")}[result]
+            center(L(ca,en),x+98,y+144,S,gold)
+        button((390,438,300,42),"Continua","Continue",go("ant_eggs"),True,True);return True
+    if state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
+        keys=list(p["owned"]) if state in ("ant_upgrade","ant_equip") else list(E.ANTS)
+        for i,k in enumerate(keys):
+            ca,en,rc,re,hp,atk,cost,col=E.ANTS[k];x=22+(i%4)*264;y=65+(i//4)*206;lv=p["owned"].get(k,0)
+            card((x,y,250,195),P.RARITY[k]);fitcenter(L(ca,en),x+125,y+16,236,F,gold)
+            ant(k,x+125,y+63,124,80)
+            a,b,_=P.multipliers(p,k);f=1+.1*max(0,lv-1)
+            center(f"{L(rc,re)} · {L('Nv.','Lv.')} {lv}"+(" ★" if p["evo"].get(k) else ""),x+125,y+105,S)
+            center(f"HP {int(hp*f*a*(1+.08*p['research'].get('armor',0)))} · ATK {int(atk*f*b*(1+.08*p['research'].get('force',0)))}",x+125,y+128,S)
+            r=(x+10,y+148,230,36)
+            if state=="ant_upgrade":
+                button(r,f"Millora · {80*lv}" if lv<15 else "Nivell màxim",f"Upgrade · {80*lv}" if lv<15 else "Max level",lambda k=k:E.upgrade(g,k),lv<15 and p["food"]>=80*lv)
+            elif state=="ant_equip":
+                on=k in p["deck"];button(r,"Treu" if on else "Equipa","Remove" if on else "Equip",lambda k=k:E.equip(g,k),len(p["deck"])>1 if on else len(p["deck"])<5,on)
+            elif state=="ant_shop":button(r,"Reclutada" if lv else f"Recluta · {cost}","Recruited" if lv else f"Recruit · {cost}",lambda k=k:E.recruit(g,k),not lv and p["food"]>=cost)
+            else:fitcenter(L(*P.DESCRIPTIONS[k]),x+125,y+164,232,S,gold)
+        return True
+    if state=="ant_lab":
+        mode=getattr(g,"ant_lab_tab",0)
+        for i,(ca,en) in enumerate((("Recerca","Research"),("Evolucions","Evolutions"),("Mutacions","Mutations"))):
+            button((25+i*345,58,330,40),ca,en,lambda i=i:setattr(g,"ant_lab_tab",i),True,mode==i)
+        if mode==0:
+            for i,(k,(ca,en,desc,descen)) in enumerate(E.TECH.items()):
+                x=25+i*345;card((x,112,330,348));lv=p["research"].get(k,0);cost=4+3*lv
+                center(L(ca,en),x+165,155,M,gold);fitcenter(L(desc,descen),x+165,200,310,F)
+                center(f"{lv}/3",x+165,270,M)
+                button((x+15,390,300,48),f"Investiga · {cost} cristalls",f"Research · {cost} crystals",lambda k=k:E.research(g,k),lv<3 and p["crystals"]>=cost)
+        else:
+            keys=[k for k in p["owned"] if p["owned"][k]==15]
+            if not keys:center(L("Porta una formiga al nivell 15 per desbloquejar-la.","Reach level 15 with an ant to unlock this feature."),540,240,M)
+            else:
+                for i,k in enumerate(keys):
+                    x=22+(i%4)*264;y=111+(i//4)*182;card((x,y,250,174),P.RARITY[k]);ant(k,x+125,y+42,100,60)
+                    fitcenter(L(*E.ANTS[k][:2]),x+125,y+77,235,S,gold)
+                    if mode==1:
+                        center(L("+15% vida i atac","+15% health and attack"),x+125,y+105,S)
+                        button((x+10,y+125,230,39),"Evoluciona · 1800 / 12" if not p["evo"].get(k) else "Evolucionada","Evolve · 1800 / 12" if not p["evo"].get(k) else "Evolved",lambda k=k:action(P.evolve,k),not p["evo"].get(k) and p["food"]>=1800 and p["crystals"]>=12)
+                    else:
+                        for j,(kind,desc) in enumerate(P.MUTATIONS.items()):
+                            button((x+5+j*81,y+111,78,50),desc[0],desc[1],lambda k=k,kind=kind:action(P.mutate,k,kind),p["evo"].get(k,False) and p["fragments"]>=3 and p["mut"].get(k)!=kind,p["mut"].get(k)==kind)
+        return True
+    if state in ("ant_colony","ant_living"):
+        if state=="ant_colony":
+            for i,(k,(ca,en)) in enumerate(E.ROOMS.items()):
+                x=26+i*344;card((x,80,330,365));lv=p["rooms"][k]
+                im=n["fit"](n["IMG"]["base_empire_"+str(36+i)],170,180);s.blit(im,im.get_rect(center=(x+165,215)))
+                center(L(ca,en),x+165,110,M,gold);center(f"{lv}/10",x+165,329,M)
+                button((x+15,380,300,48),f"Millora · {150*lv}",f"Upgrade · {150*lv}",lambda k=k:E.room(g,k),lv<10 and p["food"]>=150*lv)
+        else:
+            P.accrue(p);d=p["living"];f,c=P.rates(p)
+            for i,(k,desc) in enumerate(P.CHAMBERS.items()):
+                x=22+i*264;card((x,65,250,290));lv=d["rooms"][k]
+                center(L(*desc[:2]),x+125,91,F,gold)
+                ant(("worker","acid","shield","guard")[i],x+125,164,145,105)
+                fitcenter(L(*desc[2:]),x+125,230,237,S)
+                center(f"{lv}/5",x+125,260,M)
+                cost,cr=P.chamber_cost(p,k)
+                button((x+10,298,230,42),f"Amplia · {cost} / {cr}",f"Build · {cost} / {cr}",lambda k=k:action(P.build,k),lv<5 and p["food"]>=cost and p["crystals"]>=cr)
+            card((22,370,1036,108));center(L("Producció","Production")+f": {f} "+L("aliment/h","food/h")+f" · {c:.1f} "+L("cristalls/h","crystals/h"),340,397,F,gold)
+            center(L("Acumulat","Stored")+f": {int(d['food'])}/2400 · {int(d['crystals'])}/24",340,439,F)
+            button((720,397,310,52),"Recull la producció","Collect production",lambda:action(P.collect),int(d["food"])+int(d["crystals"])>0,True)
+        return True
+    if state=="ant_daily":
+        d=P.day(p)
+        for i,(k,goal,ca,en) in enumerate((("wins",2,"Guanya dues batalles","Win two battles"),("kills",25,"Supera 25 enemics","Defeat 25 enemies"))):
+            y=76+i*115;card((25,y,1030,100));txt(L(ca,en),45,y+16,M,gold);txt(f"{min(goal,d[k])}/{goal}",45,y+57,F,fg)
+            button((775,y+25,260,52),"Recull","Claim",lambda k=k:action(P.daily_claim,k),d[k]>=goal and k not in d["claimed"],True)
+        card((25,320,1030,130));center(L("Regal diari · 150 aliment + 2 cristalls","Daily gift · 150 food + 2 crystals"),540,350,M,gold)
+        button((390,390,300,48),"Recull el regal","Collect gift",lambda:action(P.gift),d["gift"]<d["date"],True);return True
+    if state=="ant_stats":
+        rows=((L("Formigues","Ants"),len(p["owned"])),(L("Evolucions","Evolutions"),len(p["evo"])),(L("Ous incubats","Eggs hatched"),p["eggs_opened"]),(L("Victòries","Wins"),p["stats"]["wins"]),(L("Derrotes","Losses"),p["stats"]["losses"]),(L("Estrelles","Stars"),sum(p["stars"].values())))
+        for i,(name,v) in enumerate(rows):
+            x=25+(i%3)*345;y=76+(i//3)*195;card((x,y,330,180));center(name,x+165,y+43,M);center(str(v),x+165,y+115,B,gold)
+        return True
+    if state=="ant_options":
+        for i,(ca,en,k) in enumerate((("Música","Music","music"),("Efectes de so","Sound effects","sfx"),("Pantalla completa","Fullscreen","fullscreen"),("Flaixos","Flashes","flashes"),("Lletra gran","Large text","bigfont"))):
+            on=g.sv["opts"].get(k,False);button((45,65+i*76,470,60),ca+(" · Sí" if on else " · No"),en+(" · On" if on else " · Off"),lambda k=k:g.toggle_opt(k),True,on,F)
+        button((600,100,200,50),"Català","Català",lambda:g.choose_language("ca"))
+        button((820,100,200,50),"English","English",lambda:g.choose_language("en"))
+        center(L("Opcions compartides pels dos bàndols","Settings shared by both factions"),810,220,S)
+        return True
+    return False
