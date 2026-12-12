@@ -15,10 +15,10 @@ def configure(stages,rewards):
             stage["mult"]*=1.08;stage["amult"]*=1.06
         if lv>=31:
             t=(lv-31)/9
-            stage["mult"]*=1.38+.48*t
-            stage["amult"]*=1.23+.40*t
+            stage["mult"]*=1.48+.85*t
+            stage["amult"]*=1.32+.67*t
             if not (stage.get("defense") or stage.get("hunt_goal")):
-                stage["base_hp"]=round(stage["base_hp"]*(1.22+.48*t))
+                stage["base_hp"]=round(stage["base_hp"]*(1.32+.72*t))
             stage["cap"]=min(17,stage["cap"]+1)
             stage["mastery"]=True
 
@@ -52,4 +52,31 @@ def formation(g,dt,n):
     idx=getattr(g,"mastery_formation",0);g.mastery_formation=idx+1
     wave=(front,rear,rear) if idx%2==0 else (front,fast,fast)
     g.banner_say("Reforços coordinats!" if n["loc"].LANG!="en" else "Coordinated reinforcements!")
-    for k in wave[:room]:g.spawn_enemy(k)
+    for j,k in enumerate(wave[:room]):
+        g.spawn_enemy(k)
+        u=g.enemies[-1]
+        u.mastery_escort=(j==0)
+        if j==0:
+            u.d["speed"]*=.88
+            u.d["range"]=max(22,u.d["range"])
+        else:u.mastery_guarded=True
+        g.spawn_fx("fx_ring_big",u.x,n["GROUND"]+8,fps=12)
+
+ARMOURED={"empire_guard","empire_sentinel","empire_depth","empire_queen"}
+def armour(g,target):
+    if not g.stage.get("mastery") or g.stage.get("conquest") or getattr(target,"side",None)!=1 or not hasattr(target,"d"):return False
+    return target.d.get("id") in ARMOURED or getattr(target,"mastery_escort",False)
+def covered(g,target):
+    if not g.stage.get("mastery") or not getattr(target,"mastery_guarded",False):return False
+    return any(getattr(u,"mastery_escort",False) and u.hp>0 and abs(u.x-target.x)<145 for u in g.enemies if u is not target)
+def incoming(g,attacker,target,amount):
+    if getattr(attacker,"side",None)!=0 or getattr(target,"side",None)!=1:return amount
+    if armour(g,target):
+        # A fixed armour layer rewards large hits rather than pure cheap-unit spam.
+        # Control, armour-piercing specializations and poison retain more damage.
+        strength=18+3.5*(g.stage["diff"]-31)
+        if attacker.d.get("style") in ("poison","burrow","crush","frost","mud","orb"):strength*=.35
+        amount=max(amount*.30,amount-strength)
+    if covered(g,target):amount*=.65
+    return amount
+
