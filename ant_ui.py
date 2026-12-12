@@ -5,7 +5,7 @@ import ant_progression as P
 import empire_world
 import ant_battle
 
-STATES=("ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_result","ant_living","ant_daily")
+STATES=("ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges")
 TITLES={
 "ant_base":("Base del formiguer","Anthill base"),"ant_upgrade":("Millora les formigues","Upgrade ants"),
 "ant_equip":("Equipa l'exèrcit","Equip your army"),"ant_colony":("Formiguer","Anthill"),
@@ -98,6 +98,47 @@ def draw(g,n,E):
             g.btn(r,go(t))
         for i,(ca,en,t) in enumerate((("Enciclopèdia","Encyclopedia","ant_codex"),("Diàries","Daily","ant_daily"),("Estadístiques","Stats","ant_stats"),("Opcions","Settings","ant_options"),("Reptes","Challenges","ant_challenges"))):
             button((98+i*145,495,138,42),ca,en,go(t))
+        return True
+    if state=="ant_campaign":
+        pg=max(0,min(1,getattr(g,"ant_campaign_page",min(p["progress"],9)//6)))
+        for j,(num,ca,en) in enumerate(E.LEVELS[10+pg*6:16+pg*6]):
+            x=22+(j%2)*518;y=60+(j//2)*100
+            ok=num<=41+p["progress"];done=num<41+p["progress"]
+            card((x,y,502,90));im=n["fit"](ant_battle.finale.scenery(num),122,76)
+            s.blit(im,im.get_rect(center=(x+69,y+45)))
+            title=f"{num}. "+L(ca,en) if ok else f"{num}. "+L("Bloquejat","Locked")
+            tf(title,x+139,y+10,350,(F,S),gold)
+            if ok:
+                for k in range(3):n["draw_star"](x+150+k*22,y+45,8,k<p["stars"].get(str(num),0))
+                spec=ant_battle.MISSIONS[num]
+                tf((L("Repetir","Replay")+f": +{spec['reward']//3} "+L("aliment","food")) if done else f"+{spec['reward']} "+L("aliment","food")+f" · +{spec['crystals']} "+L("cristalls","crystals"),x+139,y+62,350,(S,),fg)
+            status=L("Superat","Completed") if done else L("Nou","New") if ok else L("Bloquejat","Locked")
+            fitcenter(status,x+440,y+45,115,S,gold if ok else (140,130,116))
+            g.btn(pygame.Rect(x,y,502,90),lambda num=num:ant_battle.begin(g,num,E),ok)
+        card((22,365,1036,113));txt(L("Equip actual","Current army"),36,375,F,gold)
+        for i,k in enumerate(p["deck"]):ant(k,64+i*86,437,78,56)
+        record=int(p["survival"]["best"])
+        button((535,380,255,48),"Supervivència","Survival",lambda:ant_battle.begin_survival(g,E),p["progress"]>=3,True,F)
+        center((f"{record//60}:{record%60:02} · "+L("Caps","Bosses")+f": {p['survival']['bosses']}") if p["progress"]>=3 else L("Supera 3 nivells","Clear 3 levels"),662,450,S,gold)
+        button((805,380,235,48),"Desafiaments","Challenges",go("ant_challenges"),p["progress"]>=10,True,F)
+        center(L("Final de campanya","Campaign end") if p["progress"]<10 else f"{len(p['challenges'])}/3",922,450,S)
+        button((98,495,60,42),"<","<",lambda:setattr(g,"ant_campaign_page",pg-1),pg>0)
+        center(f"{pg+1}/2",180,516,F)
+        button((204,495,60,42),">",">",lambda:setattr(g,"ant_campaign_page",pg+1),pg<1)
+        return True
+    if state=="ant_missions":
+        for i,(k,(ca,en,measure,goal,food,crystals)) in enumerate(E.QUESTS.items()):
+            y=60+i*84;card((25,y,1030,76));done=k in p["claimed"];v=min(goal,measure(p))
+            txt(L(ca,en),44,y+8,F,gold)
+            txt(f"{v}/{goal}   ·   +{food} "+L("aliment","food")+f" · +{crystals} "+L("cristalls","crystals"),44,y+40,S,fg)
+            button((798,y+16,240,44),"Cobrada" if done else "Recull","Claimed" if done else "Claim",lambda k=k:E.claim(g,k),not done and v>=goal,True)
+        button((98,495,190,42),"Missions diàries","Daily quests",go("ant_daily"));return True
+    if state=="ant_challenges":
+        for i,(lv,ca,en,desc,descen) in enumerate(((43,"Setge implacable","Relentless siege","Muralles més resistents","Stronger walls"),(49,"Resistència suprema","Ultimate defense","Resisteix 195 segons","Hold out for 195 seconds"),(50,"L'Origen renascut","Origin reborn","Cap i reforços més forts","Stronger boss and reinforcements"))):
+            x=25+i*345;card((x,65,330,410));im=n["fit"](ant_battle.finale.scenery(lv),300,155);s.blit(im,im.get_rect(center=(x+165,162)))
+            fitcenter(L(ca,en),x+165,266,310,M,gold);fitcenter(L(desc,descen),x+165,310,310,F)
+            center(L("Superat","Completed") if str(lv) in p["challenges"] else L("Primera victòria: cristalls","First win: crystals"),x+165,352,S)
+            button((x+15,400,300,48),"Jugar","Play",lambda lv=lv:ant_battle.begin_challenge(g,lv,E),p["progress"]>=10,True)
         return True
     if state=="ant_eggs":
         for j,(k,cap) in enumerate(P.CAPSULES.items()):
@@ -199,6 +240,10 @@ def draw(g,n,E):
             on=g.sv["opts"].get(k,False);button((45,65+i*76,470,60),ca+(" · Sí" if on else " · No"),en+(" · On" if on else " · Off"),lambda k=k:g.toggle_opt(k),True,on,F)
         button((600,100,200,50),"Català","Català",lambda:g.choose_language("ca"))
         button((820,100,200,50),"English","English",lambda:g.choose_language("en"))
-        center(L("Opcions compartides pels dos bàndols","Settings shared by both factions"),810,220,S)
+        center(L("Opcions compartides pels dos bàndols","Settings shared by both factions"),810,180,S)
+        for i,(k,ca,en) in enumerate((("music_volume","Volum música","Music volume"),("sfx_volume","Volum efectes","Effects volume"))):
+            y=232+i*110;center(L(ca,en),810,y,F,gold);center(f"{int(g.sv['opts'].get(k,.6)*100)}%",810,y+44,M)
+            button((610,y+22,85,44),"-","-",lambda k=k:g.vol_step(-.1,k))
+            button((925,y+22,85,44),"+","+",lambda k=k:g.vol_step(.1,k))
         return True
     return False
