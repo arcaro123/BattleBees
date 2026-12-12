@@ -6811,10 +6811,6 @@ class GameUI:
         for i, (label, st) in enumerate(((expansion.L("Jugar","Play"), "stages"), ("Millora", "upgrade"), ("Equipa", "equip"), ("Rusc", "hive"), (expansion.L("Laboratori","Laboratory"),"laboratory"))):
             self.ui_button(pygame.Rect(24, 56 + i * 53, 350, 46), label, lambda s=st: self.go(s), font=FONT_M,
                            kind="primary" if st == "stages" else "normal")
-        if empire.can_enter(self.sv):
-            self.ui_button(pygame.Rect(390, 56, 160, 46), expansion.L("Formicària","Formicaria"), lambda:empire.enter(self), True, FONT_S)
-        if great_hive.unlocked(self.sv):
-            self.ui_button(pygame.Rect(390,110,160,50),expansion.L("Gran Rusc","Great Hive"),lambda:self.go("great_hive"),True,FONT_S,"primary")
         tray = pygame.Rect(24, 326, 360, 146)
         pygame.draw.rect(screen, C_BORDER, tray.inflate(4, 4))
         pygame.draw.rect(screen, C_WOOD, tray)
@@ -6853,21 +6849,27 @@ class GameUI:
         if nev:
             pygame.draw.circle(screen, C_RED, (nb.right - 6, nb.y + 4), 11)
             txt(str(nev), nb.right - 6, nb.y + 4, FONT_S, (255, 255, 255), center=True, shadow=False)
-        bub = pygame.Rect(560, 108, 400, 130)
+        bub = pygame.Rect(560, 108, 400, 112)
         pygame.draw.rect(screen, C_BORDER, bub.inflate(6, 6))
         pygame.draw.rect(screen, (66, 80, 76), bub)
         pygame.draw.rect(screen, (150, 170, 160), bub, 2)
-        pygame.draw.polygon(screen, (66, 80, 76), [(700, 238), (760, 238), (750, 274)])
-        pygame.draw.lines(screen, (150, 170, 160), False, [(700, 238), (750, 274), (760, 238)], 2)
+        pygame.draw.polygon(screen, (66, 80, 76), [(700, 220), (760, 220), (750, 246)])
+        pygame.draw.lines(screen, (150, 170, 160), False, [(700, 220), (750, 246), (760, 220)], 2)
         for i, line in enumerate(TIPS[self.tip]):
-            txt(line, bub.centerx, bub.y + 28 + i * 32, FONT, C_TXT, center=True)
+            txt(line, bub.centerx, bub.y + 24 + i * 29, FONT, C_TXT, center=True)
         key = "queen" if "queen" in self.sv["owned"] else "honey"
         frames = evolution_art.frames(IMG,key,evolution.active(self.sv,key),self.sv.get("mut",{}).get(key))
-        big = fit(anim_img(frames, self.anim, 6), 500, 170)
-        queen_rect=big.get_rect(center=(770, 365 + math.sin(self.anim * 2) * 6))
+        frame=anim_img(frames,self.anim,6)
+        ratio=min(400/frame.get_width(),202/frame.get_height())
+        big=pygame.transform.scale(frame,(max(1,int(frame.get_width()*ratio)),max(1,int(frame.get_height()*ratio))))
+        queen_rect=big.get_rect(center=(760,350+int(math.sin(self.anim*2)*4)))
         screen.blit(big,queen_rect)
-        self.btn(queen_rect.clip(pygame.Rect(400,270,680,214)),lambda:self.go("living_hive"))
-        txt(expansion.L("Clica l’abella per entrar al rusc viu","Click the bee to enter the living hive"),770,466,FONT_S,C_GOLD,center=True)
+        available=great_hive.unlocked(self.sv)
+        def open_great_hive():
+            if available:self.go("great_hive")
+            else:self.say(expansion.L("Supera el nivell 30 per desbloquejar el Gran Rusc","Clear level 30 to unlock the Great Hive"))
+        self.btn(queen_rect.clip(pygame.Rect(400,248,680,216)),open_great_hive)
+        txt_fit(expansion.L("Clica l’abella per entrar al Gran Rusc","Click the bee to enter the Great Hive") if available else expansion.L("Gran Rusc · desbloqueja’l al nivell 30","Great Hive · unlock at level 30"),760,466,550,(FONT,FONT_S),C_GOLD,center=True)
         bx = 98
         extra = [(lambda x, y: draw_house(x, y, 13), lambda: self.go("skins"), 0)]
         if self.sv["captured"]:
@@ -9145,6 +9147,7 @@ class Game(GameUI):
         if state in ant_states and (not empire.can_enter(self.sv) or self.sv["empire"]["faction"]!="ants"):state="base"
         if self.sv["empire"]["faction"]=="ants" and state not in ant_states:
             state="ant_base"
+        if state=="living_hive":state="great_hive" if great_hive.unlocked(self.sv) else "base"
         if state=="legends" and self.sv["progress"]<24:state="base"
         self.state = state
         self.paused = False
