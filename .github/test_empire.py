@@ -30,7 +30,13 @@ for i in (34,39):
     b.hp=b.max*.25;E.tick_boss(g,.1,vars(B));assert b.empire_phase==3
     b.hp=0;g.enemy_base.hp=0;g.update(B.STEP)
     if i==39:
-        assert g.state=="play" and g.empire_royal_started and g.enemy_base.hp==1
+        assert g.state=="play" and not g.empire_royal_started and g.enemy_base.hp==1
+        assert g.empire_hatch_remaining>0
+        g.draw()
+        for _ in range(100):
+            if g.empire_royal_started:break
+            g.update(B.STEP)
+        assert g.state=="play" and g.empire_royal_started
         true_boss=g.empire_boss_unit
         assert true_boss is not b and true_boss.d["id"]=="royal_butterfly" and true_boss.hp>0
         assert true_boss.max>B.ENEMIES["royal_butterfly"]["hp"]*B.STAGES[29]["mult"]
