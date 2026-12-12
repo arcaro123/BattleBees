@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat]
+    branches: [main, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat, dev/royal-story]
   workflow_dispatch:
 
 concurrency:
