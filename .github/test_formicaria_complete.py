@@ -80,6 +80,8 @@ assert len({hashlib.sha256(pygame.image.tobytes(V.image("map-"+str(lv)),"RGB")).
 for k in P.CHAMBERS:
     assert len({hashlib.sha256(pygame.image.tobytes(V.room(k,lv),"RGBA")).digest() for lv in range(6)})==6
 for tier in range(5):assert V.image("exterior-"+str(tier)).get_size()==(840,330)
+for kind in P.CAPSULES:
+    assert len({hashlib.sha256(pygame.image.tobytes(V.image("egg-"+kind+"-"+str(i),True),"RGBA")).digest() for i in range(4)})==4
 # Each native variant loads eight frames and distinct appearances.
 assert len(E.ANTS)==18 and set(E.ANTS)==set(P.RARITY)==set(A.SPECS)
 for k in E.ANTS:
@@ -91,6 +93,21 @@ for k in E.ANTS:
         assert len({hashlib.sha256(pygame.image.tobytes(f,"RGBA")).digest() for f in frames})>=4,(k,mode)
     assert len(set(hashes))==5,k
 # Draw every screen in both languages and exercise real navigation callbacks.
+# Real button flow: one payment, three cracks, then rewards; no duplicate purchase on a rapid click.
+g._go("ant_eggs");g.draw();before=p["food"];opened=p["eggs_opened"]
+assert g.click((110,417)) and g.state=="ant_egg_open" and p["food"]==before-300
+g.click((110,417));assert p["eggs_opened"]==opened+1
+g.draw();pygame.image.save(B.screen,str(out/"ca-egg-hatching.png"))
+for i in range(3):g.draw();assert g.click((540,248))
+assert g.state=="ant_egg_result" and p["eggs_opened"]==opened+1
+assert "guardian" in p["relics"]
+p["fragments"]=30
+assert P.forge_relic(p,"earth") and P.forge_relic(p,"fang") and not P.forge_relic(p,"earth")
+assert P.toggle_relic(p,"earth") and P.toggle_relic(p,"fang") and not P.toggle_relic(p,"guardian")
+assert P.relic_bonuses(p)=={"hp":.06,"attack":.06}
+assert P.choose_skin(p,"crystal") and not P.choose_skin(p,"origin")
+assert p["seen_enemies"]
+b=A.Battle(p,41,E.ANTS);assert b.skin=="crystal" and b.relics=={"hp":.06,"attack":.06}
 g.ant_egg_results=P.open_eggs(p,"soil",10,random.Random(5))
 for lang in ("ca","en"):
     B.loc.set_language(lang);g.sv["opts"]["language"]=lang
