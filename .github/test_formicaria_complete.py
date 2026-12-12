@@ -108,6 +108,22 @@ assert P.relic_bonuses(p)=={"hp":.06,"attack":.06}
 assert P.choose_skin(p,"crystal") and not P.choose_skin(p,"origin")
 assert p["seen_enemies"]
 b=A.Battle(p,41,E.ANTS);assert b.skin=="crystal" and b.relics=={"hp":.06,"attack":.06}
+# New screen parity mechanics and save migration.
+q=copy.deepcopy(p)
+assert P.preset(q,0);original=q["deck"][:];q["deck"]=["worker"]
+assert P.preset(q,0,True) and q["deck"]==original
+q["crystals"]=1000;before=q["food"];assert P.exchange(q,0) and q["food"]==before+300
+assert P.exchange(q,0) and P.exchange(q,0) and not P.exchange(q,0)
+q["weekly"]["date"]="";w=P.week(q);w["wins"]=8
+assert P.weekly_claim(q,"wins") and not P.weekly_claim(q,"wins")
+q["owned"]["worker"]=1;q["owned"]["guard"]=1;q["owned"]["scout"]=1;q["fragments"]=100
+assert P.craft(q,"common") and q["fragments"]==90
+q["progress"]=10;q["owned"]["obsidian"]=15;q["evo"]["obsidian"]=True;q["deck"]=["obsidian","guard","scout"]
+assert P.ascend(q,"obsidian") and P.used(q)==4 and not P.ascend(q,"obsidian")
+assert P.train_mythic(q,"obsidian") and P.train_mythic(q,"obsidian") and not P.train_mythic(q,"obsidian")
+assert P.mythic_path(q,"obsidian","a") and P.mythic_bonus(q,"obsidian")[0]>1.5
+assert P.valid_deck(q,["obsidian","worker","guard","scout","royal","queen"])==["obsidian","worker","guard","scout","royal"]
+assert len(E.ROOMS)==12
 g.ant_egg_results=P.open_eggs(p,"soil",10,random.Random(5))
 for lang in ("ca","en"):
     B.loc.set_language(lang);g.sv["opts"]["language"]=lang
@@ -121,6 +137,11 @@ for lang in ("ca","en"):
         g.ant_lab_tab=mode;g.draw();pygame.image.save(B.screen,str(out/(lang+f"-lab-{mode}.png")))
     g._go("ant_living");g.ant_living_view="exterior";g.draw();pygame.image.save(B.screen,str(out/(lang+"-living-exterior.png")));g.ant_living_view="interior"
     g._go("ant_campaign");g.ant_campaign_page=1;g.draw();pygame.image.save(B.screen,str(out/(lang+"-campaign-2.png")))
+    g._go("ant_codex");g.ant_codex_mode="ants";g.draw();assert g.click((120,150)) and g.state=="ant_detail"
+    g.draw();assert g.click((48,516)) and g.state=="ant_codex"
+    g._go("ant_missions")
+    for tab in ("daily","weekly","hist"):
+        g.ant_mission_tab=tab;g.draw();pygame.image.save(B.screen,str(out/(lang+"-missions-"+tab+".png")))
     for state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
         g._go(state)
         for page in (1,2):
