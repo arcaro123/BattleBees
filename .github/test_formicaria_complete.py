@@ -15,9 +15,9 @@ assert not P.gift(p,"2025-12-31") and P.gift(p,"2026-01-02")
 p["food"]=20000;p["crystals"]=500 # test fixture, never gameplay reward
 p["pity"]["soil"]=29
 before=p["food"];r=P.open_eggs(p,"soil",1,random.Random(1))
-assert r==[("royal","new")] and p["food"]==before-300 and p["pity"]["soil"]==0
-p["owned"]["royal"]=15;p["pity"]["royal"]=3
-before=p["fragments"];assert P.open_eggs(p,"royal",1,random.Random(3))==[("royal","fragment")]
+assert len(r)==1 and P.RARITY[r[0][0]]=="legend" and r[0][1]=="new" and p["food"]==before-300 and p["pity"]["soil"]==0
+p["owned"].update({k:15 for k in P.RARITY if P.RARITY[k]=="legend"});p["pity"]["royal"]=3
+before=p["fragments"];r=P.open_eggs(p,"royal",1,random.Random(3));assert P.RARITY[r[0][0]]=="legend" and r[0][1]=="fragment"
 assert p["fragments"]==before+1
 assert P.evolve(p,"royal") and not P.evolve(p,"royal")
 p["fragments"]=9
@@ -44,7 +44,8 @@ assert g.state=="ant_result";A.proceed(g,E);assert g.state=="ant_campaign"
 b=A.Battle(p,41,E.ANTS);assert b.maxhp>A.MISSIONS[41]["hp"]
 b.food=9999;assert b.deploy(4);u=b.units[-1]
 assert u.hp>E.ANTS["royal"][4]*2.4 and u.atk>E.ANTS["royal"][5]*2.4
-# Each of the 40 native variants loads eight frames and distinct appearances.
+# Each native variant loads eight frames and distinct appearances.
+assert len(E.ANTS)==18 and set(E.ANTS)==set(P.RARITY)==set(A.SPECS)
 for k in E.ANTS:
     hashes=[]
     for mode in ("base","evo","armor","force","agility"):
@@ -66,10 +67,14 @@ for lang in ("ca","en"):
     for mode in (0,1,2):
         g.ant_lab_tab=mode;g.draw();pygame.image.save(B.screen,str(out/(lang+f"-lab-{mode}.png")))
     g._go("ant_campaign");g.ant_campaign_page=1;g.draw();pygame.image.save(B.screen,str(out/(lang+"-campaign-2.png")))
+    for state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
+        g._go(state)
+        for page in (1,2):
+            setattr(g,"page_"+state,page);g.draw();pygame.image.save(B.screen,str(out/(lang+"-"+state+f"-{page+1}.png")))
 B.loc.set_language(bee["opts"]["language"]);g.sv["opts"]["language"]=bee["opts"]["language"]
 assert {k:v for k,v in g.sv.items() if k!="empire"}==bee
 saved=json.loads(json.dumps(g.sv));E.normalize(saved);assert saved["empire"]==g.sv["empire"]
 E.leave(g);assert g.state=="base";assert E.enter(g)
 assert E.profile(g)==p
 pygame.quit()
-print("Formicaria: 40 animated forms, egg odds and pity, fragments, evolution, mutation, capped production, survival rewards, bilingual UI and save isolation verified.")
+print("Formicaria: 90 animated forms, egg odds and pity, fragments, evolution, mutation, capped production, survival rewards, bilingual UI and save isolation verified.")
