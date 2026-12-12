@@ -1,0 +1,53 @@
+name: Formicària completa (sense publicar)
+on:
+  push:
+    branches: ['dev/formicaria-completa']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: formicaria-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar i validar recursos
+        run: |
+          pip install pygame-ce Pillow
+          python -m py_compile ant_ui.py ant_progression.py ant_visual_bake.py ant_battle.py empire_expansion.py empire_world.py main.py
+          python .github/bake_evolutions.py
+          python .github/install_approved_bosses.py
+      - name: Proves de Formicària
+        run: |
+          python .github/test_formicaria_complete.py
+          python .github/test_empire.py
+          python .github/test_empire_world.py
+          python .github/test_empire_phase56.py
+          python .github/test_empire_finale.py
+          python .github/test_empire_progression.py
+      - name: Proves de regressió de les abelles
+        run: |
+          python .github/test_empire_bees.py
+          python .github/test_bee_art.py
+          python .github/test_empire_bee_campaign.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: formicaria-captures-reals
+          path: |
+            /tmp/formicaria-complete
+            /tmp/battlebees-empire
+      - name: Compilació web sense publicació
+        run: |
+          pip install pygbag==0.9.3
+          python -m pygbag --build --app_name BattleBees --title "The BattleBees" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formicaria-web-preview
+          path: build/web
+          if-no-files-found: error
