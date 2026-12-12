@@ -89,6 +89,23 @@ b,u=fixture("medic")
 assert not b.heal() and b.medic_cd==0
 u.hp=u.maxhp/2
 assert b.heal() and b.medic_cd>0
+# F3: all new roles use the actual battle engine.
+b,u=fixture("mason");e=b.spawn_enemy("corrupt_worker");hp=u.hp
+b.hit(e,u,50);assert abs(hp-u.hp-30)<1e-6 and u.skill_cd==6.
+hp=u.hp;b.hit(e,u,50);assert abs(hp-u.hp-50)<1e-6
+b,u=fixture("amber");es=[b.spawn_enemy("corrupt_guard") for _ in range(4)]
+for i,e in enumerate(es):e.x=400+i*15
+b.attack(u,es[0]);assert sum(e.slow==2.5 for e in es)==3
+b,u=fixture("hunter");e=b.spawn_enemy("corrupt_guard");e.hp=e.maxhp=10000
+hp=e.hp;b.attack(u,e);base=hp-e.hp;e.mark=4.;hp=e.hp
+b.attack(u,e);assert abs(hp-e.hp-base*1.35*1.12)<1e-6
+# F5: production preserves fractional resources, respects limits and ignores reversed clocks.
+q=copy.deepcopy(p);d=q["living"];d["rooms"]["fungus"]=5;d["rooms"]["mine"]=5
+d.update(food=0.,crystals=0.,last=1000.)
+P.accrue(q,1000+3600*60)
+assert d["food"]==P.FOOD_CAP and d["crystals"]==P.CRYSTAL_CAP
+assert P.collect(q,1000+3600*60)==(4800,48)
+assert P.collect(q,1000+3600*59)==(0,0)
 # Native environment art, rather than the older geometric fallback.
 assert len({hashlib.sha256(pygame.image.tobytes(V.image("map-"+str(lv)),"RGB")).digest() for lv in range(41,51)})==10
 for k in P.CHAMBERS:
@@ -97,7 +114,7 @@ for tier in range(5):assert V.image("exterior-"+str(tier)).get_size()==(840,330)
 for kind in P.CAPSULES:
     assert len({hashlib.sha256(pygame.image.tobytes(V.image("egg-"+kind+"-"+str(i),True),"RGBA")).digest() for i in range(4)})==4
 # Each native variant loads eight frames and distinct appearances.
-assert len(E.ANTS)==18 and set(E.ANTS)==set(P.RARITY)==set(A.SPECS)
+assert len(E.ANTS)==21 and set(E.ANTS)==set(P.RARITY)==set(A.SPECS)
 for k in E.ANTS:
     hashes=[]
     for mode in ("base","evo","armor","force","agility"):
@@ -127,7 +144,9 @@ q=copy.deepcopy(p)
 assert P.preset(q,0);original=q["deck"][:];q["deck"]=["worker"]
 assert P.preset(q,0,True) and q["deck"]==original
 q["crystals"]=1000;before=q["food"];assert P.exchange(q,0) and q["food"]==before+300
-assert P.exchange(q,0) and P.exchange(q,0) and not P.exchange(q,0)
+assert P.exchange(q,0) and P.exchange(q,0) and P.exchange(q,0)
+q["crystals"]=2;assert not P.exchange(q,0)
+q["crystals"]=1000
 q["weekly"]["date"]="";w=P.week(q);w["wins"]=8
 assert P.weekly_claim(q,"wins") and not P.weekly_claim(q,"wins")
 q["owned"]["worker"]=1;q["owned"]["guard"]=1;q["owned"]["scout"]=1;q["fragments"]=100
@@ -180,4 +199,4 @@ saved=json.loads(json.dumps(g.sv));E.normalize(saved);assert saved["empire"]==g.
 E.leave(g);assert g.state=="base";assert E.enter(g)
 assert E.profile(g)==p
 pygame.quit()
-print("Formicaria: 90 animated forms, egg odds and pity, fragments, evolution, mutation, capped production, survival rewards, bilingual UI and save isolation verified.")
+print("Formicaria: 105 animated forms, egg odds and pity, fragments, evolution, mutation, capped production, survival rewards, bilingual UI and save isolation verified.")

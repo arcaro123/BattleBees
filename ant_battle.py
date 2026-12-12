@@ -159,6 +159,8 @@ class Battle:
             if t.key=="guard":amount*=.88
             elif t.key=="carpenter":amount*=.82
             elif t.key=="obsidian":amount*=.78
+            elif t.key=="mason" and t.skill_cd<=0:
+                amount*=.60;t.skill_cd=6.
             for protector in self.units:
                 if protector.side==0 and protector.key=="obsidian" and protector.hp>0 and protector is not t:
                     protected=sorted((a for a in self.units if a.side==0 and a is not protector and a.hp>0 and abs(a.x-protector.x)<=110),key=lambda a:(abs(a.x-protector.x),a.lane))[:2]
@@ -184,8 +186,13 @@ class Battle:
                 else:self.enemy_hp=max(0.,self.enemy_hp-damage)
             else:self.hp=max(0.,self.hp-damage)
             return
+        if skill=="hunter" and t.mark>0:damage*=1.35
         self.hit(u,t,damage)
-        if skill=="mark":t.mark=4.
+        if skill=="amber":
+            t.slow=max(t.slow,2.5)
+            nearby=sorted((a for a in self.units if a.side!=u.side and a is not t and a.hp>0 and abs(a.x-t.x)<=90),key=lambda a:abs(a.x-t.x))[:2]
+            for a in nearby:a.slow=max(a.slow,2.5)
+        elif skill=="mark":t.mark=4.
         elif skill=="acid" or u.key=="root_wisp":t.slow=2.
         elif skill=="weave":t.slow=max(t.slow,3.)
         elif skill in ("fire","royal","cleave","crystal"):

@@ -2,6 +2,10 @@
 import datetime, math, random, time
 import ant_roster
 
+PRODUCTION_HOURS=48.
+FOOD_CAP=4800.
+CRYSTAL_CAP=48.
+
 RARITY={
     "worker":"common","guard":"common","scout":"common","fire":"rare",
     "acid":"rare","shield":"rare","medic":"rare","royal":"legend",
@@ -92,7 +96,7 @@ def normalize(p,old=None):
             for k in CHAMBERS:
                 v=rooms.get(k,0)
                 if isinstance(v,int):d["living"]["rooms"][k]=min(5,max(0,v))
-        for k,limit in (("food",2400),("crystals",24),("last",10**12)):
+        for k,limit in (("food",FOOD_CAP),("crystals",CRYSTAL_CAP),("last",10**12)):
             v=living.get(k,0)
             if isinstance(v,(int,float)) and math.isfinite(v):d["living"][k]=min(limit,max(0.,float(v)))
     daily=raw.get("daily")
@@ -115,7 +119,7 @@ def normalize(p,old=None):
     if isinstance(ex,dict) and isinstance(ex.get("date"),str) and isinstance(ex.get("used"),list):
         d["exchange"]["date"]=ex["date"][:10]
         for i,v in enumerate(ex["used"][:3]):
-            if isinstance(v,int):d["exchange"]["used"][i]=max(0,min((3,2,1)[i],v))
+            if isinstance(v,int):d["exchange"]["used"][i]=max(0,v)
     for k in ("stars","best_times"):
         group=raw.get(k)
         if isinstance(group,dict):
@@ -223,8 +227,8 @@ def accrue(p,now=None):
     d=p["living"];now=time.time() if now is None else now
     if not d["last"]:d["last"]=now;return
     if now<=d["last"]:return
-    hours=min(24.,(now-d["last"])/3600);f,c=rates(p)
-    d["food"]=min(2400.,d["food"]+f*hours);d["crystals"]=min(24.,d["crystals"]+c*hours);d["last"]=now
+    hours=min(PRODUCTION_HOURS,(now-d["last"])/3600);f,c=rates(p)
+    d["food"]=min(FOOD_CAP,d["food"]+f*hours);d["crystals"]=min(CRYSTAL_CAP,d["crystals"]+c*hours);d["last"]=now
 def chamber_cost(p,k):
     lv=p["living"]["rooms"][k]
     return 350*(lv+1),2*lv
@@ -290,7 +294,7 @@ def choose_skin(p,k):
     p["skin"]=k;return True
 
 WEEKLY={"wins":(8,900,8),"kills":(180,700,10)}
-EXCHANGES=((3,300,3),(10,1100,2),(30,3600,1))
+EXCHANGES=((3,300,None),(10,1100,None),(30,3600,None))
 CRAFT={"common":10,"rare":25,"legend":60}
 def week(p,today=None):
     today=today or datetime.date.today()
@@ -311,7 +315,7 @@ def exchange_state(p):
 def exchange(p,i):
     if i not in range(3):return False
     d=exchange_state(p);cost,food,limit=EXCHANGES[i]
-    if d["used"][i]>=limit or p["crystals"]<cost:return False
+    if p["crystals"]<cost:return False
     p["crystals"]-=cost;p["food"]+=food;d["used"][i]+=1;return True
 def craft(p,rarity):
     if rarity not in CRAFT or p["fragments"]<CRAFT[rarity]:return False

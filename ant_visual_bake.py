@@ -61,6 +61,15 @@ def frames(n,key):
         if key in ("royal","queen"):
             pp(c,[(63,35),(62,25),(68,30),(74,20),(79,29),(85,25),(85,35)],(217,172,67),fur=.15,seed=7)
             ep(c,74,28,2.4,2.4,(186,81,73),gloss=True,seed=3)
+        if key=="mason":
+            pp(c,[(9,39),(19,30),(32,34),(37,44),(28,51),(14,49)],(126,100,77),fur=.35,seed=12)
+            c.line([(13,40),(22,34),(31,39)],(190,157,113),2)
+        if key=="amber":
+            for j in range(3):
+                ep(c,17+j*7,40-j%2*4,5,6,(225,157,52),gloss=True,seed=j+11)
+        if key=="hunter":
+            pp(c,[(72,39),(92,32),(88,43),(76,46)],(102,160,155),fur=.18,seed=6)
+            c.line([(12,40),(25,35),(35,40)],(142,196,185),2)
         im.alpha_composite(c.result());out.append(n["pad"](n["hard"](im),12))
     out.extend([n["lean"](out[0],-5),n["lean"](out[0],8)])
     out=n["crop_union"](out)
