@@ -5,17 +5,18 @@ import ant_progression as P
 import empire_world
 import ant_battle
 import ant_environment
+import campaign_bridge as bridge
 
 _ANT_FIT={}
 
-STATES=("ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
+STATES=("ant_title","ant_news","ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
 TITLES={
-"ant_base":("Base del formiguer","Anthill base"),"ant_upgrade":("Millora les formigues","Upgrade ants"),
+"ant_base":("Base del formiguer","Anthill base"),"ant_news":("Notícies de BattleAnts","BattleAnts news"),"ant_upgrade":("Millora les formigues","Upgrade ants"),
 "ant_equip":("Equipa l'exèrcit","Equip your army"),"ant_colony":("Formiguer","Anthill"),
 "ant_lab":("Laboratori imperial","Imperial laboratory"),"ant_shop":("Botiga imperial","Imperial shop"),
 "ant_codex":("Enciclopèdia de formigues","Ant encyclopedia"),"ant_stats":("Estadístiques","Statistics"),
 "ant_options":("Opcions","Settings"),"ant_eggs":("Cambra d'incubació","Hatchery"),
-"ant_egg_open":("Incubació","Incubation"),"ant_egg_result":("Eclosió dels ous","Egg hatching"),"ant_living":("Formiguer viu","Living anthill"),
+"ant_egg_open":("Incubació","Incubation"),"ant_egg_result":("Eclosió dels ous","Egg hatching"),"ant_living":("Gran Formiguer","Great Anthill"),
 "ant_daily":("Missions diàries","Daily quests"),"ant_relics":("Relíquies imperials","Imperial relics"),"ant_skins":("Aspectes del formiguer","Anthill skins"),"ant_enemy_codex":("Bestiari enemic","Enemy bestiary"),"ant_help":("Guia de Formicària","Formicaria guide"),"ant_items":("Consumibles de combat","Battle consumables"),
 "ant_campaign":("Campanya imperial","Imperial campaign"),"ant_missions":("Missions imperials","Imperial quests"),
 "ant_challenges":("Desafiaments imperials","Imperial challenges"),
@@ -57,10 +58,12 @@ def frame(g,n,E,title=None):
         icon(s,x+19,24,k)
         n["txt_fit"](str(v),x+w-10,12,w-44,(F,S),n["C_GOLD"],right=True)
     target="ant_egg_result" if g.state=="ant_egg_open" else "ant_eggs" if g.state=="ant_egg_result" else "ant_base"
-    g.ui_button(pygame.Rect(8,495,80,42),"<",lambda:E.leave(g) if g.state=="ant_base" else g._go(target),True,B)
+    if g.state in ("ant_base","ant_news","ant_options"):target="ant_title"
+    g.ui_button(pygame.Rect(8,495,80,42),"<",lambda:g._go(target),True,B)
     return L,p
 def draw(g,n,E):
     if g.state not in STATES:return False
+    if g.state=="ant_title":bridge.draw_ant_title(g,n,E);return True
     s=n["screen"];txt=n["txt"];tf=n["txt_fit"];F=n["FONT"];M=n["FONT_M"];S=n["FONT_S"];B=n["FONT_B"]
     fg=n["C_TXT"];gold=n["C_GOLD"];L,p=frame(g,n,E);state=g.state
     def button(r,ca,en,fn,ok=True,primary=False,font=S):
@@ -102,18 +105,17 @@ def draw(g,n,E):
     if state=="ant_base":
         for i,(ca,en,t) in enumerate((("Jugar","Play","ant_campaign"),("Millora","Upgrade","ant_upgrade"),("Equipa","Equip","ant_equip"),("Formiguer","Anthill","ant_colony"),("Laboratori","Laboratory","ant_lab"))):
             button((24,56+i*53,350,46),ca,en,go(t),True,i==0,M)
-        button((390,56,160,46),"Abelles","Bees",lambda:E.leave(g))
-        button((390,110,160,50),"Formiguer viu","Living anthill",go("ant_living"),True,True)
+        button((390,56,160,46),"Notícies","News",go("ant_news"))
         card((562,56,490,183))
-        center(L("FORMICÀRIA","FORMICARIA"),807,85,M,gold)
+        center("BATTLEANTS",807,85,M,gold)
         for i,line in enumerate(n["wrap_text"](L("Construeix una colònia pròpia. Incuba ous, entrena l'exèrcit i protegeix la civilització subterrània.","Build your colony. Hatch eggs, train your army and defend the underground civilization."),F,446)):
             center(line,807,125+i*26,F)
         center(L("Campanya","Campaign")+f" · {p['progress']}/10",807,218,S,gold)
         for i,k in enumerate(p["deck"]):ant(k,600+i*(78 if len(p["deck"])>5 else 89),285,90,70)
-        card((390,326,662,147));ant("queen" if "queen" in p["owned"] else "royal",790,388,280,130)
-        button((402,342,172,46),"Formiguer viu","Living anthill",go("ant_living"),True,True)
-        center(L("Clica la formiga reial","Click the royal ant"),790,458,S,gold)
-        g.btn(pygame.Rect(650,335,280,115),go("ant_living"))
+        card((390,326,662,147))
+        ant("queen",721,386,360,127)
+        center(L("Clica la formiga per entrar al Gran Formiguer","Click the ant to enter the Great Anthill"),721,458,S,gold)
+        g.btn(pygame.Rect(541,325,360,137),go("ant_living"))
         for j,(ca,en,t,k) in enumerate((("Missions","Quests","ant_missions",None),("Terra","Earth","ant_eggs","soil"),("Cristall","Crystal","ant_eggs","crystal"),("Reial","Royal","ant_eggs","royal"),("Botiga","Shop","ant_shop",None))):
             r=pygame.Rect(28+j*70,330,66,142);g.card(r)
             if k:icon(s,r.centerx,r.y+48,k,23)
@@ -124,6 +126,18 @@ def draw(g,n,E):
             g.btn(r,go(t))
         for i,(ca,en,t) in enumerate((("Enciclopèdia","Encyclopedia","ant_codex"),("Diàries","Daily","ant_daily"),("Estadístiques","Stats","ant_stats"),("Opcions","Settings","ant_options"),("Reptes","Challenges","ant_challenges"),("Relíquies","Relics","ant_relics"))):
             button((98+i*145,495,138,42),ca,en,go(t))
+        return True
+    if state=="ant_news":
+        notes=(
+            ("Una nova història","A new story","Formicària s'ha convertit en BattleAnts. El progrés de les dues colònies es conserva per separat.","Formicaria is now BattleAnts. The two colonies keep separate progress."),
+            ("Gran Formiguer","Great Anthill","Clica la formiga reial per construir cambres i recollir la producció.","Click the royal ant to build rooms and collect resources."),
+            ("Desafiaments de la colònia","Colony challenges","La supervivència es desbloqueja després de tres nivells; els desafiaments, després de la campanya.","Survival unlocks after three levels; challenges after the campaign."),
+        )
+        for j,(ca,en,body,body_en) in enumerate(notes):
+            y=65+j*135;card((110,y,860,122))
+            fitcenter(L(ca,en),540,y+23,820,M,gold)
+            for i,line in enumerate(n["wrap_text"](L(body,body_en),F,795)):
+                center(line,540,y+64+i*25,F)
         return True
     if state=="ant_campaign":
         pg=max(0,min(1,getattr(g,"ant_campaign_page",min(p["progress"],9)//6)))
@@ -365,9 +379,10 @@ def draw(g,n,E):
             on=g.sv["opts"].get(k,False);button((45,65+i*76,470,60),ca+(" · Sí" if on else " · No"),en+(" · On" if on else " · Off"),lambda k=k:g.toggle_opt(k),True,on,F)
         button((600,100,200,50),"Català","Català",lambda:g.choose_language("ca"))
         button((820,100,200,50),"English","English",lambda:g.choose_language("en"))
-        center(L("Opcions compartides pels dos bàndols","Settings shared by both factions"),810,180,S)
+        center(L("Bàndol · Formigues","Faction · Ants"),810,166,S,gold)
+        button((600,185,420,39),"Canvia a les abelles","Switch to bees",lambda:bridge.switch(g,E,"bees"),True,True)
         for i,(k,ca,en) in enumerate((("music_volume","Volum música","Music volume"),("sfx_volume","Volum efectes","Effects volume"))):
-            y=232+i*110;center(L(ca,en),810,y,F,gold);center(f"{int(g.sv['opts'].get(k,.6)*100)}%",810,y+44,M)
+            y=248+i*103;center(L(ca,en),810,y,F,gold);center(f"{int(g.sv['opts'].get(k,.6)*100)}%",810,y+44,M)
             button((610,y+22,85,44),"-","-",lambda k=k:g.vol_step(-.1,k))
             button((925,y+22,85,44),"+","+",lambda k=k:g.vol_step(.1,k))
         return True
