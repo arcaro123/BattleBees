@@ -9263,15 +9263,16 @@ class Game(GameUI):
         if self.headless:
             return self.start(i)
         lines = LEVEL_DIALOGUES.get(i)
-        if 30<=i<40 and str(i) not in self.sv["dlg_seen"]:
+        story_tag="royal_story_v2_"+str(i) if 24<=i<40 else str(i)
+        if 30<=i<40 and story_tag not in self.sv["dlg_seen"]:
             def launch_empire():
-                self.sv["dlg_seen"].append(str(i));self.save();self._launch_level(i)
+                self.sv["dlg_seen"].append(story_tag);self.save();self._launch_level(i)
             empire_story.start(self,i+1,"before",launch_empire,STAGES[i]["bg"])
             return
         boss = STAGES[i]["boss"]
-        if lines and (boss or str(i) not in self.sv["dlg_seen"]):
+        if lines and (boss or story_tag not in self.sv["dlg_seen"]):
             if not boss:
-                self.sv["dlg_seen"].append(str(i))
+                self.sv["dlg_seen"].append(story_tag)
                 self.save()
             self.start_dialogue(lines, lambda: self._launch_level(i), STAGES[i]["bg"])
             return
@@ -9314,8 +9315,8 @@ class Game(GameUI):
             self.go("conquest");return
         level=self.stage.get("empire_level")
         if res and res["win"] and level:
-            tag="empire_after_"+str(level)
-            handoff=level==40 and not self.sv["empire"].get("credits_seen",False)
+            tag="royal_story_v2_after_"+str(level)
+            handoff=level==40 and (not self.sv["empire"].get("credits_seen",False) or tag not in self.sv["dlg_seen"])
             if handoff or tag not in self.sv["dlg_seen"]:
                 def finish_scene():
                     if tag not in self.sv["dlg_seen"]:self.sv["dlg_seen"].append(tag)
