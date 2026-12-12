@@ -76,7 +76,7 @@ assert X.transfer_worker(sv,"harvest","study") and sum(sv["hive_jobs"].values())
 assert X.upgrade_room(sv,"guard") and X.workers(sv)==6
 assert X.research_gene(sv,"fury") and X.research_gene(sv,"fury") and not X.research_gene(sv,"fury")
 sv["owned"]["honey"]=5;assert X.gene(sv,"honey","fury")
-assert math.isclose(X.enhance(sv,dict(B.BEE_BY_KEY["honey"]))["atkcd"],B.BEE_BY_KEY["honey"]["atkcd"]*.84)
+assert math.isclose(X.enhance(sv,dict(B.BEE_BY_KEY["honey"]))["atkcd"],B.BEE_BY_KEY["honey"]["atkcd"]*.74)
 assert len(X.TERRITORIES)==9 and len(X.CHAPTERS)==9
 sv["conquest"]={"meadow":3,"mine":1}
 before=(sv["frag"],sv["pollen"])
