@@ -8,7 +8,7 @@ import ant_environment
 
 _ANT_FIT={}
 
-STATES=("ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items")
+STATES=("ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
 TITLES={
 "ant_base":("Base del formiguer","Anthill base"),"ant_upgrade":("Millora les formigues","Upgrade ants"),
 "ant_equip":("Equipa l'exèrcit","Equip your army"),"ant_colony":("Formiguer","Anthill"),
@@ -16,7 +16,7 @@ TITLES={
 "ant_codex":("Enciclopèdia de formigues","Ant encyclopedia"),"ant_stats":("Estadístiques","Statistics"),
 "ant_options":("Opcions","Settings"),"ant_eggs":("Cambra d'incubació","Hatchery"),
 "ant_egg_open":("Incubació","Incubation"),"ant_egg_result":("Eclosió dels ous","Egg hatching"),"ant_living":("Formiguer viu","Living anthill"),
-"ant_daily":("Missions diàries","Daily quests"),"ant_items":("Consumibles de combat","Battle consumables"),
+"ant_daily":("Missions diàries","Daily quests"),"ant_relics":("Relíquies imperials","Imperial relics"),"ant_skins":("Aspectes del formiguer","Anthill skins"),"ant_enemy_codex":("Bestiari enemic","Enemy bestiary"),"ant_help":("Guia de Formicària","Formicaria guide"),"ant_items":("Consumibles de combat","Battle consumables"),
 "ant_campaign":("Campanya imperial","Imperial campaign"),"ant_missions":("Missions imperials","Imperial quests"),
 "ant_challenges":("Desafiaments imperials","Imperial challenges"),
 }
@@ -122,7 +122,7 @@ def draw(g,n,E):
             if k:
                 cap=P.CAPSULES[k];fitcenter(str(cap[3]),r.centerx,r.y+119,60,S,gold)
             g.btn(r,go(t))
-        for i,(ca,en,t) in enumerate((("Enciclopèdia","Encyclopedia","ant_codex"),("Diàries","Daily","ant_daily"),("Estadístiques","Stats","ant_stats"),("Opcions","Settings","ant_options"),("Reptes","Challenges","ant_challenges"))):
+        for i,(ca,en,t) in enumerate((("Enciclopèdia","Encyclopedia","ant_codex"),("Diàries","Daily","ant_daily"),("Estadístiques","Stats","ant_stats"),("Opcions","Settings","ant_options"),("Reptes","Challenges","ant_challenges"),("Relíquies","Relics","ant_relics"))):
             button((98+i*145,495,138,42),ca,en,go(t))
         return True
     if state=="ant_campaign":
@@ -179,6 +179,53 @@ def draw(g,n,E):
             for i,count in enumerate((1,10)):
                 button((x+10+i*156,390,150,55),f"{count} · {cost*count} "+L("aliment","food") if cur=="food" else f"{count} · {cost*count} "+L("cristalls","crystals"),f"{count} · {cost*count} "+("food" if cur=="food" else "crystals"),lambda k=k,count=count:incubate(k,count),p[cur]>=cost*count,True)
         return True
+    if state=="ant_relics":
+        for i,(k,(ca,en,desc,descen,effect,value,cost)) in enumerate(P.RELICS.items()):
+            x=25+(i%3)*345;y=60+(i//3)*210;card((x,y,330,204),"rare" if cost else "legend")
+            fitcenter(L(ca,en),x+165,y+20,310,F,gold)
+            icon(s,x+62,y+88,"fragment" if cost else "crystals",30)
+            fitcenter(L(desc,descen),x+206,y+72,220,F)
+            owned=k in p["relics"];on=k in p["relic_equipped"]
+            if owned:
+                button((x+15,y+148,300,42),"Treu" if on else "Equipa","Remove" if on else "Equip",lambda k=k:action(P.toggle_relic,k),on or len(p["relic_equipped"])<2,on)
+            elif cost:
+                button((x+15,y+148,300,42),f"Forja · {cost} fragments",f"Forge · {cost} fragments",lambda k=k:action(P.forge_relic,k),p["fragments"]>=cost)
+            else:
+                ca_,en_={"queen_seal":("Supera el nivell 45","Clear level 45"),"origin_heart":("Supera el nivell 50","Clear level 50"),"guardian":("Supera un guardià","Defeat a guardian")}[k]
+                fitcenter(L(ca_,en_),x+165,y+168,300,S)
+        center(L("Relíquies equipades","Equipped relics")+f": {len(p['relic_equipped'])}/2",540,516,F,gold);return True
+    if state=="ant_skins":
+        for i,(k,(ca,en,base,unlock)) in enumerate(P.SKINS.items()):
+            x=22+i*264;card((x,65,250,410));fitcenter(L(ca,en),x+125,105,235,F,gold)
+            im=n["fit"](n["IMG"]["base_empire_"+str(base)],218,230);s.blit(im,im.get_rect(center=(x+125,245)))
+            on=p["skin"]==k;ok=p["progress"]>=unlock
+            center(L("Disponible","Available") if ok else L("Supera el nivell","Clear level")+f" {40+unlock}",x+125,365,S)
+            button((x+10,404,230,45),"Actiu" if on else "Equipa","Active" if on else "Equip",lambda k=k:action(P.choose_skin,k),ok and not on,on)
+        return True
+    if state=="ant_enemy_codex":
+        keys=list(P.ENEMY_NAMES)
+        for i,k in enumerate(page(keys,"page_ant_enemy_codex")):
+            x=22+(i%4)*264;y=65+(i//4)*206;card((x,y,250,195),"legend" if k in ("corrupt_queen","origin") else None)
+            seen=k in p["seen_enemies"]
+            fitcenter(L(*P.ENEMY_NAMES[k]) if seen else L("No descobert","Undiscovered"),x+125,y+20,236,F,gold)
+            if seen:
+                im=n["fit"](ant_battle.surface(n,k,int(g.anim*8)%8),150,105);s.blit(im,im.get_rect(center=(x+125,y+83)))
+                data=ant_battle.ENEMIES[k];center(f"HP {data[1]} · ATK {data[2]}",x+125,y+158,S)
+            else:center("?",x+125,y+96,B)
+        button((300,495,210,42),"Formigues","Ants",go("ant_codex"))
+        center(f"{len(p['seen_enemies'])}/{len(keys)}",600,516,F,gold);return True
+    if state=="ant_help":
+        sections=(
+            ("1 · La teva colònia","1 · Your colony","L'aliment serveix per millorar i reclutar formigues. Els cristalls permeten investigar i incubar ous especials.","Food upgrades and recruits ants. Crystals unlock research and special eggs."),
+            ("2 · Combat","2 · Battle","Utilitza 1–6 per desplegar, W per ampliar el magatzem, Q per donar una ordre, E per recuperar i Tab per canviar la velocitat.","Use 1–6 to deploy, W to expand storage, Q to rally, E to heal and Tab to change speed."),
+            ("3 · Progressió","3 · Progression","Evoluciona les formigues al nivell 15. Els fragments obtinguts d'ous duplicats desbloquegen mutacions i relíquies.","Evolve ants at level 15. Fragments from duplicate eggs unlock mutations and relics."),
+            ("4 · Dos bàndols","4 · Two factions","Pots tornar a l'altra colònia des de la base. Les formigues, l'aliment i els cristalls es desen de manera independent.","Switch colonies from the base. Ants, food and crystals are saved independently."),
+        )
+        for i,(ca,en,desc,descen) in enumerate(sections):
+            x=25+(i%2)*518;y=60+(i//2)*210;card((x,y,505,202))
+            fitcenter(L(ca,en),x+252,y+30,470,M,gold)
+            for j,line in enumerate(n["wrap_text"](L(desc,descen),F,455)):center(line,x+252,y+78+j*26,F)
+        return True
     if state=="ant_items":
         for i,(k,(ca,en,cur,cost,desc,descen)) in enumerate(P.ITEMS.items()):
             x=25+i*345;card((x,65,330,410))
@@ -216,6 +263,7 @@ def draw(g,n,E):
         button((390,438,300,42),"Continua","Continue",go("ant_eggs"),True,True);return True
     if state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
         if state=="ant_shop":button((300,495,210,42),"Consumibles","Consumables",go("ant_items"))
+        if state=="ant_codex":button((300,495,210,42),"Enemics","Enemies",go("ant_enemy_codex"))
         if state=="ant_equip":center(L("Equip","Army")+f": {len(p['deck'])}/{6 if p['slot6'] else 5}",370,516,S,gold)
         keys=list(p["owned"]) if state in ("ant_upgrade","ant_equip") else list(E.ANTS)
         for i,k in enumerate(page(keys,"page_"+state)):
@@ -270,6 +318,8 @@ def draw(g,n,E):
                 fitcenter(L(*effects[k]),x+210,y+82,220,S)
                 center(f"{lv}/10",x+210,y+118,M)
                 button((x+15,y+148,300,42),f"Millora · {150*lv}" if lv<10 else "Nivell màxim",f"Upgrade · {150*lv}" if lv<10 else "Max level",lambda k=k:E.room(g,k),lv<10 and p["food"]>=150*lv)
+            button((98,495,180,42),"Aspectes","Skins",go("ant_skins"))
+            button((288,495,140,42),"Guia","Guide",go("ant_help"))
             button((675,495,389,42),"6a plaça desbloquejada" if p["slot6"] else "6a plaça · 1200 aliment / 12 cristalls","6th slot unlocked" if p["slot6"] else "6th slot · 1200 food / 12 crystals",lambda:action(P.unlock_slot),not p["slot6"] and p["progress"]>=3 and p["food"]>=1200 and p["crystals"]>=12,True)
         else:
             P.accrue(p);d=p["living"];f,c=P.rates(p)
