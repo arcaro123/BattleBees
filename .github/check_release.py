@@ -21,7 +21,7 @@ with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None
     modules=("main.py","bee_catalog.py","battle_clock.py","evolution.py",
              "evolution_catalog.py","evolution_art.py","evolution_ui.py",
-             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","relics.py","survival_bosses.py","guardian_art.py","hive_expansion.py","localization.py","legend_art.py","hive_ui.py","empire_expansion.py","empire_story.py","empire_bees.py","empire_world.py","great_hive.py","ant_battle.py","empire_finale.py")
+             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","relics.py","survival_bosses.py","guardian_art.py","hive_expansion.py","localization.py","legend_art.py","hive_ui.py","empire_expansion.py","empire_story.py","empire_bees.py","empire_world.py","great_hive.py","ant_battle.py","empire_finale.py","empire_fx.py")
     assert not any(n=="admin_lab.py" or n.endswith("/admin_lab.py") for n in names),"Admin module must not ship"
     for f in modules:
         assert any(n==f or n.endswith("/"+f) for n in names),f
@@ -49,6 +49,9 @@ with zipfile.ZipFile(apk) as z:
     forms=[n for n in names if "/evolutions/" in n and n.endswith(".png")]
     assert len(forms)==364 and len(set(forms))==364,len(forms)
     world=[n for n in names if "/empire_visuals/" in n and n.endswith(".png")]
+    hive=[n for n in names if "/great_hive/" in n and n.endswith(".png")]
+    assert len(hive)==6 and len(set(hive))==6,len(hive)
+    for n in hive:assert z.read(n)==(Path("assets/great_hive")/Path(n).name).read_bytes(),n
     assert len(world)==28 and len(set(world))==28,len(world)
     for n in world:
         assert z.read(n)==(Path("assets/empire_visuals")/Path(n).name).read_bytes(),n

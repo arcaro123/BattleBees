@@ -4094,6 +4094,7 @@ import hive_ui
 import empire_expansion as empire
 import empire_story
 import empire_bees
+import empire_fx
 import empire_world
 import great_hive
 import ant_battle
@@ -5056,6 +5057,7 @@ def load_images_iter(progress=None, out=None):
     pygame.draw.rect(tower, light, (34, 70, 2, 10))
     img["base_hive_eternal"] = pygame.transform.scale(tower, (140, 180))
     empire_world.install(img)
+    empire_fx.build(img)
     img.update(titan_art.load(_asset_path("titan_atlas.png")))
     img.update(guardian_art.load(_asset_path))
     m=pygame.mask.from_surface(img["enemy_eternal_guardian"][0])
@@ -6406,6 +6408,7 @@ class GameUI:
             txt(expansion.L("Objectiu: ","Objective: ")+str(self.kills)+"/"+str(self.stage["hunt_goal"]),W//2,72,FONT_M,C_GOLD,center=True)
         for u in sorted(self.cats + self.enemies, key=lambda u: u.y):
             u.draw(self)
+            empire_fx.status(self,u,globals())
             if self.stage.get("empire_level")==33 and u.d.get("id")=="empire_spore" and self.time%8<3:
                 pygame.draw.ellipse(screen,(91,220,220),(int(u.x-u.r),int(u.y-4),u.r*2,9),2)
             if getattr(u,"empire_factory_until",0)>self.time:

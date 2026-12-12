@@ -95,7 +95,7 @@ def frames(key,mutation=None,evolved=False,branch=None):
     return out
 
 def tick(g,u,dt,n):
-    for field in ("empire_mark","empire_buff","empire_dodge","empire_skill_cd"):
+    for field in ("empire_mark","empire_buff","empire_dodge","empire_skill_cd","empire_resin_visual"):
         setattr(u,field,max(0.,getattr(u,field,0.)-dt))
     if u.side!=0 or u.hp<=0:return
     if hasattr(u,"empire_life"):
@@ -107,12 +107,13 @@ def tick(g,u,dt,n):
     if skill=="barrier" and near:
         for a in near[:2]:
             a.branch_shield=max(a.branch_shield,3.)
-            g.spawn_fx("fx_heal",a.x,a.y-a.d["hover"]-22)
+            a.empire_resin_visual=3.
+            g.spawn_fx("fx_empire_resin",a.x,a.y-a.d["hover"]-22)
         u.empire_skill_cd=6.
     elif skill=="buff" and near:
         for a in near[:2]:
             a.empire_buff=5.
-            g.spawn_fx("fx_heal",a.x,a.y-a.d["hover"]-22)
+            g.spawn_fx("fx_empire_alchemy",a.x,a.y-a.d["hover"]-22)
         u.empire_skill_cd=8.
     elif skill=="summon" and len(g.cats)<g.bee_cap():
         count=min(2-sum(getattr(a,"empire_parent",None) is u and a.hp>0 for a in g.cats),g.bee_cap()-len(g.cats))
@@ -120,11 +121,12 @@ def tick(g,u,dt,n):
             d=dict(n["BEE_BY_KEY"]["honey"]);d["hp"]=u.max*.09;d["atk"]=u.d["atk"]*.45
             a=n["Unit"](d,0);a.x=max(n["CAT_BASE_X"]+50,u.x-u.r-a.r-6-i*12);a.empire_life=10.;a.empire_parent=u
             g.cats.append(a)
+            g.spawn_fx("fx_empire_imperial",*g.tpos(a))
         u.empire_skill_cd=12.
     elif skill=="charge" and getattr(u,"empire_charge",0)>=u.max*.15:
         for a in sorted((a for a in g.enemies if a.hp>0 and abs(a.x-u.x)<=135),key=lambda a:abs(a.x-u.x))[:5]:
             g.hurt(u,a,min(u.d["atk"]*2.8,u.empire_charge*.4))
-        g.spawn_fx("fx_ring_big",u.x,n["GROUND"]+8,fps=13)
+        g.spawn_fx("fx_empire_obsidian",u.x,n["GROUND"]+8,fps=13)
         u.empire_charge=0.;u.empire_skill_cd=5.
 
 def damage(g,u,t,amount):
@@ -133,11 +135,15 @@ def damage(g,u,t,amount):
         if getattr(t,"empire_mark",0)>0:amount*=1.12
     if getattr(t,"side",None)!=0 or getattr(u,"side",None)!=1:return amount
     if t.d.get("style")=="dodge" and getattr(t,"empire_dodge",0)<=0:
-        t.empire_dodge=5.;g.spawn_fx("fx_hit_g",t.x,t.y-t.d["hover"]);return 0.
+        t.empire_dodge=5.;g.spawn_fx("fx_empire_shadow",t.x,t.y-t.d["hover"]);return 0.
     for a in g.cats:
         if a.hp<=0 or a.d.get("style")!="protect":continue
         targets=sorted((v for v in g.cats if v.hp>0 and v is not a and 0<=a.x-v.x<=140),key=lambda v:a.x-v.x)[:2]
-        if t in targets:amount*=.8;break
+        if t in targets:
+            amount*=.8
+            if getattr(t,"empire_bastion_flash",-1.)<=g.time:
+                g.spawn_fx("fx_empire_bastion",*g.tpos(t));t.empire_bastion_flash=g.time+.4
+            break
     if t.d.get("style")=="charge":t.empire_charge=min(t.max*.35,getattr(t,"empire_charge",0.)+amount)
     return amount
 
@@ -151,23 +157,24 @@ def attack(g,u,t,n):
             if u.hp<=0:return
             if skill=="pierce":
                 foes=sorted((a for a in g.foes_of(u) if a is not t and a.hp>0 and 0< (a.x-t.x)*u.dir<=140),key=lambda a:abs(a.x-t.x))[:2]
-                g.deal(u,t,1.,"fx_hit_g")
-                for a in foes:g.deal(u,a,.7,"fx_hit_g")
+                g.deal(u,t,1.,"fx_empire_emerald")
+                for a in foes:g.deal(u,a,.7,"fx_empire_emerald")
             elif skill=="beam":
                 if getattr(u,"empire_beam_target",None) is not t:u.empire_beam_target=t;u.empire_beam_hits=0
-                g.deal(u,t,1.+.2*min(4,u.empire_beam_hits),"fx_hit_g");u.empire_beam_hits+=1
+                g.deal(u,t,1.+.2*min(4,u.empire_beam_hits),"fx_empire_celestial");u.empire_beam_hits+=1
             else:
-                g.deal(u,t,1.,"fx_hit_g")
+                g.deal(u,t,1.,"fx_empire_magnetic")
                 if unit:
                     for a in sorted((a for a in g.foes_of(u) if a.hp>0 and abs(a.x-t.x)<=100),key=lambda a:abs(a.x-t.x))[:3]:
                         if a is not t and not getattr(a,"guardian_key",None) and not a.d.get("id","").startswith("empire_"):
                             a.x+=max(-35.,min(35.,t.x-a.x))
                         a.slow_t=max(a.slow_t,2.)
             n["evolution"].after_projectile(g,u,t,unit)
-        x,y=g.tpos(t);g.shots.append(dict(x0=u.x,y0=u.y-u.d["hover"]-20,x1=x,y1=y,t=0.,dur=.23,img=n["IMG"]["proj_orb"],cb=impact))
+        x,y=g.tpos(t);g.shots.append(dict(x0=u.x,y0=u.y-u.d["hover"]-20,x1=x,y1=y,t=0.,dur=.23,img=n["IMG"]["proj_empire_"+{"pierce":"emerald","pull":"magnetic","beam":"celestial"}[skill]],cb=impact))
     else:
         g.deal(u,t,1.,"fx_hit")
-        if skill=="mark" and unit and t.hp>0:t.empire_mark=4.
+        if skill=="mark" and unit and t.hp>0:
+            t.empire_mark=4.;g.spawn_fx("fx_empire_mark",*g.tpos(t))
     return True
 
 # Stat-focused branches retain the species' unique signature ability.

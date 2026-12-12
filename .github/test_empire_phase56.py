@@ -25,6 +25,17 @@ assert g.battle_relics["base_hp"]>=.04 and g.battle_relics["income"]>=.025
 g._go("base")
 out=Path("/tmp/battlebees-empire");out.mkdir(exist_ok=True)
 g._go("great_hive");g.draw();pygame.image.save(B.screen,str(out/"great-hive.png"))
+assert len(H.art()["rooms"])==48 and len(H.art()["exteriors"])==5
+assert H.exterior_tier(g.sv)==1
+g.great_hive_view="exterior";g.draw();pygame.image.save(B.screen,str(out/"great-hive-exterior.png"))
+g.great_hive_view="interior"
+for lv in (0,5):
+    before=dict(H.data(g.sv)["rooms"])
+    H.data(g.sv)["rooms"].update({k:lv for k in H.ROOMS})
+    for view in ("interior","exterior"):
+        g.great_hive_view=view;g.draw()
+        pygame.image.save(B.screen,str(out/f"great-hive-{view}-{lv}.png"))
+    H.data(g.sv)["rooms"].update(before)
 assert E.enter(g);g._go("ant_campaign");g.draw()
 bee=copy.deepcopy({k:v for k,v in g.sv.items() if k!="empire"})
 p=E.profile(g)

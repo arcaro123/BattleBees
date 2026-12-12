@@ -1,5 +1,5 @@
 """The Great Hive: persistent construction, capped production and visible rooms."""
-import math,time
+import math,time,os
 import pygame
 ROOMS={
 "royal":("Cambra reial","Royal chamber","Millora la vida del rusc","Improves hive health",18000,8,(222,166,68)),
@@ -66,6 +66,32 @@ def bonus(sv,k):
     return {"hp":.04*level(sv,"royal"),"cd":.025*level(sv,"nursery"),
             "attack":.03*level(sv,"lab"),"income":.025*level(sv,"embassy"),
             "resist":.025*level(sv,"fortress")}.get(k,0.)
+_ART={}
+def art():
+    if _ART:return _ART
+    directory=os.path.join(os.path.dirname(os.path.abspath(__file__)),"assets","great_hive")
+    path=os.path.join(directory,"rooms.png")
+    if not os.path.isfile(path):return _ART
+    atlas=pygame.image.load(path).convert_alpha()
+    assert atlas.get_size()==(864,896)
+    _ART["rooms"]={(key,lv):atlas.subsurface((lv*144,i*112,144,112)).copy() for i,key in enumerate(ROOMS) for lv in range(6)}
+    _ART["exteriors"]=[pygame.image.load(os.path.join(directory,f"exterior-{i}.png")).convert() for i in range(5)]
+    return _ART
+
+def exterior_tier(sv):
+    return min(4,sum(data(sv)["rooms"].values())//8)
+
+def room_effect(key,lv):
+    values={"royal":4,"nursery":2.5,"lab":3,"embassy":2.5,"fortress":2.5}
+    if key=="honey":return str(125*lv)+" mel/h",str(125*lv)+" honey/h"
+    if key=="amber":return f"{.125*lv:.3f}".rstrip("0").rstrip(".")+" ambre/h",f"{.125*lv:.3f}".rstrip("0").rstrip(".")+" amber/h"
+    if key in values:
+        v=values[key]*lv
+        sign="−" if key in ("nursery","fortress") else "+"
+        label=sign+f"{v:g}%"
+        return label,label
+    return "",""
+
 def draw(g,n):
     screen=n["screen"];F=n["FONT"];S=n["FONT_S"];M=n["FONT_M"];B=n["FONT_B"]
     txt=n["txt"];tf=n["txt_fit"];sv=g.sv
@@ -75,37 +101,46 @@ def draw(g,n):
         txt(L("Disponible després del nivell 30","Available after level 30"),540,245,M,n["C_GOLD"],center=True);return
     accrue(sv);d=data(sv);sel=getattr(g,"great_hive_selected","royal")
     if sel not in ROOMS:sel="royal"
-    # Cutaway, eight connected honeycomb chambers, outer wall expands as rooms grow.
-    panel=pygame.Rect(18,60,650,418)
-    pygame.draw.rect(screen,(35,27,24),panel,border_radius=10)
-    pygame.draw.rect(screen,(150,103,50),panel,2,border_radius=10)
-    built=sum(d["rooms"].values())
-    txt(L("Ciutadella del Gran Rusc","Great Hive citadel")+" · "+str(built)+"/40",panel.centerx,78,M,n["C_GOLD"],center=True)
-    for i,(k,r) in enumerate(ROOMS.items()):
-        row=i//4;col=i%4;x=98+col*155+(18 if row else 0);y=204+row*151
-        lv=d["rooms"][k];accent=r[-1];radius=68+min(5,lv)
-        pts=[(x+round(radius*math.cos(j*math.pi/3)),y+round(radius*math.sin(j*math.pi/3))) for j in range(6)]
-        pygame.draw.polygon(screen,(87,58,33) if lv else (54,44,37),pts)
-        pygame.draw.polygon(screen,accent if lv else (115,88,60),pts,4 if k==sel else 2)
-        pygame.draw.rect(screen,(29,24,24),(x-29,y-29,58,40),border_radius=7)
-        # Chamber contents and construction indicators.
-        if k in ("honey","amber"):
-            for j in range(min(5,lv+1)):
-                xx=x-22+j*11
-                pygame.draw.polygon(screen,accent,[(xx,y+4),(xx-4,y-8),(xx,y-17),(xx+4,y-8)])
-        elif k in ("fortress","royal"):
-            pygame.draw.polygon(screen,accent,[(x-24,y+3),(x-24,y-18),(x-12,y-10),(x,y-24),(x+12,y-10),(x+24,y-18),(x+24,y+3)])
-        else:
-            for j in range(3):pygame.draw.circle(screen,accent,(x-15+j*15,y-9),5+min(3,lv))
-        tf(L(*r[:2]),x,y+16,124,(S,),n["C_TXT"],center=True)
-        txt(str(lv)+"/5",x,y+34,S,n["C_GOLD"],center=True)
-        for j in range(lv):pygame.draw.rect(screen,accent,(x-25+j*10,y+51,8,4))
-        g.btn(pygame.Rect(x-65,y-65,130,130),lambda k=k:setattr(g,"great_hive_selected",k))
+    # Original UI frames and baked wax-texture cutaway / exterior assets.
+    panel=pygame.Rect(18,60,650,418);g.card(panel)
+    built=sum(d["rooms"].values());assets=art()
+    mode=getattr(g,"great_hive_view","interior")
+    txt(L("El Gran Rusc","The Great Hive")+" · "+str(built)+"/40",34,76,M,n["C_GOLD"])
+    for i,(key,ca,en) in enumerate((("interior","Interior","Interior"),("exterior","Exterior","Exterior"))):
+        g.ui_button(pygame.Rect(408+i*121,68,116,32),L(ca,en),lambda key=key:setattr(g,"great_hive_view",key),True,S,"primary" if mode==key else "normal")
+    if mode=="exterior" and assets:
+        tier=exterior_tier(sv)
+        screen.blit(assets["exteriors"][tier],(33,112))
+        names=(("Rusc inicial","Initial hive"),("Colònia ampliada","Expanded colony"),("Fortalesa","Fortress"),("Ciutadella","Citadel"),("Gran Rusc imperial","Imperial Great Hive"))
+        txt(L(*names[tier]),panel.centerx,445,S,n["C_GOLD"],center=True)
+        if tier<4:txt(L("Següent ampliació","Next expansion")+f": {built}/{(tier+1)*8}",panel.centerx,463,S,n["C_TXT"],center=True)
+    else:
+        for i,(k,r) in enumerate(ROOMS.items()):
+            row=i//4;col=i%4;x=98+col*155;y=170+row*173;lv=d["rooms"][k]
+            if assets:
+                im=assets["rooms"][k,lv]
+                screen.blit(im,im.get_rect(center=(x,y)))
+            else:
+                radius=65;pts=[(x+round(radius*math.cos(j*math.pi/3)),y+round(radius*.77*math.sin(j*math.pi/3))) for j in range(6)]
+                pygame.draw.polygon(screen,(87,58,33) if lv else (54,44,37),pts)
+                pygame.draw.polygon(screen,r[-1] if lv else (115,88,60),pts,2)
+            hit=pygame.Rect(x-73,y-59,146,153)
+            if k==sel:pygame.draw.rect(screen,(222,175,79),hit,2,border_radius=4)
+            tf(L(*r[:2]),x,y+58,138,(S,),n["C_TXT"],center=True)
+            txt((L("Per construir","Unbuilt") if not lv else L("Nivell","Level")+f" {lv}/5"),x,y+78,S,n["C_GOLD"],center=True)
+            g.btn(hit,lambda k=k:setattr(g,"great_hive_selected",k))
+        txt(L("Selecciona una cambra per construir-la o ampliar-la.","Select a chamber to build or expand it."),panel.centerx,453,S,n["C_TXT"],center=True)
     r=ROOMS[sel];lv=d["rooms"][sel];mc,ac=price(sv,sel)
     info=pygame.Rect(684,60,378,418);g.card(info)
     tf(L(*r[:2]),info.centerx,91,340,(M,F),n["C_GOLD"],center=True)
     tf(L(*r[2:4]),info.centerx,125,350,(F,S),n["C_TXT"],center=True)
     txt(L("Nivell","Level")+f" {lv}/5",info.centerx,165,M,n["C_TXT"],center=True)
+    if sel!="trophy":
+        ca,en=room_effect(sel,lv)
+        na,ne=room_effect(sel,min(5,lv+1))
+        if ca:
+            label=L(ca,en) if lv==5 else L(ca,en)+" → "+L(na,ne)
+            tf(label,info.centerx,198,350,(F,S),n["C_GOLD"],center=True)
     if sel=="trophy":
         txt(L("Caps superats","Bosses defeated")+f": {sum(sv['progress']>=i for i in (24,30,35,40))}/4",info.centerx,198,S,n["C_GOLD"],center=True)
     cost=f"{mc} "+L("mel","honey")+f" · {ac} "+L("ambre","amber")
@@ -114,6 +149,6 @@ def draw(g,n):
     label=L("Nivell màxim","Max level") if lv==MAX_LEVEL else L("Desbloqueig al nivell 40","Unlocks at level 40") if sel=="embassy" and sv["progress"]<40 else L("Construeix","Build") if lv==0 else L("Amplia","Expand")
     g.ui_button(pygame.Rect(704,260,338,44),label,lambda:upgrade(g,sel),ok,F,"primary")
     h,a=rate(sv)
-    tf(L("Producció per hora","Hourly production")+f": {h} / {a:.2f}",info.centerx,325,350,(S,),n["C_TXT"],center=True)
+    tf(L("Producció per hora","Hourly production")+f": {h} "+L("mel/h","honey/h")+f" · {a:.2f} "+L("ambre/h","amber/h"),info.centerx,325,350,(S,),n["C_TXT"],center=True)
     tf(L("Acumulat","Stored")+f": {int(d['stored_mel'])} "+L("mel","honey")+f" · {int(d['stored_amber'])} "+L("ambre","amber"),info.centerx,356,350,(S,),n["C_GOLD"],center=True)
     g.ui_button(pygame.Rect(704,388,338,48),L("Recull la producció","Collect production"),lambda:claim(g),int(d["stored_mel"])+int(d["stored_amber"])>0,F)

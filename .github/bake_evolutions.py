@@ -54,3 +54,6 @@ print("364 complete forms, 2912 animated frames. Native-size atlases baked.",flu
 
 from empire_world_visual import bake as bake_empire_world
 bake_empire_world(vars(B),root)
+
+from great_hive_visual import bake as bake_great_hive
+bake_great_hive(vars(B),root)
