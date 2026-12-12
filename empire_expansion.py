@@ -290,7 +290,7 @@ ENEMY_PLAN={
     "empire_acid":("ant","Formiga d'àcid","Acid ant",dict(hp=480,atk=34,range=145,ranged=True,style="orb",proj="proj_orb",reward=54,scale=1.18)),
     "empire_sentinel":("stag","Sentinella de cristall","Crystal sentinel",dict(hp=2300,atk=48,speed=28,r=35,reward=150,scale=1.20)),
     "empire_depth":("rhino","Guardià de les Profunditats","Guardian of the depths",dict(hp=11500,atk=82,speed=30,range=42,r=62,reward=900,scale=1.55)),
-    "empire_queen":("ant","Reina de Formicària","Queen of Formicaria",dict(hp=16000,atk=95,speed=24,range=68,r=65,style="stomp",reward=1200,scale=2.65)),
+    "empire_queen":("ant","Reina de Formicària","Queen of Formicaria",dict(hp=10500,atk=72,speed=24,range=68,r=65,style="stomp",reward=1200,scale=2.65)),
 }
 def enemy_definitions(existing):
     return {key:dict(existing[src],name=ca)|overrides|{"sprite":key,"scale":1.55 if key in ("empire_depth","empire_queen") else 1.0} for key,(src,ca,en,overrides) in ENEMY_PLAN.items()}
@@ -371,7 +371,7 @@ def tick_boss(g,dt,n):
         b.empire_windup=max(0.,b.empire_windup-dt)
         if b.empire_windup>0:return
         if key=="empire_queen":
-            for j in range(min(phase+1,max(0,g.stage["cap"]-len(g.enemies)))):
+            for j in range(min(phase,max(0,g.stage["cap"]-len(g.enemies)))):
                 g.spawn_enemy("empire_guard" if j==0 else "empire_runner")
                 u=g.enemies[-1];u.x=min(n["ENEMY_BASE_X"],b.x+b.r+u.r+8+j*10)
         else:
@@ -379,7 +379,7 @@ def tick_boss(g,dt,n):
                 if u.hp>0 and abs(u.x-b.x)<=150:
                     g.hurt(b,u,b.d["atk"]*.85);u.stun_t=max(u.stun_t,.6)
         g.spawn_fx("fx_ring_big",b.x,n["GROUND"]+8,fps=12)
-        g.add_shake(.32);b.empire_timer=8.-phase
+        g.add_shake(.32);b.empire_timer=(12.-phase if key=="empire_queen" else 8.-phase)
     else:
         b.empire_timer-=dt
         if b.empire_timer<=0:
