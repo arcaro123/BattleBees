@@ -389,7 +389,7 @@ def draw(g,n,empire):
     txt(f"{int(b.hp)}/{int(b.maxhp)}",111,83,S,fg,center=True);txt(f"{int(b.enemy_hp)}/{int(b.enemy_maxhp)}",969,83,S,fg,center=True)
     for u in sorted(b.units,key=lambda a:a.lane):
         i=int(g.anim*10)%6 if u.moving else 6 if u.cd>u.interval*.75 else 0
-        im=surface(n,u.key,i)
+        im=empire_world.menu_ant(u.key,b.evo.get(u.key,False),b.mut.get(u.key))[i] if u.side==0 and u.key in SPECS else surface(n,u.key,i)
         if u is b.boss:im=finale.boss_frame(u.key,i,b.boss_phase,im)
         y=FLOOR+u.lane*8
         if u.flash>0:
@@ -426,7 +426,7 @@ def draw(g,n,empire):
         name=empire.ANTS[key][1 if g.sv["opts"].get("language")=="en" else 0]
         r=pygame.Rect(x,474,130,57)
         g.ui_button(r,f"{j+1} · {cost}",lambda j=j:b.deploy(j),not b.pause and b.food>=cost and b.cds[j]<=0,S)
-        im=n["fit"](empire_world.menu_ant(key)[0],38,24);screen.blit(im,(x+4,479))
+        im=n["fit"](empire_world.menu_ant(key,b.evo.get(key,False),b.mut.get(key))[0],38,24);screen.blit(im,(x+4,479))
         tf(name,x+65,510,118,(S,),fg,center=True)
         if b.cds[j]>0:bar(x+4,526,122,3,1-b.cds[j]/SPECS[key][1],gold)
     btn((720,450,172,40),f"W · Magatzem {70*b.wallet}",f"W · Storage {70*b.wallet}",b.expand_wallet,b.wallet<6 and b.food>=70*b.wallet and not b.pause)
