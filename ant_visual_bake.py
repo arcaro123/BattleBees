@@ -1,0 +1,76 @@
+"""Native ant artwork based on the original BattleBees ant rig."""
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageOps
+from empire_world_visual import fit
+
+SPECS={
+"worker":((130,75,37),(168,106,65),1.0),
+"guard":((82,63,45),(135,97,62),1.30),
+"scout":((165,91,32),(215,145,67),.90),
+"fire":((144,48,29),(214,88,45),1.04),
+"acid":((77,111,43),(129,156,73),1.04),
+"shield":((67,81,92),(123,139,145),1.40),
+"medic":((136,116,79),(195,167,122),1.0),
+"royal":((143,90,35),(215,159,68),1.50),
+}
+def frames(n,key):
+    body,head,scale=SPECS[key];pp=n["pp"];ep=n["ep"];out=[]
+    for i in range(6):
+        im=n["ant"](i,body,head,scale)
+        c=n["Canvas"](100,80,scale)
+        if key in ("guard","shield","royal"):
+            color={"guard":(140,113,80),"shield":(129,147,153),"royal":(202,155,69)}[key]
+            pp(c,[(38,37),(45,30),(60,34),(65,44),(56,52),(41,47)],color,fur=.25,seed=5)
+            c.line([(45,35),(52,33),(59,38)],tuple(min(255,v+48) for v in color),1)
+        if key=="acid":
+            ep(c,21,44,10,7,(125,158,66),gloss=True,seed=8)
+            c.line([(16,40),(22,38),(28,40)],(190,220,112),1)
+        if key=="medic":
+            ep(c,24,44,8,7,(153,128,100),gloss=True,seed=8)
+            c.line([(20,44),(28,44)],(231,219,182),2);c.line([(24,40),(24,48)],(231,219,182),2)
+        if key=="fire":
+            pp(c,[(12,45),(23,33),(29,44),(37,37),(34,50),(20,53)],(229,115,49),fur=.25,seed=9)
+        if key=="scout":
+            pp(c,[(34,43),(48,38),(54,42),(43,49)],(215,166,83),fur=.2,seed=4)
+        if key=="royal":
+            pp(c,[(63,35),(62,25),(68,30),(74,20),(79,29),(85,25),(85,35)],(217,172,67),fur=.15,seed=7)
+            ep(c,74,28,2.4,2.4,(186,81,73),gloss=True,seed=3)
+        im.alpha_composite(c.result());out.append(n["pad"](n["hard"](im),12))
+    out.extend([n["lean"](out[0],-5),n["lean"](out[0],8)])
+    out=n["crop_union"](out)
+    size={"scout":(72,52),"worker":(80,56),"guard":(100,72),"shield":(110,80),"royal":(120,88)}.get(key,(84,60))
+    return [fit(f,size) for f in out]
+def variant(frames,mode):
+    if mode=="base":return frames
+    color={"evo":(224,175,85),"armor":(118,166,180),"force":(210,107,79),"agility":(158,191,111)}[mode]
+    out=[]
+    for im in frames:
+        alpha=im.getchannel("A")
+        rgb=Image.blend(im.convert("RGB"),ImageOps.colorize(ImageOps.grayscale(im),(20,16,15),color),.28 if mode=="evo" else .45)
+        rgb.putalpha(alpha);box=alpha.getbbox()
+        if box:
+            x,y,r,b=box;w=r-x;h=b-y;overlay=Image.new("RGBA",im.size);d=ImageDraw.Draw(overlay)
+            # Faceted chitin plates along the upper abdomen and thorax.
+            for j in range(3 if mode=="armor" else 2):
+                cx=int(x+w*(.23+.16*j));cy=int(y+h*.35);rad=max(2,int(h*.10))
+                d.polygon([(cx-rad,cy),(cx,cy-rad),(cx+rad,cy),(cx,cy+rad)],fill=tuple(max(0,v-65) for v in color)+(255,))
+                d.line([(cx-rad,cy),(cx,cy-rad),(cx+rad,cy)],fill=color+(255,),width=1)
+            overlay.putalpha(Image.frombytes("L",im.size,bytes(min(a,b) for a,b in zip(overlay.getchannel("A").tobytes(),alpha.tobytes()))))
+            rgb.alpha_composite(overlay)
+        out.append(rgb)
+    return out
+def bake(n,root):
+    out=root/"assets/ant_visuals";out.mkdir(parents=True,exist_ok=True)
+    prev={k:n[k] for k in ("F","PIX","DITH","RAMP_N")}
+    try:
+        n.update(F=1.,PIX=1,DITH=.2,RAMP_N=9)
+        for key in SPECS:
+            fr=frames(n,key)
+            for mode in ("base","evo","armor","force","agility"):
+                fs=variant(fr,mode);w,h=fs[0].size
+                atlas=Image.new("RGBA",(w*8,h))
+                for i,f in enumerate(fs):atlas.paste(f,(i*w,0))
+                atlas.save(out/(key+"__"+mode+".png"),optimize=True)
+    finally:n.update(prev)
+    assert len(list(out.glob("*.png")))==40
+    print("Baked 40 ant forms and 320 native animation frames.",flush=True)
