@@ -1,0 +1,157 @@
+"""Formicaria progression. Never mutates the bee profile or currencies."""
+import datetime, math, random, time
+
+RARITY={
+    "worker":"common","guard":"common","scout":"common","fire":"rare",
+    "acid":"rare","shield":"rare","medic":"rare","royal":"legend",
+}
+CAPSULES={
+    "soil":("Ou de terra","Earth egg","food",300,(80,19,1),30),
+    "crystal":("Ou de cristall","Crystal egg","crystals",10,(45,45,10),12),
+    "royal":("Ou reial","Royal egg","crystals",25,(0,65,35),4),
+}
+MUTATIONS={
+    "armor":("Carapassa","Carapace","+15% vida","+15% health"),
+    "force":("Mandíbules","Mandibles","+12% atac","+12% attack"),
+    "agility":("Agilitat","Agility","+12% velocitat","+12% speed"),
+}
+DESCRIPTIONS={
+    "worker":("Atac constant i desplegament econòmic.","Steady attacks and cheap deployment."),
+    "guard":("Rep un 12% menys de dany.","Takes 12% less damage."),
+    "scout":("Marca un enemic: rep un 12% més de dany.","Marks a foe: it takes 12% more damage."),
+    "fire":("Atac d'àrea contra fins a dues altres criatures.","Area damage to up to two other creatures."),
+    "acid":("Atac a distància que alenteix l'objectiu.","Ranged attack that slows its target."),
+    "shield":("Protegeix les aliades properes que té darrere.","Protects nearby allies behind it."),
+    "medic":("Cura fins a dues aliades ferides.","Heals up to two injured allies."),
+    "royal":("Guàrdia d'elit amb un atac d'àrea.","Elite guard with area damage."),
+}
+CHAMBERS={
+    "fungus":("Jardí de fongs","Fungus garden","Produeix aliment","Produces food"),
+    "mine":("Mina de cristalls","Crystal mine","Produeix cristalls","Produces crystals"),
+    "armory":("Cambra de defensa","Defense chamber","Millora la vida del formiguer","Improves colony health"),
+    "training":("Cambra d'entrenament","Training chamber","Millora l'atac de l'exèrcit","Improves army attack"),
+}
+def defaults():
+    return dict(evo={},mut={},pity={k:0 for k in CAPSULES},fragments=0,
+                living=dict(rooms={k:0 for k in CHAMBERS},food=0.,crystals=0.,last=0.),
+                daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},stars={},
+                best_times={},eggs_opened=0)
+def normalize(p,old=None):
+    raw=old if isinstance(old,dict) else p
+    d=defaults()
+    def integer(k,limit):
+        v=raw.get(k,0)
+        return min(limit,max(0,v)) if isinstance(v,int) else 0
+    d["fragments"]=integer("fragments",10**9);d["eggs_opened"]=integer("eggs_opened",10**9)
+    for k in RARITY:
+        if p["owned"].get(k,0)==15 and isinstance(raw.get("evo"),dict) and raw["evo"].get(k) is True:
+            d["evo"][k]=True
+            if isinstance(raw.get("mut"),dict) and raw["mut"].get(k) in MUTATIONS:d["mut"][k]=raw["mut"][k]
+    if isinstance(raw.get("pity"),dict):
+        for k,cap in CAPSULES.items():
+            v=raw["pity"].get(k,0)
+            if isinstance(v,int):d["pity"][k]=min(cap[-1]-1,max(0,v))
+    living=raw.get("living")
+    if isinstance(living,dict):
+        rooms=living.get("rooms",{})
+        if isinstance(rooms,dict):
+            for k in CHAMBERS:
+                v=rooms.get(k,0)
+                if isinstance(v,int):d["living"]["rooms"][k]=min(5,max(0,v))
+        for k,limit in (("food",2400),("crystals",24),("last",10**12)):
+            v=living.get(k,0)
+            if isinstance(v,(int,float)) and math.isfinite(v):d["living"][k]=min(limit,max(0.,float(v)))
+    daily=raw.get("daily")
+    if isinstance(daily,dict):
+        for k in ("date","gift"):
+            if isinstance(daily.get(k),str):d["daily"][k]=daily[k][:10]
+        for k in ("wins","kills"):
+            if isinstance(daily.get(k),int):d["daily"][k]=max(0,daily[k])
+        if isinstance(daily.get("claimed"),list):d["daily"]["claimed"]=[k for k in ("wins","kills") if k in daily["claimed"]]
+    for k in ("stars","best_times"):
+        group=raw.get(k)
+        if isinstance(group,dict):
+            for lv in range(41,51):
+                v=group.get(str(lv))
+                if isinstance(v,(int,float)) and math.isfinite(v) and v>0:
+                    d[k][str(lv)]=min(3,int(v)) if k=="stars" else float(v)
+    p.update(d)
+    return p
+def day(p,today=None):
+    today=today or datetime.date.today().isoformat()
+    d=p["daily"]
+    # A clock rollback cannot reset already claimed rewards.
+    if d["date"]<today:d.update(date=today,wins=0,kills=0,claimed=[])
+    return d
+def gift(p,today=None):
+    d=day(p,today)
+    if d["gift"]>=d["date"]:return False
+    d["gift"]=d["date"];p["food"]+=150;p["crystals"]+=2
+    return True
+def daily_claim(p,k,today=None):
+    d=day(p,today)
+    goals={"wins":(2,200,2),"kills":(25,150,3)}
+    if k not in goals or k in d["claimed"]:return False
+    goal,f,c=goals[k]
+    if d[k]<goal:return False
+    d["claimed"].append(k);p["food"]+=f;p["crystals"]+=c
+    return True
+def record_battle(p,b):
+    d=day(p);d["kills"]+=b.kills;d["wins"]+=int(bool(b.outcome))
+    if b.outcome and not b.challenge:
+        k=str(b.level);rating=1+int(b.hp>=b.maxhp*.6)+int(b.time<=180)
+        p["stars"][k]=max(p["stars"].get(k,0),rating)
+        p["best_times"][k]=min(p["best_times"].get(k,b.time),b.time)
+def open_eggs(p,key,count=1,rng=None):
+    if key not in CAPSULES or count not in (1,10):return []
+    rng=rng or random
+    _,_,cur,cost,odds,pity=CAPSULES[key]
+    if p[cur]<cost*count:return []
+    p[cur]-=cost*count;results=[]
+    for _ in range(count):
+        r=rng.randrange(100)
+        rarity="legend" if p["pity"][key]>=pity-1 or r>=odds[0]+odds[1] else "rare" if r>=odds[0] else "common"
+        p["pity"][key]=0 if rarity=="legend" else p["pity"][key]+1
+        k=rng.choice([k for k in RARITY if RARITY[k]==rarity])
+        lv=p["owned"].get(k,0)
+        if lv==15:p["fragments"]+=1;result="fragment"
+        else:
+            p["owned"][k]=lv+1
+            if lv==0:p["stats"]["recruited"]+=1
+            result="new" if not lv else "upgrade"
+        p["eggs_opened"]+=1;results.append((k,result))
+    return results
+def evolve(p,k):
+    if p["owned"].get(k)!=15 or p["evo"].get(k) or p["food"]<1800 or p["crystals"]<12:return False
+    p["food"]-=1800;p["crystals"]-=12;p["evo"][k]=True
+    return True
+def mutate(p,k,kind):
+    if kind not in MUTATIONS or not p["evo"].get(k) or p["mut"].get(k)==kind or p["fragments"]<3:return False
+    p["fragments"]-=3;p["mut"][k]=kind
+    return True
+def multipliers(p,k):
+    evo=1.15 if p.get("evo",{}).get(k) else 1.
+    m=p.get("mut",{}).get(k)
+    return evo*(1.15 if m=="armor" else 1.),evo*(1.12 if m=="force" else 1.),1.12 if m=="agility" else 1.
+def rates(p):
+    r=p["living"]["rooms"]
+    return 40*r["fungus"],.4*r["mine"]
+def accrue(p,now=None):
+    d=p["living"];now=time.time() if now is None else now
+    if not d["last"]:d["last"]=now;return
+    if now<=d["last"]:return
+    hours=min(24.,(now-d["last"])/3600);f,c=rates(p)
+    d["food"]=min(2400.,d["food"]+f*hours);d["crystals"]=min(24.,d["crystals"]+c*hours);d["last"]=now
+def chamber_cost(p,k):
+    lv=p["living"]["rooms"][k]
+    return 350*(lv+1),2*lv
+def build(p,k,now=None):
+    if k not in CHAMBERS or p["living"]["rooms"][k]>=5:return False
+    f,c=chamber_cost(p,k)
+    if p["food"]<f or p["crystals"]<c:return False
+    accrue(p,now);p["food"]-=f;p["crystals"]-=c;p["living"]["rooms"][k]+=1
+    return True
+def collect(p,now=None):
+    accrue(p,now);d=p["living"];f,c=int(d["food"]),int(d["crystals"])
+    d["food"]-=f;d["crystals"]-=c;p["food"]+=f;p["crystals"]+=c
+    return f,c
