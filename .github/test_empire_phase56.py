@@ -36,6 +36,23 @@ for lv in (0,5):
         g.great_hive_view=view;g.draw()
         pygame.image.save(B.screen,str(out/f"great-hive-{view}-{lv}.png"))
     H.data(g.sv)["rooms"].update(before)
+# D8: both languages, every selectable chamber and the actual click callbacks.
+g.great_hive_view="interior"
+for lang in ("ca","en"):
+    B.loc.set_language(lang);g.sv["opts"]["language"]=lang
+    for i,k in enumerate(H.ROOMS):
+        g.draw()
+        x=98+(i%4)*155;y=170+(i//4)*173
+        matches=[(r,cb) for r,cb,enabled in g.hits if enabled and r.collidepoint(x,y+89)]
+        assert len(matches)==1,(lang,k,matches)
+        matches[0][1]()
+        assert g.great_hive_selected==k
+        labels=B.wrap_text(H.ROOMS[k][lang=="en"],B.FONT_S,136)
+        assert len(labels)<=2,(lang,k,labels)
+        assert all(B.FONT_S.size(line)[0]<=136 for line in labels)
+        g.draw()
+        pygame.image.save(B.screen,str(out/f"great-hive-{lang}-{k}.png"))
+B.loc.set_language("ca");g.sv["opts"]["language"]="ca"
 assert E.enter(g);g._go("ant_campaign");g.draw()
 bee=copy.deepcopy({k:v for k,v in g.sv.items() if k!="empire"})
 p=E.profile(g)
