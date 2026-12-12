@@ -308,7 +308,7 @@ def draw_lab(g,n):
     import pygame
     screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];small=n["FONT_S"];font=n["FONT"];gold=n["C_GOLD"];fg=n["C_TXT"];W=n["W"]
     g.chrome(L("Laboratori d'ambre — genètica","Amber laboratory — genetics"),theme="upgrade")
-    keys=list(g.sv["owned"])
+    keys=[b["key"] for b in g.owned_bees()]
     if not keys:return
     i=getattr(g,"lab_index",0)%len(keys);key=keys[i]
     txt(L("Fragments disponibles: ","Available shards: ")+str(g.sv["frag"]),W//2,61,font,gold,center=True)
