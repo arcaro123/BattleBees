@@ -31,10 +31,19 @@ g.sv["owned"].update({k:15 for k in E.DATA})
 g.sv["deck"]=["resin","scout","emerald","shadow","alchemist"]
 for lang in ("ca","en"):
     B.loc.set_language(lang);g.sv["opts"]["language"]=lang
-    for level in (31,36,40):
-        S.start(g,level,"before",lambda:None,"bg_cave")
-        g.dlg["full"]=True;g.draw()
-        pygame.image.save(B.screen,str(out/(lang+f"-story-{level}.png")))
+    # Capture the actual campaign location, not the generic cave placeholder.
+    for level in range(31,41):
+        bg=B.STAGES[level-1]["bg"]
+        for phase in ("before","after"):
+            S.start(g,level,phase,lambda:None,bg)
+            assert g.dlg["bg"]==bg
+            for line in g.dlg["lines"]:
+                wrapped=B.wrap_text(line,B.FONT_M,576)
+                assert len(wrapped)<=4,(lang,level,phase,line)
+                assert all(B.FONT_M.size(w)[0]<=576 for w in wrapped)
+            g.dlg["full"]=True;g.draw()
+            suffix="" if phase=="before" else "-after"
+            pygame.image.save(B.screen,str(out/(lang+f"-story-{level}"+suffix+".png")))
     g._go("upgrade");g.upage=1;g.draw()
     pygame.image.save(B.screen,str(out/(lang+"-new-bees.png")))
 B.loc.set_language("ca");g.sv["opts"]["language"]="ca"
