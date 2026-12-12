@@ -1,7 +1,7 @@
 name: Formicària completa (sense publicar)
 on:
   push:
-    branches: ['dev/formicaria-completa']
+    branches: ['dev/formicaria-completa', 'dev/battleants-paritat']
   workflow_dispatch:
 permissions:
   contents: read
