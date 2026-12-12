@@ -21,7 +21,7 @@ with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None
     modules=("main.py","bee_catalog.py","battle_clock.py","evolution.py",
              "evolution_catalog.py","evolution_art.py","evolution_ui.py",
-             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","relics.py","survival_bosses.py","guardian_art.py","hive_expansion.py","localization.py","legend_art.py","hive_ui.py","empire_expansion.py","empire_story.py","empire_bees.py","empire_world.py","great_hive.py","ant_battle.py","empire_finale.py","empire_fx.py")
+             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","relics.py","survival_bosses.py","guardian_art.py","hive_expansion.py","localization.py","legend_art.py","hive_ui.py","empire_expansion.py","empire_story.py","empire_bees.py","empire_world.py","great_hive.py","ant_battle.py","empire_finale.py","empire_fx.py","ant_roster.py","ant_ui.py","ant_progression.py","ant_environment.py")
     assert not any(n=="admin_lab.py" or n.endswith("/admin_lab.py") for n in names),"Admin module must not ship"
     for f in modules:
         assert any(n==f or n.endswith("/"+f) for n in names),f
@@ -55,6 +55,12 @@ with zipfile.ZipFile(apk) as z:
     assert len(world)==28 and len(set(world))==28,len(world)
     for n in world:
         assert z.read(n)==(Path("assets/empire_visuals")/Path(n).name).read_bytes(),n
+    ant_forms=[n for n in names if "/ant_visuals/" in n and n.endswith(".png")]
+    ant_env=[n for n in names if "/ant_environment/" in n and n.endswith(".png")]
+    assert len(ant_forms)==90 and len(set(ant_forms))==90,len(ant_forms)
+    assert len(ant_env)==26 and len(set(ant_env))==26,len(ant_env)
+    for n in ant_forms:assert z.read(n)==(Path("assets/ant_visuals")/Path(n).name).read_bytes(),n
+    for n in ant_env:assert z.read(n)==(Path("assets/ant_environment")/Path(n).name).read_bytes(),n
     assert any(n.endswith("/assets/titan_atlas.png") or n=="assets/titan_atlas.png" for n in names), "Titan atlas missing"
     for k in ("obsidian","void","forest","dragon"):
         assert any(n.endswith("/assets/guardian_"+k+".png") or n=="assets/guardian_"+k+".png" for n in names),k
@@ -64,6 +70,7 @@ for name in ("meadow","bee","hive"):
     p=web/f"loading-{name}.png"
     assert p.is_file() and p.stat().st_size>0
 report={"commit":os.environ["GITHUB_SHA"],"forms":len(forms),"frames":len(forms)*8,
+        "ant_forms":len(ant_forms),"ant_frames":len(ant_forms)*8,"ant_environment_assets":len(ant_env),
         "modules":list(modules),"archive_bytes":apk.stat().st_size,
         "archive_sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),
         "web_total_bytes":sum(p.stat().st_size for p in web.rglob("*") if p.is_file()),
