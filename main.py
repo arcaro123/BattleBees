@@ -4758,7 +4758,7 @@ TUT_CARDS = [
     ("Rols i voladors", ["Tanc, Atacant, Tirador, Control i Suport.", "Amb 3 rols diferents guanyes +8% de vida.", "Els voladors només els fereixen del tot", "les tiradores i les antiaèries."], "respon la pregunta"),
     ("Notícies, esdeveniments i skins", ["Al menú hi ha el botó de Notícies: hi trobaràs", "esdeveniments per temps limitat (abelles", "potenciades, hora feliç, cap de setmana...).", "Completa'ls per aconseguir skins del rusc."], "obre les notícies"),
     ("Rescat i El Cau", ["Si perds contra la Vespa Reina, una abella", "pot quedar captiva. Al Rescat n’has de", "derrotar enemics per alliberar-la.", "El Cau (després de la Reina) domestica enemics."], "tria l'abella a rescatar"),
-    ("Laboratori", ["Les abelles poden equipar un gen actiu.", "Investiga gens i aplica’ls amb fragments.", "Combina els gens amb el rol de cada abella."], "continua"),
+    ("Laboratori", ["Les abelles poden equipar un gen actiu.", "Investiga gens i aplica’ls amb fragments.", "Combina els gens amb el rol de cada abella."], "tria un gen"),
     ("Pluja, tempestes i boira", ["A l'exterior pot canviar el temps durant la", "batalla: la pluja alenteix un bàndol, la", "tempesta porta llamps i la boira redueix", "l'abast. A les coves i al niu de la Reina no."], "fes ploure"),
     ("I després?", ["Guanya nivells per aconseguir abelles i pol·len.", "Millora, evoluciona i muta les abelles; compra", "al Rusc i a la Botiga; obre boles d'ambre; fes missions", "i derrota la Vespa Reina. Bona sort, guardiana!"], ""),
 ]
@@ -7457,7 +7457,7 @@ class GameUI:
         codex_ui.draw(self,globals())
 
     def set_btab(self, key):
-        self.btab = key
+        self.btab = "genes" if key=="mutations" else key
         self.bpage = 0
         self.codex_filter = 0
         self.codex_detail = None
@@ -8340,8 +8340,8 @@ class GameUI:
         elif kind == "rescue":
             st["rescue"] = True
             sfx("magic")
-        elif kind == "mut":
-            st["mut"] = arg
+        elif kind == "gene":
+            st["gene"] = arg
             sfx("levelup")
         elif kind == "rain":
             st["rain"] = a
@@ -8511,15 +8511,14 @@ class GameUI:
             txt("3 min d'incubació", c2.centerx, c2.y + 200, FONT_S, (176, 166, 140), center=True)
             txt("Aliat salvatge (tecla 7)", c2.centerx, c2.y + 240, FONT_S, (230, 150, 150), center=True)
         elif i == 7:
-            sel = st.get("mut")
-            for k, (mk, mv) in enumerate(MUTATIONS.items()):
-                b = pygame.Rect(r.x + 20, r.y + 20 + k * 84, 400, 74)
-                self.card(b, "legend", hl=(sel == mk))
-                txt(mv["name"], b.x + 14, b.y + 8, FONT, C_GOLD)
-                txt(mv["desc"], b.x + 14, b.y + 36, FONT_S, C_TXT)
-                self.btn(b, (lambda mk=mk: self.tut_do("mut", mk)))
-            txt("Cal evolucionar l'abella (nivell 15)", cx, r.bottom - 54, FONT_S, C_TXT, center=True)
-            txt("Cost: %d mel + %d pol·len" % (MUT_MEL, MUT_POLLEN), cx, r.bottom - 30, FONT_S, (176, 166, 140), center=True)
+            sel=st.get("gene")
+            for j,(key,desc) in enumerate(expansion.MUTATIONS.items()):
+                b=pygame.Rect(r.x+12+(j%2)*207,r.y+20+(j//2)*88,200,76)
+                self.card(b,hl=sel==key)
+                txt_fit(expansion.L(*desc[:2]),b.x+8,b.y+8,b.w-16,(FONT_S,),C_GOLD)
+                txt_fit(expansion.L(*desc[2:]),b.x+8,b.y+35,b.w-16,(FONT_S,),C_TXT)
+                self.btn(b,lambda key=key:self.tut_do("gene",key))
+            txt(expansion.L("Tria un gen de prova","Choose a sample gene"),cx,r.bottom-30,FONT_S,C_TXT,center=True)
         elif i == 8:
             gy = r.y + 200
             raining = st.get("rain") and a - st["rain"] < 8.0
