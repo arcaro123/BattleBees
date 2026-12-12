@@ -78,13 +78,10 @@ def permanent(base,lv,sv,mutations,evo_mult,preview=None):
     d=dict(base);key=d["key"]
     d["evo"]=bool(sv.get("evo",{}).get(key) or preview)
     m=(1+.15*(lv-1))*(evo_mult if d["evo"] else 1.)
-    mutation=sv.get("mut",{}).get(key)
-    mu=mutations.get(mutation,{})
-    if mu:d["mutation"]=mutation
-    d["hp"]*=m*mu.get("hp",1.)
-    d["atk"]*=m*mu.get("atk",1.)
-    d["speed"]*=mu.get("speed",1.)
-    d["cd"]*=mu.get("cd",1.)
+    # Retired mutations cannot affect live or preview combat stats.
+    d.pop("mutation",None)
+    d["hp"]*=m
+    d["atk"]*=m
     return apply_branch(d,preview if preview else active(sv,key))
 def protect(g,u,target,amount):
     if getattr(u,"side",None)!=1 or getattr(target,"side",None)!=0:return amount
