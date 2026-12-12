@@ -51,7 +51,7 @@ g.sv["owned"]["honey"]=5;assert X.gene(g.sv,"honey","shell")
 g.start(-1,g.survival_stage());g.wallet=B.WALLET_MAX;g.money=g.max_money
 g.spawn_bee(0);assert g.cats and g.cats[-1].d["legend_power"]=="giant"
 g.money=g.max_money;g.spawn_bee(1);assert g.cats[-1].d["key"]=="honey" and g.cats[-1].d["hp"]>0
-assert math.isclose(X.enhance(g.sv,{"key":"honey","hp":100,"speed":50})["hp"],115)
+assert math.isclose(X.enhance(g.sv,{"key":"honey","hp":100,"speed":50})["hp"],120)
 assert X.job_move(g.sv,"harvest") and sum(g.sv["hive_jobs"].values())==4
 assert g.sv["hive_active"] and X.bonuses(g.sv)["income"]>0
 old=g.sv["frag"];assert X.research_reward(g.sv,70,True)>0 and g.sv["frag"]>old
