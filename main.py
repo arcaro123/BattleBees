@@ -4428,6 +4428,12 @@ STAGE_REWARD = [(390, 3),
                 (50000, 150)]
 STAGES.extend(empire.make_campaign())
 STAGE_REWARD.extend(empire.REWARDS)
+# Progression audit: early income improves without inflating the late-game rewards.
+STAGE_REWARD[:]=[(round(m*(1.20 if i<12 else 1.10 if i<24 else 1.0)),p) for i,(m,p) in enumerate(STAGE_REWARD)]
+for i,stage in enumerate(STAGES[:23]):
+    stage["mult"]*=.96;stage["amult"]*=.96
+    if i+1 in (15,18,21):
+        stage["mult"]*=.86;stage["amult"]*=.91;stage["base_hp"]=round(stage["base_hp"]*.90)
 # música per tipus de fons
 MUSIC_BY_BG = {"bg_meadow": "calm", "bg_farm": "calm", "bg_beach": "calm", "bg_jungle": "calm", "bg_desert": "calm",
                "bg_snow": "calm", "bg_forest": "tense", "bg_swamp": "tense", "bg_mine": "tense", "bg_cave": "tense",
@@ -4596,11 +4602,11 @@ CAP_NEED = {"common": 3, "rare": 4, "legend": 5}      # clics per trencar la bol
 
 # Preserve historical IDs 0 (normal) and 1 (royal), including their saved guarantees.
 CAPSULES = [
-    dict(name="Bola d'ambre normal", short="Normal", cost=("mel", 300), top=(226, 152, 40), pity=50, relic_source="amber",
+    dict(name="Bola d'ambre normal", short="Normal", cost=("mel", 250), top=(226, 152, 40), pity=50, relic_source="amber",
          odds=(("common", 0.80), ("rare", 0.18), ("legend", 0.02))),
-    dict(name="Bola d'ambre reial", short="Reial", cost=("pollen", 40), top=(204, 96, 52), pity=12, relic_source="royal",
+    dict(name="Bola d'ambre reial", short="Reial", cost=("pollen", 34), top=(204, 96, 52), pity=12, relic_source="royal",
          odds=(("common", 0.15), ("rare", 0.30), ("legend", 0.55))),
-    dict(name="Bola d'ambre polida", short="Polida", cost=("pollen", 8), alternate=("mel", 15000),
+    dict(name="Bola d'ambre polida", short="Polida", cost=("pollen", 7), alternate=("mel", 12500),
          top=(245, 194, 83), pity=20, relic_source="royal",
          odds=(("common", 0.45), ("rare", 0.50), ("legend", 0.05))),
 ]
@@ -4623,14 +4629,14 @@ HIVE_UPG = [
 ]
 HIVE_BY_ID = {u["id"]: u for u in HIVE_UPG}
 
-SHOP_MEL = [(3, 300, 3), (10, 1100, 2), (30, 3600, 1)]      # (pol·len, mel, límit per dia)
+SHOP_MEL = [(3, 450, 3), (10, 1600, 2), (30, 4900, 1)]      # (pol·len, mel, límit per dia)
 SHOP_ITEMS = [
     dict(id="money", name="Diners inicials", desc="Comences amb 300 de diners", cost=6, n=3),
     dict(id="hp", name="Escut del rusc", desc="+30% de vida del rusc", cost=8, n=3),
     dict(id="cannon", name="Trompa carregada", desc="Comences amb la trompa a punt", cost=8, n=3),
 ]
-SHOP_SLOT_COST = 90
-BEE_PRICE = {"common": 20, "rare": 45, "legend": 140}
+SHOP_SLOT_COST = 70
+BEE_PRICE = {"common": 15, "rare": 36, "legend": 110}
 
 DAILY_POOL = [
     dict(id="d_kills", stat="kills", val=60, text="Derrota 60 enemics", mel=300),
@@ -4755,7 +4761,7 @@ TUT_CARDS = [
     ("Habilitats", ["Q: l'Eixam crida abelles gratis. Al Rusc pots", "triar quina abella surt: com més forta, menys.", "E: la Cura sana abelles i rusc.", "Les dues es poden millorar al Rusc."], "prova l'Eixam o la Cura"),
     ("Rols i voladors", ["Tanc, Atacant, Tirador, Control i Suport.", "Amb 3 rols diferents guanyes +8% de vida.", "Els voladors només els fereixen del tot", "les tiradores i les antiaèries."], "respon la pregunta"),
     ("Notícies, esdeveniments i skins", ["Al menú hi ha el botó de Notícies: hi trobaràs", "esdeveniments per temps limitat (abelles", "potenciades, hora feliç, cap de setmana...).", "Completa'ls per aconseguir skins del rusc."], "obre les notícies"),
-    ("Rescat i El Cau", ["Si perds contra la Vespa Reina, les abelles que", "lluiten queden captives: al Rescat n'has de", "triar una i derrotar enemics per alliberar-la.", "El Cau (després de la Reina) domestica enemics."], "tria l'abella a rescatar"),
+    ("Rescat i El Cau", ["Si perds contra la Vespa Reina, una abella", "pot quedar captiva. Al Rescat n’has de", "derrotar enemics per alliberar-la.", "El Cau (després de la Reina) domestica enemics."], "tria l'abella a rescatar"),
     ("Mutacions", ["Les abelles evolucionades poden mutar:", "Ferotge, Cuirassa o Veloç. Es pot canviar", "pagant mel i pol·len cada vegada."], "escull una mutació"),
     ("Pluja, tempestes i boira", ["A l'exterior pot canviar el temps durant la", "batalla: la pluja alenteix un bàndol, la", "tempesta porta llamps i la boira redueix", "l'abast. A les coves i al niu de la Reina no."], "fes ploure"),
     ("I després?", ["Guanya nivells per aconseguir abelles i pol·len.", "Millora, evoluciona i muta les abelles; compra", "al Rusc i a la Botiga; obre boles d'ambre; fes missions", "i derrota la Vespa Reina. Bona sort, guardiana!"], ""),
@@ -8680,7 +8686,7 @@ class GameUI:
         self.chrome("Com es juga", theme="base", back_to="title")
         left = [("Objectiu", ["Destrueix el niu enemic abans que", "ells destrueixin el teu rusc."]),
                 ("Abelles i diners", ["Desplega abelles amb les tecles 1–6 (costen diners).", "Els diners pugen sols i en matar.", "W millora el moneder: més ingressos,", "menys recàrrega i més botí."]),
-                ("Vespa Reina", ["Si perds contra ella, les abelles que lluitin", "perden els nivells i les hauràs de rescatar", "derrotant enemics (botó Rescat del menú)."]),
+                ("Vespa Reina", ["Si perds contra ella, una abella queda captiva.", "La resta manté el nivell i les millores.", "Rescata-la derrotant enemics (botó Rescat)."]),
                 ("Rols", ["Tanc: els enemics l'ataquen primer.", "Atacant: molt dany a prop.", "Tirador: de lluny i toca els voladors.", "Control: alenteix o atordeix. Suport: cura.", "3 rols diferents = +8% de vida."])]
         right = [("Trompa i habilitats", ["ESPAI: trompa de pol·len (dany a tots).", "Q: Eixam (abelles gratis: més si són barates).","E: Cura (abelles i rusc)."]),
                  ("Voladors", ["Les abelles cos a cos fan -30% de dany als", "voladors. Les tiradores no."]),
@@ -9460,7 +9466,7 @@ class Game(GameUI):
         return "new"
 
     def upg_cost(self, key):
-        return UPG_BASE[BEE_BY_KEY[key]["rarity"]] * self.sv["owned"][key]
+        return round(UPG_BASE[BEE_BY_KEY[key]["rarity"]]*.90) * self.sv["owned"][key]
 
     def cannon_cost(self):
         return 130 * self.sv["cannon"]
@@ -11288,14 +11294,14 @@ class Game(GameUI):
         low = [b for b in BEE_UNITS if self.sv["owned"].get(b["key"], 0) < MAX_LV and empire_bees.available(self.sv,b)]
         if not low:                                   # totes al màxim: no hi ha res per vendre
             return dict(key=rnd.choice([b for b in BEE_UNITS if empire_bees.available(self.sv,b)])["key"], kind="max", cost=0)
-        return dict(key=rnd.choice(low)["key"], kind="lvl", cost=30)
+        return dict(key=rnd.choice(low)["key"], kind="lvl", cost=24)
 
     def shop_offer2(self):
         rnd = random.Random(self.shop_slot() + "b")
         low = [b for b in BEE_UNITS if 0 < self.sv["owned"].get(b["key"], 0) < MAX_LV]
         if not low:
             return dict(key=BEE_UNITS[0]["key"], kind="max", cost=0)
-        return dict(key=rnd.choice(low)["key"], kind="lvl", cost=30)
+        return dict(key=rnd.choice(low)["key"], kind="lvl", cost=24)
 
     def buy_offer2(self):
         of = self.shop_offer2()
