@@ -3,7 +3,7 @@ import os,sys,copy,json,random,hashlib
 from pathlib import Path
 os.environ["SDL_VIDEODRIVER"]="dummy";os.environ["SDL_AUDIODRIVER"]="dummy"
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import pygame, main as B, empire_expansion as E, ant_battle as A, ant_progression as P, empire_world as W
+import pygame, main as B, empire_expansion as E, ant_battle as A, ant_progression as P, empire_world as W, ant_environment as V
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 g=B.Game(headless=True);g.sv["progress"]=40;g._go("base");assert E.enter(g)
 p=E.profile(g);bee=copy.deepcopy({k:v for k,v in g.sv.items() if k!="empire"})
@@ -29,7 +29,16 @@ assert P.collect(p,1000+3600*10)==(0,0)
 assert P.build(p,"armory",1000+3600*10) and P.build(p,"training",1000+3600*10)
 p["owned"].update({k:15 for k in E.ANTS});p["deck"]=["guard","scout","acid","medic","royal"]
 p["progress"]=3
+assert P.unlock_slot(p) and not P.unlock_slot(p)
+assert E.equip(g,"queen") and len(p["deck"])==6
+assert not E.equip(g,"worker")
+for k in P.ITEMS:
+    assert P.buy_item(p,k) and P.toggle_item(p,k)
 assert A.begin_survival(g,E);b=g.ant_battle
+assert b.items==set(P.ITEMS) and len(b.deck)==6
+assert all(v==0 for v in p["items"].values())
+assert not A.begin_survival(g,E) # a second click cannot consume items or reset the battle
+assert b.food==b.maxfood
 assert b.survival and b.objective=="survive" and b.enemy_hp==10**9
 assert b.deploy(0)
 old=b.enemy_scale;b.time=300;b.update_survival(.1)
@@ -44,6 +53,33 @@ assert g.state=="ant_result";A.proceed(g,E);assert g.state=="ant_campaign"
 b=A.Battle(p,41,E.ANTS);assert b.maxhp>A.MISSIONS[41]["hp"]
 b.food=9999;assert b.deploy(4);u=b.units[-1]
 assert u.hp>E.ANTS["royal"][4]*2.4 and u.atk>E.ANTS["royal"][5]*2.4
+# New species use actual abilities in the simulation.
+def fixture(key):
+    q=copy.deepcopy(p);q["deck"]=[key];b=A.Battle(q,41,E.ANTS);b.food=b.maxfood
+    assert b.deploy(0);u=b.units[0];u.x=300;return b,u
+b,u=fixture("harvester");b.food=0;b.step(.01);assert b.food>=9
+b,u=fixture("carpenter");e=b.spawn_enemy("corrupt_worker");hp=u.hp;b.hit(e,u,100);assert abs(hp-u.hp-82)<1e-6
+b,u=fixture("weaver");e=b.spawn_enemy("corrupt_worker");b.attack(u,e);assert e.slow==3
+b,u=fixture("trapjaw");e=b.spawn_enemy("corrupt_worker");e.hp=e.maxhp=10000
+hp=e.hp;b.attack(u,e);d1=hp-e.hp;b.attack(u,e);hp=e.hp;b.attack(u,e);assert abs(hp-e.hp-1.75*d1)<1e-6
+b,u=fixture("leafcutter");es=[b.spawn_enemy("corrupt_guard") for _ in range(5)]
+for i,e in enumerate(es):e.x=400+i*10;e.hp=e.maxhp=10000
+b.attack(u,es[0]);assert sum(e.hp<e.maxhp for e in es)==4
+b,u=fixture("fungus");a=A.Unit("worker",0,315,50,100,10,20,20,1,15);b.units.append(a);b.food=0;b.step(.01);assert a.hp>50 and b.food>=6
+b,u=fixture("legionary");a=A.Unit("worker",0,315,100,100,10,20,20,1,15);b.units.append(a);b.step(.01);assert a.buff>0
+b,u=fixture("crystal");es=[b.spawn_enemy("corrupt_guard") for _ in range(3)]
+for i,e in enumerate(es):e.x=400+i*30;e.hp=e.maxhp=10000
+b.attack(u,es[0]);assert sum(e.hp<e.maxhp for e in es)==2
+b,u=fixture("obsidian");a=A.Unit("worker",0,315,100,100,10,20,20,1,15);b.units.append(a);e=b.spawn_enemy("corrupt_worker");b.hit(e,a,50);assert a.hp==57.5
+b,u=fixture("queen");b.step(.01);assert sum(a.summoned for a in b.units)==2
+for a in b.units:
+    if a.summoned:a.lifetime=.001
+b.step(.01);assert not any(a.summoned for a in b.units)
+# Native environment art, rather than the older geometric fallback.
+assert len({hashlib.sha256(pygame.image.tobytes(V.image("map-"+str(lv)),"RGB")).digest() for lv in range(41,51)})==10
+for k in P.CHAMBERS:
+    assert len({hashlib.sha256(pygame.image.tobytes(V.room(k,lv),"RGBA")).digest() for lv in range(6)})==6
+for tier in range(5):assert V.image("exterior-"+str(tier)).get_size()==(840,330)
 # Each native variant loads eight frames and distinct appearances.
 assert len(E.ANTS)==18 and set(E.ANTS)==set(P.RARITY)==set(A.SPECS)
 for k in E.ANTS:
@@ -66,6 +102,7 @@ for lang in ("ca","en"):
     g._go("ant_lab")
     for mode in (0,1,2):
         g.ant_lab_tab=mode;g.draw();pygame.image.save(B.screen,str(out/(lang+f"-lab-{mode}.png")))
+    g._go("ant_living");g.ant_living_view="exterior";g.draw();pygame.image.save(B.screen,str(out/(lang+"-living-exterior.png")));g.ant_living_view="interior"
     g._go("ant_campaign");g.ant_campaign_page=1;g.draw();pygame.image.save(B.screen,str(out/(lang+"-campaign-2.png")))
     for state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
         g._go(state)
