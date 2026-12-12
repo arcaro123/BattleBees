@@ -30,23 +30,38 @@ for i in (34,39):
     b.hp=b.max*.25;E.tick_boss(g,.1,vars(B));assert b.empire_phase==3
     b.hp=0;g.enemy_base.hp=0;g.update(B.STEP)
     assert g.state=="win"
-g.after_result();assert g.state=="empire_handoff" and E.profile(g)["food"]==600
+g.after_result();assert g.state=="bee_epilogue" and E.profile(g)["food"]==600
+import campaign_bridge as C
 before=copy.deepcopy({k:v for k,v in g.sv.items() if k!="empire"})
 out=Path("/tmp/battlebees-empire");out.mkdir(exist_ok=True)
+assert not C.can_reveal(g,E) and not C.switch(g,E,"ants")
 for lang in ("ca","en"):
     B.loc.set_language(lang);g.sv["opts"]["language"]=lang
-    g.draw();pygame.image.save(B.screen,str(out/(lang+"-optional-handoff.png")))
-B.loc.set_language("ca");g.sv["opts"]["language"]=before["opts"]["language"]
-g.draw();assert g.click((370,396))
-assert g.state=="base" and g.sv["empire"]["faction"]=="bees"
-assert g.sv["empire"]["handoff_done"]
+    for page in range(len(C.ENDING)):
+        g.bridge_page=page;g.draw()
+    g.bridge_page=0
+B.loc.set_language(before["opts"]["language"]);g.sv["opts"]["language"]=before["opts"]["language"]
+for _ in C.ENDING:
+    g.draw();assert g.click((540,492))
+assert g.state=="bee_credits" and not C.can_reveal(g,E)
+assert len(C.CREDITS)>=25
+g.draw();assert g.click((540,493))
+assert g.state=="title" and g.sv["empire"]["faction"]=="bees"
+assert C.can_reveal(g,E) and not C.switch(g,E,"ants")
+# The royal bee on the base itself is the only direct Great Hive entry.
+g._go("base");g.draw()
+assert g.click((760,350)) and g.state=="great_hive"
+g._go("living_hive");assert g.state=="great_hive"
+g._go("title");g.draw();assert g.click((174,356)) and g.state=="battleants_prologue"
+for _ in C.PROLOGUE:
+    g.draw();assert g.click((540,492))
+assert g.state=="ant_title" and E.profile(g)["food"]==600
+assert g.sv["empire"]["ants_revealed"] and not C.can_reveal(g,E)
+g.draw();assert g.click((540,295)) and g.state=="ant_base"
+g._go("ant_options");g.draw();assert g.click((810,204)) and g.state=="title"
 assert {k:v for k,v in g.sv.items() if k!="empire"}==before
-# Both choices remain available and no choice resets progress.
-g._go("empire_handoff");g.draw();assert g.click((710,396))
-assert g.state=="ant_base" and E.profile(g)["food"]==600
-E.leave(g);g._go("base")
-assert {k:v for k,v in g.sv.items() if k!="empire"}==before
-assert E.enter(g) and g.state=="ant_base"
+g._go("options");g.draw();assert g.click((870,362)) and g.state=="ant_title"
+g._go("ant_base")
 assert E.recruit(g,"fire") and not E.recruit(g,"fire")
 assert E.equip(g,"fire") and E.upgrade(g,"fire")
 assert E.room(g,"storage")
