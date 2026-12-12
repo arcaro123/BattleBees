@@ -6558,6 +6558,28 @@ class GameUI:
         self.ui_button(pygame.Rect(W // 2 - 190, 322, 380, 50), "Abandona", self.decline_continue, True, FONT_M)
         txt("Tens %d pol·len" % self.sv["pollen"], W // 2, 396, FONT, C_GOLD, center=True)
 
+    def decline_empire_handoff(self):
+        # Record the choice, not a faction change. All bee data stays intact.
+        self.sv["empire"]["handoff_done"]=True
+        self.save()
+        self.go("base")
+
+    def draw_empire_handoff(self):
+        self._bg("bg_empire_40")
+        self._veil(.72,(10,8,6))
+        L=expansion.L
+        panel=pygame.Rect(180,63,720,414)
+        self.card(panel)
+        txt(L("CAPÍTOL DE LES ABELLES COMPLETAT","BEE CHAPTER COMPLETE"),540,91,FONT_S,C_GOLD,center=True)
+        txt_fit(L("Una nova civilització","A new civilization"),540,139,650,(FONT_B,FONT_M),C_GOLD,center=True)
+        for i,line in enumerate(wrap_text(L("Has arribat al final del capítol de les abelles. Vols continuar la història a Formicària?","You have reached the end of the bee chapter. Continue the story in Formicaria?"),FONT_M,610)):
+            txt(line,540,190+i*30,FONT_M,C_TXT,center=True)
+        for i,line in enumerate(wrap_text(L("Conservaràs les abelles, les mutacions, la mel, l'ambre i totes les millores. Podràs tornar a cada colònia sempre que vulguis.","Your bees, mutations, honey, amber and upgrades remain saved. You can return to either colony whenever you wish."),FONT,610)):
+            txt(line,540,270+i*25,FONT,C_TXT,center=True)
+        self.ui_button(pygame.Rect(210,369,320,54),L("Quedar-me amb les abelles","Stay with the bees"),self.decline_empire_handoff,True,FONT)
+        self.ui_button(pygame.Rect(550,369,320,54),L("Continuar a Formicària","Continue to Formicaria"),lambda:empire.enter(self),empire.can_enter(self.sv),FONT,"primary")
+        txt_fit(L("També hi podràs accedir des del menú principal.","You can also access it from the main menu."),540,449,660,(FONT_S,),C_TXT,center=True)
+
     def draw_dialogue(self):
         d = self.dlg
         self._bg(d.get("bg", "bg_meadow"))
@@ -9296,7 +9318,7 @@ class Game(GameUI):
                 def finish_scene():
                     if tag not in self.sv["dlg_seen"]:self.sv["dlg_seen"].append(tag)
                     self.save()
-                    if handoff:empire.enter(self)
+                    if handoff:self.go("empire_handoff")
                     else:self.go("stages")
                 if self.headless:finish_scene()
                 else:empire_story.start(self,level,"after",finish_scene,self.stage["bg"])
