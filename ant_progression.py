@@ -69,7 +69,7 @@ def defaults():
     return dict(evo={},mut={},pity={k:0 for k in CAPSULES},fragments=0,
                 living=dict(rooms={k:0 for k in CHAMBERS},food=0.,crystals=0.,last=0.),
                 daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},weekly={"date":"","wins":0,"kills":0,"claimed":[]},presets=[[],[],[]],exchange={"date":"","used":[0,0,0]},stars={},
-                best_times={},eggs_opened=0,mythics={},relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
+                best_times={},eggs_opened=0,mythics={},gene_levels={},genes={},relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
 def normalize(p,old=None):
     raw=old if isinstance(old,dict) else p
     d=defaults()
@@ -138,6 +138,11 @@ def normalize(p,old=None):
         for k in ("best","bosses","runs"):
             v=surv.get(k,0)
             if isinstance(v,(int,float)) and math.isfinite(v) and v>=0:d["survival"][k]=float(v) if k=="best" else int(v)
+    gl=raw.get("gene_levels");ga=raw.get("genes")
+    if isinstance(gl,dict):
+        d["gene_levels"]={k:min(3,v) for k,v in gl.items() if k in GENES and isinstance(v,int) and v>0}
+    if isinstance(ga,dict):
+        d["genes"]={k:v for k,v in ga.items() if k in p["owned"] and isinstance(v,str) and v in d["gene_levels"]}
     mythics=raw.get("mythics")
     if isinstance(mythics,dict) and p["progress"]>=10:
         for k in MYTHICS:
@@ -210,7 +215,7 @@ def multipliers(p,k):
     evo=1.15 if p.get("evo",{}).get(k) else 1.
     m=p.get("mut",{}).get(k)
     h,a,s=mythic_bonus(p,k)
-    return h*evo*(1.15 if m=="armor" else 1.),a*evo*(1.12 if m=="force" else 1.),s*(1.12 if m=="agility" else 1.)
+    return h*evo*(1.15 if m=="armor" else 1.)*(1+.05*gene_level(p,k,"chitin")),a*evo*(1.12 if m=="force" else 1.),s*(1.12 if m=="agility" else 1.)*(1+.05*gene_level(p,k,"legs"))
 def rates(p):
     r=p["living"]["rooms"]
     return 40*r["fungus"],.4*r["mine"]
@@ -371,3 +376,22 @@ def mythic_bonus(p,k):
     if d["path"]=="a":hp*=1.15
     elif d["path"]=="b":atk*=1.10;speed*=1.08
     return hp,atk,speed
+
+GENES={
+    "chitin":("Quitina reforçada","Reinforced chitin","+5% vida per nivell","+5% health per level"),
+    "legs":("Potes lleugeres","Light legs","+5% velocitat per nivell","+5% speed per level"),
+    "sap":("Saba vital","Vital sap","Recupera un 2% del dany causat","Heals 2% of damage dealt per level"),
+    "senses":("Antenes sensibles","Sensitive antennae","+5% abast per nivell","+5% range per level"),
+    "fiber":("Fibra elàstica","Elastic fiber","−3% interval d'atac per nivell","−3% attack interval per level"),
+    "resin":("Resina protectora","Protective resin","−3% dany rebut per nivell","−3% incoming damage per level"),
+}
+def gene_level(p,k,kind):
+    return p.get("gene_levels",{}).get(kind,0) if p.get("genes",{}).get(k)==kind else 0
+def research_gene(p,k):
+    if k not in GENES:return False
+    lv=p["gene_levels"].get(k,0);cost=4+3*lv
+    if lv>=3 or p["fragments"]<cost:return False
+    p["fragments"]-=cost;p["gene_levels"][k]=lv+1;return True
+def apply_gene(p,ant,k):
+    if ant not in p["owned"] or k not in GENES or not p["gene_levels"].get(k) or p["genes"].get(ant)==k or p["fragments"]<3:return False
+    p["fragments"]-=3;p["genes"][ant]=k;return True
