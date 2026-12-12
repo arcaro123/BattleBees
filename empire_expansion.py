@@ -54,7 +54,7 @@ ANTS={
 "royal":("Guàrdia imperial","Imperial guard","Tanc","Tank",920,52,800,(187,136,51)),
 }
 ANTS.update(ant_roster.ants())
-ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress")}
+ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress"),"signal":("Cambra de senyals","Signal chamber"),"infirmary":("Infermeria","Infirmary"),"logistics":("Logística","Logistics")}
 STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges","ant_eggs","ant_egg_result","ant_living","ant_daily")
 def defaults():
     return dict(faction="bees", handoff_done=False, great_hive=great_hive.defaults(), ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
@@ -74,7 +74,7 @@ def normalize(sv):
             if isinstance(a.get("owned"),dict):
                 p["owned"].update({k:min(15,v) for k,v in a["owned"].items() if k in ANTS and isinstance(v,int) and v>0})
             if isinstance(a.get("deck"),list):
-                p["deck"]=list(dict.fromkeys(k for k in a["deck"] if isinstance(k,str) and k in p["owned"]))[:5] or ["worker"]
+                p["deck"]=list(dict.fromkeys(k for k in a["deck"] if isinstance(k,str) and k in p["owned"]))[:6 if a.get("slot6") is True and p["progress"]>=3 else 5] or ["worker"]
             for group in ("rooms","stats"):
                 if isinstance(a.get(group),dict):
                     for k in p[group]:
@@ -124,7 +124,7 @@ def equip(g,k):
     if k in d:
         if len(d)==1:return False
         d.remove(k)
-    elif len(d)<5:d.append(k)
+    elif len(d)<(6 if p.get("slot6") else 5):d.append(k)
     else:return False
     g.save();return True
 
