@@ -8,14 +8,14 @@ import ant_environment
 
 _ANT_FIT={}
 
-STATES=("ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items")
+STATES=("ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items")
 TITLES={
 "ant_base":("Base del formiguer","Anthill base"),"ant_upgrade":("Millora les formigues","Upgrade ants"),
 "ant_equip":("Equipa l'exèrcit","Equip your army"),"ant_colony":("Formiguer","Anthill"),
 "ant_lab":("Laboratori imperial","Imperial laboratory"),"ant_shop":("Botiga imperial","Imperial shop"),
 "ant_codex":("Enciclopèdia de formigues","Ant encyclopedia"),"ant_stats":("Estadístiques","Statistics"),
 "ant_options":("Opcions","Settings"),"ant_eggs":("Cambra d'incubació","Hatchery"),
-"ant_egg_result":("Eclosió dels ous","Egg hatching"),"ant_living":("Formiguer viu","Living anthill"),
+"ant_egg_open":("Incubació","Incubation"),"ant_egg_result":("Eclosió dels ous","Egg hatching"),"ant_living":("Formiguer viu","Living anthill"),
 "ant_daily":("Missions diàries","Daily quests"),"ant_items":("Consumibles de combat","Battle consumables"),
 "ant_campaign":("Campanya imperial","Imperial campaign"),"ant_missions":("Missions imperials","Imperial quests"),
 "ant_challenges":("Desafiaments imperials","Imperial challenges"),
@@ -33,6 +33,9 @@ def icon(screen,x,y,kind,r=13):
         pygame.draw.polygon(screen,c,[(x-r+2,y),(x-r//2+1,y-r+2),(x,y-r//2),(x,y+r-2)])
         pygame.draw.polygon(screen,tuple(min(255,v+40) for v in c),[(x,y-r//2),(x+r//2-1,y-r+2),(x+r-2,y),(x,y+r-2)])
     elif kind in P.CAPSULES:
+        art=ant_environment.image("egg-"+kind+"-0",True)
+        if art is not None:
+            im=pygame.transform.scale(art,(int(r*2.35),int(r*2.8)));screen.blit(im,im.get_rect(center=(x,y)));return
         col={"soil":(171,133,91),"crystal":(95,171,161),"royal":(216,177,79)}[kind]
         rr=pygame.Rect(x-int(r*.7),y-r,int(1.4*r),2*r)
         pygame.draw.ellipse(screen,(43,30,26),rr.inflate(4,4))
@@ -53,7 +56,7 @@ def frame(g,n,E,title=None):
         pygame.draw.rect(s,(39,29,25),(x,8,w,32),border_radius=4)
         icon(s,x+19,24,k)
         n["txt_fit"](str(v),x+w-10,12,w-44,(F,S),n["C_GOLD"],right=True)
-    target="ant_eggs" if g.state=="ant_egg_result" else "ant_base"
+    target="ant_egg_result" if g.state=="ant_egg_open" else "ant_eggs" if g.state=="ant_egg_result" else "ant_base"
     g.ui_button(pygame.Rect(8,495,80,42),"<",lambda:E.leave(g) if g.state=="ant_base" else g._go(target),True,B)
     return L,p
 def draw(g,n,E):
@@ -88,8 +91,14 @@ def draw(g,n,E):
         if value:g.save()
         return value
     def incubate(k,count):
+        if g.state!="ant_eggs":return
         results=action(P.open_eggs,k,count)
-        if results:g.ant_egg_results=results;g._go("ant_egg_result")
+        if results:
+            g.ant_egg_results=results;g.ant_egg_kind=k;g.ant_egg_hits=0;g._go("ant_egg_open")
+    def crack():
+        if g.state!="ant_egg_open":return
+        g.ant_egg_hits=min(3,getattr(g,"ant_egg_hits",0)+1)
+        if g.ant_egg_hits>=3:g._go("ant_egg_result")
     if state=="ant_base":
         for i,(ca,en,t) in enumerate((("Jugar","Play","ant_campaign"),("Millora","Upgrade","ant_upgrade"),("Equipa","Equip","ant_equip"),("Formiguer","Anthill","ant_colony"),("Laboratori","Laboratory","ant_lab"))):
             button((24,56+i*53,350,46),ca,en,go(t),True,i==0,M)
@@ -183,6 +192,19 @@ def draw(g,n,E):
             button((x+15,330,300,48),f"Compra · {cost} "+L("aliment","food") if cur=="food" else f"Compra · {cost} "+L("cristalls","crystals"),f"Buy · {cost} "+("food" if cur=="food" else "crystals"),lambda k=k:action(P.buy_item,k),p[cur]>=cost)
             button((x+15,395,300,48),"Desactiva" if on else "Activa","Deactivate" if on else "Activate",lambda k=k:action(P.toggle_item,k),p["items"][k]>0,on)
         button((98,495,200,42),"Campanya","Campaign",go("ant_campaign"))
+        return True
+    if state=="ant_egg_open":
+        k=getattr(g,"ant_egg_kind","soil");hits=getattr(g,"ant_egg_hits",0)
+        center(L(*P.CAPSULES[k][:2]),540,94,M,gold)
+        art=ant_environment.image("egg-"+k+"-"+str(min(3,hits)),True)
+        y=248+int(4*math.sin(g.anim*3))
+        if art is not None:
+            im=n["fit"](art,300,285);s.blit(im,im.get_rect(center=(540,y)))
+        else:icon(s,540,y,k,92)
+        g.btn(pygame.Rect(365,120,350,270),crack)
+        for i in range(3):pygame.draw.circle(s,(224,176,77) if i<hits else (86,69,55),(510+i*30,395),8)
+        center(L("Clica l'ou per obrir-lo","Click the egg to hatch it"),540,425,F,gold)
+        button((380,449,320,36),"Mostra el resultat","Show result",go("ant_egg_result"),True)
         return True
     if state=="ant_egg_result":
         for i,(k,result) in enumerate(getattr(g,"ant_egg_results",[])):
