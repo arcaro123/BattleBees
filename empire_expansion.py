@@ -55,9 +55,9 @@ ANTS={
 }
 ANTS.update(ant_roster.ants())
 ROOMS={"nursery":("Incubadora","Nursery"),"storage":("Magatzem","Storage"),"fortress":("Fortalesa","Fortress"),"signal":("Cambra de senyals","Signal chamber"),"infirmary":("Infermeria","Infirmary"),"logistics":("Logística","Logistics")}
-STATES=("ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
+STATES=("ant_title","ant_news","ant_base","ant_campaign","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_missions","ant_codex","ant_stats","ant_options","ant_challenges","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
 def defaults():
-    return dict(faction="bees", handoff_done=False, great_hive=great_hive.defaults(), ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
+    return dict(faction="bees", handoff_done=False, credits_seen=False, ants_revealed=False, great_hive=great_hive.defaults(), ants=dict(food=600,crystals=0,owned={"worker":1,"guard":1,"scout":1},
                 deck=["worker","guard","scout"],progress=0,rooms={k:1 for k in ROOMS},stats={"recruited":0,"upgrades":0,"wins":0,"losses":0,"kills":0},research={},claimed=[],challenges=[],**ant_progress.defaults()))
 
 def normalize(sv):
@@ -86,7 +86,11 @@ def normalize(sv):
             if isinstance(a.get("challenges"),list):p["challenges"]=list(dict.fromkeys(k for k in a["challenges"] if k in ("43","49","50")))
         ant_progress.normalize(data["ants"],a)
         data["handoff_done"]=bool(raw.get("handoff_done",False)) and can_enter(sv)
-        if raw.get("faction")=="ants" and can_enter(sv):data["faction"]="ants"
+        if can_enter(sv):
+            migrated=raw.get("faction")=="ants" or data["ants"]["progress"]>0
+            data["ants_revealed"]=bool(raw.get("ants_revealed",False) or migrated)
+            data["credits_seen"]=bool(raw.get("credits_seen",False) or data["ants_revealed"])
+            if raw.get("faction")=="ants":data["faction"]="ants"
     sv["empire"]=data
     return data
 
@@ -98,14 +102,15 @@ def profile(g):
 
 def enter(g):
     if not can_enter(g.sv) or g.state=="play":return False
-    g.sv["empire"]["faction"]="ants";g.sv["empire"]["handoff_done"]=True;g._go("ant_base");g.save()
+    g.sv["empire"].update(faction="ants",handoff_done=True,credits_seen=True,ants_revealed=True);g._go("ant_base");g.save()
     return True
 
 def leave(g):
     g.sv["empire"]["faction"]="bees";g._go("base");g.save()
 
 def back(g):
-    if g.state=="ant_base":leave(g)
+    if g.state=="ant_base":g._go("ant_title")
+    elif g.state=="ant_title":return
     else:g._go("ant_base")
 
 def recruit(g,k):
