@@ -18,7 +18,7 @@ A la batalla:
   W (o clic)              -> millorar el rusc (més diners)
   ESPAI (o clic)          -> trompa de pol·len (quan estigui carregat)
   Q / E                   -> habilitats: Eixam (abelles gratis) / Cura
-  TAB                     -> velocitat x1 / x2 (x4 en supervivència)
+  TAB                     -> velocitat x1 / x2 (x5 en supervivència)
   ESC o P                 -> pausa (Continua / Abandona)
   F11                     -> pantalla completa
 """
@@ -4625,7 +4625,7 @@ HIVE_UPG = [
 ]
 HIVE_BY_ID = {u["id"]: u for u in HIVE_UPG}
 
-SHOP_MEL = [(3, 300, 3), (10, 1100, 2), (30, 3600, 1)]      # (pol·len, mel, límit per dia)
+SHOP_MEL = [(3, 300, None), (10, 1100, None), (30, 3600, None)]  # unlimited exchanges; each purchase still costs pollen
 SHOP_ITEMS = [
     dict(id="money", name="Diners inicials", desc="Comences amb 300 de diners", cost=6, n=3),
     dict(id="hp", name="Escut del rusc", desc="+30% de vida del rusc", cost=8, n=3),
@@ -4662,7 +4662,7 @@ TIPS = [
     ("Equipa fins a 5", "abelles abans de", "començar la batalla."),
     ("Si repeteixes una abella", "puja un nivell", "(màxim %d)." % MAX_LV),
     ("Guanya amb poc temps", "o sense trompa per", "aconseguir estrelles!"),
-    ("Prem TAB a la batalla", "per canviar la velocitat.", "x4 en supervivència!"),
+    ("Prem TAB a la batalla", "per canviar la velocitat.", "x5 en supervivència!"),
     ("Compra millores del", "rusc: més vida,", "diners i trompa!"),
     ("Cada dia: regal gratis", "i tres missions", "diàries noves."),
 ]
@@ -6989,8 +6989,12 @@ class GameUI:
         d = expansion.enhance(self.sv,evolution.permanent(BEE_BY_KEY[key],lv,self.sv,MUTATIONS,EVO_MULT))
         return int(d["hp"]), int(d["atk"])
 
+    def ordered_bees(self):
+        order={"common":0,"rare":1,"legend":2,"mythic":3}
+        return sorted(BEE_UNITS,key=lambda b:order.get(expansion.rarity(self.sv,b["key"],b["rarity"]),3))
+
     def owned_bees(self):
-        return [b for b in BEE_UNITS if b["key"] in self.sv["owned"]]
+        return [b for b in self.ordered_bees() if b["key"] in self.sv["owned"]]
 
     def draw_upgrade(self):
         self.chrome("Taller: millora les abelles", theme="upgrade")
@@ -7003,7 +7007,7 @@ class GameUI:
             self.card(r, expansion.rarity(self.sv,k,b["rarity"]))
             lv = self.sv["owned"][k]
             branch = evolution.active(self.sv,k)
-            frames = evolution_art.frames(IMG,k,branch,self.sv.get("mut",{}).get(k))
+            frames = evolution_art.frames(IMG,k,branch,None)
             ic = fit(frames[0], 132, 65)
             screen.blit(ic, ic.get_rect(center=(r.x + 73, r.y + 46)))
             if k in evolution.BRANCHES:
@@ -7040,28 +7044,6 @@ class GameUI:
                                (lambda k=k: self.upgrade_bee(k)), self.sv["mel"] >= c, FONT)
         if getattr(self,"evo_tree",None):
             evolution_ui.draw(self,globals())
-
-    def draw_mut_panel(self):
-        k = self.mut_sel
-        self.btn(pygame.Rect(0, 0, W, H), lambda: None)           # bloqueja els botons de sota
-        veil = pygame.Surface((W, H), pygame.SRCALPHA)
-        veil.fill((0, 0, 0, 170))
-        screen.blit(veil, (0, 0))
-        panel = pygame.Rect(W // 2 - 340, 100, 680, 330)
-        self.card(panel, "legend", hl=True)
-        txt("Mutació de " + BEE_BY_KEY[k]["name"], panel.centerx, panel.y + 24, FONT_M, C_GOLD, center=True)
-        txt("Cost: %d mel + %d pol·len (cada canvi)" % (MUT_MEL, MUT_POLLEN), panel.centerx, panel.y + 56, FONT_S, C_TXT, center=True)
-        can = self.sv["mel"] >= MUT_MEL and self.sv["pollen"] >= MUT_POLLEN
-        for i, (mk, mv) in enumerate(MUTATIONS.items()):
-            r = pygame.Rect(panel.x + 20 + i * 214, panel.y + 90, 204, 160)
-            self.card(r, hl=(self.sv["mut"].get(k) == mk))
-            txt(mv["name"], r.centerx, r.y + 22, FONT, C_GOLD, center=True)
-            for j, ln in enumerate(wrap_text(mv["desc"], FONT_S, r.w - 20)[:3]):
-                txt(ln, r.centerx, r.y + 56 + j * 18, FONT_S, C_TXT, center=True)
-            cur = self.sv["mut"].get(k) == mk
-            self.ui_button(pygame.Rect(r.x + 14, r.bottom - 46, r.w - 28, 34), "ACTIVA" if cur else "Escull",
-                           (lambda mk=mk: self.set_mutation(k, mk)), can and not cur, FONT_S)
-        self.ui_button(pygame.Rect(panel.centerx - 80, panel.bottom - 54, 160, 40), "Tanca", lambda: setattr(self, "mut_sel", None), True, FONT_S)
 
     def draw_equip(self):
         self.chrome("Equip de batalla", theme="equip")
@@ -7578,11 +7560,10 @@ class GameUI:
         for i, (pol, mel, lim) in enumerate(SHOP_MEL):
             r = pygame.Rect(142 + i * 282, y + 8, 274, 88)
             self.card(r)
-            used = sh["mel"].get(str(i), 0)
             txt(f"{mel} mel", r.x + 12, r.y + 8, FONT_M, C_GOLD)
-            txt(f"Avui: {used}/{lim}", r.x + 12, r.y + 40, FONT_S, (176, 166, 140))
+            txt("Sense límit", r.x + 12, r.y + 40, FONT_S, (176, 166, 140))
             self.ui_button(pygame.Rect(r.x + 12, r.y + 54, r.w - 24, 28), f"{pol} pol·len", (lambda i=i: self.buy_mel(i)),
-                           used < lim and ph >= pol, FONT_S)
+                           ph >= pol, FONT_S)
         # --- categoria 3: consumibles
         y += 110
         self.shelf(y, 104, "CONSUMIBLES", lambda x, yy: draw_gift(x, yy, 13, (190, 110, 50)))
@@ -9125,7 +9106,7 @@ class Game(GameUI):
         self.btn_wallet = pygame.Rect(W - 276, UI_Y + 10, 112, 84)
         self.btn_cannon = pygame.Rect(W - 150, UI_Y + 10, 140, 84)
         self.btn_speed = pygame.Rect(W // 2 - 62, 6, 56, 26)
-        self.btn_surv_speeds = [pygame.Rect(W // 2 - 190 + i * 48, 5, 44, 30) for i in range(4)]
+        self.btn_surv_speeds = [pygame.Rect(W // 2 - 210 + i * 42, 5, 38, 30) for i in range(5)]
         self.btn_pause = pygame.Rect(W // 2 + 6, 6, 56, 26)
         self.stage_i = 0
         self.stage = STAGES[0]
@@ -9819,12 +9800,12 @@ class Game(GameUI):
             self.paused = not self.paused
 
     def toggle_speed(self):
-        max_speed = 4 if self.stage.get("survival") else 2
+        max_speed = 5 if self.stage.get("survival") else 2
         self.set_battle_speed(self.speed % max_speed + 1)
 
     def set_battle_speed(self, speed):
         if self.stage.get("survival"):
-            self.speed = self.survival_speed = max(1, min(4, int(speed)))
+            self.speed = self.survival_speed = max(1, min(5, int(speed)))
         else:
             self.speed = max(1, min(2, int(speed)))
 
@@ -11332,12 +11313,10 @@ class Game(GameUI):
 
     def buy_mel(self, i):
         pol, mel, lim = SHOP_MEL[i]
-        used = self.sv["shop"]["mel"].get(str(i), 0)
-        if used >= lim or self.sv["pollen"] < pol:
+        if self.sv["pollen"] < pol:
             return
         self.sv["pollen"] -= pol
         self.sv["mel"] += mel
-        self.sv["shop"]["mel"][str(i)] = used + 1
         sfx("coin")
         self.save()
 
