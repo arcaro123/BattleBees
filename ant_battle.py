@@ -76,6 +76,10 @@ class Battle:
         if difficulty:
             self.spec["spawns"]=tuple((k,max(2,t*(1-.055*difficulty)),max(4,interval*(1-.043*difficulty))) for k,t,interval in self.spec["spawns"])
             if self.spec.get("objective")!="defend":self.spec["enemy_hp"]*=1+.065*difficulty
+        if 43<=level<=46:
+            self.enemy_scale*=1.08;self.enemy_attack*=1.05
+            self.spec["spawns"]=tuple((k,t,max(4,interval*.93)) for k,t,interval in self.spec["spawns"])
+            if level in (43,44,46):self.spec["enemy_hp"]*=1.08
         if level in (50,53):
             # Final boss is the main obstacle; normal waves must not overwhelm the army.
             self.enemy_scale=1.15 if level==50 else 1.65;self.enemy_attack=1.10 if level==50 else 1.45
@@ -103,6 +107,7 @@ class Battle:
         self.survival_wave=4.;self.survival_next_boss=300.;self.survival_bosses=0
         self.survival_spawn_count=0;self.survival_stage=0
         self.visuals=[]
+        self.progress_best=1.;self.progress_time=0.;self.siege_bonus=0.
     @property
     def cap(self):return (14 if self.survival else 10)+(self.rooms["nursery"]-1)//2
     @property
@@ -159,6 +164,7 @@ class Battle:
         if t.hp<=0:return
         if t.mark>0:amount*=1.12
         if t.side==1 and t.key=="amber_sentry" and t.mark<=0:amount*=.80
+        if u.side==0 and t.side==1 and self.siege_bonus>0:amount*=1+self.siege_bonus
         if t is self.boss and self.windup>0 and self.boss_phase>=3:amount*=.85
         if t.side==0 and any(a.side==0 and a.key=="shield" and a.hp>0 and a is not t and 0<=a.x-t.x<=100 for a in self.units):amount*=.8
         if t.side==0:
@@ -188,9 +194,11 @@ class Battle:
         u.attacks+=1
         damage=u.atk*(1.22 if u.side==0 and self.rally>0 else 1.)*(1.18 if u.buff>0 else 1.)
         if skill=="trapjaw" and u.attacks%3==0:damage*=1.75
+        if skill in ("guard","shield","carpenter","mason","obsidian") and self.objective not in ("survive","defend") and t is None:damage*=1.30
         if t is None:
             if u.side==0:
                 if self.objective in ("defend","survive"):return
+                damage*=1+self.siege_bonus
                 if self.objective=="boss" and (self.boss is None or self.boss.hp>0):self.enemy_hp=max(1.,self.enemy_hp-damage)
                 else:self.enemy_hp=max(0.,self.enemy_hp-damage)
             else:self.hp=max(0.,self.hp-damage)
@@ -221,6 +229,15 @@ class Battle:
             if reached>self.nodes:
                 self.nodes=reached;self.announce("node")
                 if self.enemy_hp>0 and sum(u.side==1 for u in self.units)<8:self.spawn_enemy("corrupt_guard" if self.level<=45 else "root_sentinel")
+        if self.objective in ("siege","nodes","roots","alliance","boss"):
+            remaining=self.enemy_hp/self.enemy_maxhp
+            if self.objective=="boss":
+                remaining=.5*remaining+.5*(self.boss.hp/self.boss.maxhp if self.boss else 1.)
+            if remaining<self.progress_best-.015:
+                self.progress_best=remaining;self.progress_time=self.time
+            stalled=max(0.,self.time-self.progress_time-80.)
+            self.siege_bonus=min(.90,stalled/130.)
+            if self.siege_bonus>0 and self.time-self.progress_time-dt<=80.:self.announce("pressure")
         if self.objective=="roots":
             self.wave_timer-=dt
             if self.hazard is not None:
@@ -278,8 +295,9 @@ class Battle:
 
     def update_survival(self,dt):
         self.notice_t=max(0.,self.notice_t-dt)
-        self.enemy_scale=.65+.003*self.time+.22*self.survival_bosses
-        self.enemy_attack=.65+.002*self.time+.15*self.survival_bosses
+        overtime=max(0.,self.time-1200.)
+        self.enemy_scale=.65+.003*self.time+.22*self.survival_bosses+.006*overtime
+        self.enemy_attack=.65+.002*self.time+.15*self.survival_bosses+.004*overtime
         stage=min(3,int(self.time//180))
         if stage>self.survival_stage:
             self.survival_stage=stage;self.announce("wave")
@@ -290,7 +308,7 @@ class Battle:
         if self.boss is None and self.time>=self.survival_next_boss:
             key=SURVIVAL_GUARDIANS[self.survival_bosses%len(SURVIVAL_GUARDIANS)]
             self.boss=self.spawn_enemy(key);self.boss_phase=1
-            self.boss.hp=self.boss.maxhp=(2600+1900*self.survival_bosses)*(1+self.time/900)
+            self.boss.hp=self.boss.maxhp=(2600+1900*self.survival_bosses)*(1+self.time/900)*(1+overtime/850)
             self.boss.atk*=1.35;self.boss.radius=max(28,self.boss.radius)
             self.boss_timer=10.;self.windup=0.
             self.announce("boss")
@@ -307,11 +325,11 @@ class Battle:
                 self.boss_timer-=dt
                 if self.boss_timer<=0:self.windup=1.5;self.announce("special")
         self.survival_wave-=dt
-        if self.survival_wave<=0 and sum(u.side==1 and u.hp>0 for u in self.units)<min(16,6+int(self.time//180)):
+        if self.survival_wave<=0 and sum(u.side==1 and u.hp>0 for u in self.units)<min(22,6+int(self.time//180)+int(overtime//120)):
             pool=SURVIVAL_POOLS[self.survival_stage]
             self.spawn_enemy(pool[self.survival_spawn_count%len(pool)])
             self.survival_spawn_count+=1
-            self.survival_wave=max(1.7,6.-self.time/240-.25*self.survival_bosses)
+            self.survival_wave=max(1.05, max(1.7,6.-self.time/240-.25*self.survival_bosses)-overtime/700)
     def step(self,dt):
         if self.outcome is not None or self.pause:return
         self.time+=dt;self.food=min(self.maxfood,self.food+self.income*dt)
@@ -334,7 +352,7 @@ class Battle:
                 if u.lifetime<=0:u.hp=0;continue
             if u.side==1 and u.key=="cave_mender" and u.skill_cd<=0:
                 wounded=sorted((a for a in self.units if a.side==1 and a is not u and 0<a.hp<a.maxhp and abs(a.x-u.x)<=140),key=lambda a:a.hp/a.maxhp)[:2]
-                for a in wounded:a.hp=min(a.maxhp,a.hp+a.maxhp*.06)
+                for a in wounded:a.hp=min(a.maxhp,a.hp+a.maxhp*(.025 if a is self.boss else .045))
                 if wounded:u.skill_cd=6.
             if u.side==0 and u.key=="harvester" and u.skill_cd<=0:
                 self.food=min(self.maxfood,self.food+9);u.skill_cd=7.
@@ -360,6 +378,9 @@ class Battle:
             dir=1 if u.side==0 else -1
             targets=[a for a in self.units if a.side!=u.side and a.hp>0]
             target=min(targets,key=lambda a:abs(a.x-u.x),default=None)
+            if u.side==0 and u.rng>=100:
+                healers=[a for a in targets if a.key=="cave_mender" and abs(a.x-u.x)-a.radius-u.radius<=u.rng]
+                if healers:target=min(healers,key=lambda a:abs(a.x-u.x))
             end=target.x if target else RIGHT if u.side==0 else LEFT
             gap=abs(end-u.x)-u.radius-(target.radius if target else 39)
             if gap<=u.rng:
@@ -496,7 +517,7 @@ def draw(g,n,empire):
         if d is None:return
         screen.blit(finale.scenery(d["level"]),(0,0))
         import campaign_bridge as bridge
-        bridge.dialogue_cinema(g,n,d["lines"],d["speakers"],d["index"],d["t"],False,f"{d['level']}. "+L(*MISSIONS[d["level"]]["name"]),lambda:next_line(g),lambda:next_line(g,True),True)
+        bridge.dialogue_cinema(g,n,d["lines"],d["speakers"],d["index"],d["t"],False,f"{d['level']-40}. "+L(*MISSIONS[d["level"]]["name"]),lambda:next_line(g),lambda:next_line(g,True),True)
         return
     if b is None:screen.fill((28,27,29));btn((20,490,110,40),"Torna","Back",lambda:g._go("ant_campaign"));return
     # Surface battlefield: distinct colony UI, no bee resources or abilities.
@@ -580,7 +601,7 @@ def draw(g,n,empire):
         if b.objective in objectives and b.goal:
             a,c=objectives[b.objective];txt(a+" · "+c,540,70,M,gold,center=True)
     if b.notice_t>0:
-        messages={"wave":("NOVA ONADA","NEW WAVE"),"node":("SECTOR RECUPERAT","SECTOR RECOVERED"),"guardian_clear":("GUARDIÀ DERROTAT","GUARDIAN DEFEATED"),"root":("POLS DE L’ARREL","ROOT PULSE"),"alliance":("REFORÇ IMPERIAL","IMPERIAL REINFORCEMENT"),"boss":("ARRIBA EL GUARDIÀ","GUARDIAN APPROACHES"),"phase":("NOVA FASE","NEW PHASE"),"special":("HABILITAT DEL GUARDIÀ","GUARDIAN ABILITY")}
+        messages={"pressure":("PRESSIÓ DE SETGE","SIEGE PRESSURE"),"wave":("NOVA ONADA","NEW WAVE"),"node":("SECTOR RECUPERAT","SECTOR RECOVERED"),"guardian_clear":("GUARDIÀ DERROTAT","GUARDIAN DEFEATED"),"root":("POLS DE L’ARREL","ROOT PULSE"),"alliance":("REFORÇ IMPERIAL","IMPERIAL REINFORCEMENT"),"boss":("ARRIBA EL GUARDIÀ","GUARDIAN APPROACHES"),"phase":("NOVA FASE","NEW PHASE"),"special":("HABILITAT DEL GUARDIÀ","GUARDIAN ABILITY")}
         txt(L(*messages[b.notice]),540,130,S,gold,center=True)
     # Original BattleBees chrome: no opaque header, identical unit slots, wallet
     # and cooldowns. All values and callbacks belong to the independent ant battle.
@@ -590,7 +611,7 @@ def draw(g,n,empire):
     ant_ui.icon(screen,23,19,"food",17)
     txt(f"{int(b.food)} / {int(b.maxfood)}",49,8,M,gold)
     txt(f"+{b.income:.0f}/s",49+M.size(f"{int(b.food)} / {int(b.maxfood)}")[0]+10,12,S,(176,214,150))
-    tf((L("Repte · ","Challenge · ") if b.challenge else "")+("" if b.survival else f"{b.level}. ")+L(*b.spec["name"]),1068,10,360,(F,S),fg,right=True)
+    tf((L("Repte · ","Challenge · ") if b.challenge else "")+("" if b.survival else f"{b.level-40}. ")+L(*b.spec["name"]),1068,10,360,(F,S),fg,right=True)
     txt(f"{int(b.time)//60}:{int(b.time)%60:02}",1068,39,S,fg,right=True)
     count=sum(u.side==0 and u.hp>0 for u in b.units)
     txt(L("Formigues","Ants")+f": {count}/{b.cap}",263,47,S,(250,120,100) if count>=b.cap else (176,214,150))
