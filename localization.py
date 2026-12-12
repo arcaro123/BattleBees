@@ -80,9 +80,9 @@ STORIES={
 "With the Queen's light, bees of every caste rose at dawn to defend their home.",
 "Upgrade your bees, unite the swarm and defeat the Wasp Queen in her nest. Are you ready?",
 ""],
-"win":["The Wasp Queen let out one last cry... and her nest collapsed in flashes of light.","The sky cleared. All the territories were freed, and the hives buzzed with joy again.","Queen Melissa recovered and crowned Flor Guardian of the Great Hive.","The Flower Meadow bloomed again... but a dark egg burst from the ashes. A new threat had been born.",""],
+"win":["The Wasp Queen let out one last cry... and her nest collapsed in flashes of light.","The sky cleared. All the territories were freed, and the hives buzzed with joy again.","Queen Melissa recovered and crowned Flor Guardian of the Great Hive.","The Flower Meadow bloomed again. But among the remains of the nest, the surviving wasps concealed a royal egg.",""],
 "lose":["The Wasp Queen laughed as the Great Hive fell into darkness.","Her power erased the light of the bees that fought: they lost their levels and were captured.","But Flor refused to give up. Defeat enemies to rescue each captured bee. See Rescue in the menu."],
-"finale":["The butterfly beat its wings one final time... and dissolved into a thousand lights.","The Royal Brood's nest fell with it. The last shadow of the Wasp Queen had vanished.","Flor looked up: the sky shone brighter than ever, and honey flowed through the meadows again.","But among the ashes, a tiny black seed began to pulse... the story continues.",""]
+"finale":["Royal Brood: You cannot stop us! The true Royal Brood will be born stronger than me and conquer the entire universe!","Flor: Another egg? Then all of this was a distraction...","Melissa: The scouts have found the trail of the wasps that carried the true egg. Follow it, Flor.","Deep underground, a nearly identical egg pulsed beneath an unknown city. The war was not over.",""]
 }
 
 LABELS.update({
@@ -783,3 +783,14 @@ PATTERNS.extend((re.compile(a),b) for a,b in [
     (r"Ja tenies l'aspecte: \+(\d+) pol·len",r"Skin already owned: +\1 pollen"),
     (r"Recàrrega de les abelles: -(\d+)%   Botí: \+(\d+)%",r"Bee cooldown: -\1%   Loot: +\2%"),
 ])
+
+LABELS.update({
+  "Veritable Cria Reial": "True Royal Brood",
+  "HA ECLOSIONAT LA VERITABLE CRIA REIAL!": "THE TRUE ROYAL BROOD HAS HATCHED!",
+  "31. El rastre de l’ou": "31. The egg's trail",
+  "La Vespa Reina ha caigut, però el seu ou ha estat traslladat a les cavernes. Hem de trobar-lo abans que eclosioni!": "The Wasp Queen has fallen, but her egg was carried to the caverns. We must find it before it hatches!",
+  "Les vespes espectrals custodien el camí cap a l’ou. Cada minut que passa és important.": "Spectral wasps guard the path to the egg. Every minute matters.",
+  "L’ou ha començat a eclosionar! Hem arribat massa tard. Les vespes protegeixen la seva nova hereva.": "The egg has begun to hatch! We arrived too late. The wasps are protecting their new heir.",
+  "La Cria Reial creix de pressa. No podem deixar que recuperi el poder de la Vespa Reina.": "The Royal Brood is growing fast. We cannot let it recover the Wasp Queen's power.",
+  "La seva energia no para d’augmentar. Preparem-nos per enfrontar-nos a la seva forma evolucionada.": "Its energy keeps growing. Prepare to face its evolved form."
+})
