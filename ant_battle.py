@@ -417,7 +417,7 @@ def key(g,k,empire):
             elif k==pygame.K_q:b.command()
             elif k==pygame.K_e:b.heal()
             elif k==pygame.K_SPACE:b.resin()
-            elif k==pygame.K_TAB:b.speed=b.speed%(4 if b.survival else 2)+1
+            elif k==pygame.K_TAB:b.speed=b.speed%(5 if b.survival else 2)+1
     elif k==pygame.K_ESCAPE:proceed(g,empire)
 def proceed(g,empire):
     b=g.ant_battle
@@ -528,7 +528,7 @@ def draw(g,n,empire):
     txt(f"{int(b.time)//60}:{int(b.time)%60:02}",1068,39,S,fg,right=True)
     count=sum(u.side==0 and u.hp>0 for u in b.units)
     txt(L("Formigues","Ants")+f": {count}/{b.cap}",263,47,S,(250,120,100) if count>=b.cap else (176,214,150))
-    btn((478,5,60,30),f"x{b.speed}",f"x{b.speed}",lambda:setattr(b,"speed",b.speed%(4 if b.survival else 2)+1))
+    btn((478,5,60,30),f"x{b.speed}",f"x{b.speed}",lambda:setattr(b,"speed",b.speed%(5 if b.survival else 2)+1))
     btn((546,5,60,30),"II","II",lambda:setattr(b,"pause",not b.pause))
     for j,(ca,en,cd,total,fn) in enumerate((("Ordre","Rally",b.rally_cd,32.,b.command),("Cura","Heal",b.medic_cd,38.,b.heal))):
         r=pygame.Rect(10+j*122,40,116,26)
