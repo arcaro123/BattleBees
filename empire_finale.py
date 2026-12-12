@@ -1,6 +1,7 @@
 """Campaign III–IV data and original layered pixel scenery for Formicaria."""
 import math,random
 import pygame
+import ant_environment
 # HP, fortress HP, initial provisions, reward, crystals, spawns, objective
 ROWS={
 42:(3100,2200,200,440,9,(("corrupt_worker",4,7),("corrupt_runner",18,16),("corrupt_guard",35,24)),"rescue",12),
@@ -53,6 +54,8 @@ PALETTES={
 _CACHE={}
 def scenery(level):
     if level in _CACHE:return _CACHE[level]
+    baked=ant_environment.image("map-"+str(level))
+    if baked is not None:_CACHE[level]=baked;return baked
     dark,stone,light=PALETTES[level];rng=random.Random(5100+level)
     W,H=540,270;floor=194
     s=pygame.Surface((W,H))
@@ -131,6 +134,8 @@ def scenery(level):
 def citadel(level):
     key=("citadel",level)
     if key in _CACHE:return _CACHE[key]
+    baked=ant_environment.image("base-"+str(level),True)
+    if baked is not None:_CACHE[key]=baked;return baked
     _,stone,light=PALETTES[level]
     s=pygame.Surface((100,125),pygame.SRCALPHA)
     if level<=45:
