@@ -33,7 +33,7 @@ def draw(g,n):
     mel,pol=evolution.price(g.sv,key,n["EVO_MEL"],n["EVO_POLLEN"])
     cost="Primera especialització gratuïta" if mel==pol==0 else f"Cost: {mel} mel"+(f" + {pol} pol·len" if pol else "")
     txt_fit(f"Comparació a nivell {mx} · {cost}",panel.centerx,139,panel.w-36,(small,),gold,center=True)
-    g.ui_button(pygame.Rect(49,109,108,27),"Mutacions",lambda:(close_tree(g),setattr(g,"mut_sel",key)),bool(g.sv["evo"].get(key)),small)
+    g.ui_button(pygame.Rect(49,109,108,27),"Laboratori",lambda:(close_tree(g),setattr(g,"lab_index",list(g.sv["owned"]).index(key)),g.go("laboratory")),key in g.sv["owned"],small)
     gap=12;cw=min(312,(panel.w-40-gap*(len(branches)-1))//len(branches))
     total=len(branches)*cw+(len(branches)-1)*gap
     rects=[pygame.Rect(panel.centerx-total//2+i*(cw+gap),176,cw,264) for i in range(len(branches))]
