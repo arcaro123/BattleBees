@@ -6,25 +6,31 @@ import ant_environment
 
 ENDING=(
  ("La darrera batalla","The last battle",
-  "Flor ha derrotat l'exèrcit de Formicària. El cristall que transmetia el senyal s'ha apagat i els camins cap al prat tornen a ser segurs.",
-  "Flor defeated the army of Formicaria. The crystal carrying the signal has gone dark, and the paths back to the meadow are safe again."),
+  "La veritable Cria Reial ha caigut. Amb ella s'acaba el regnat de les vespes. Flor retorna a la superfície.",
+  "The true Royal Brood has fallen. With it ends the reign of the wasps. Flor returns to the surface."),
  ("El retorn de Flor","Flor returns",
   "Melissa rep les exploradores al Gran Rusc. Les obreres reprenen la feina, les guardianes reconstrueixen les muralles i la mel torna a omplir les cambres.",
   "Melissa welcomes the scouts at the Great Hive. The workers return to their duties, the guards rebuild the walls, and honey fills the chambers again."),
  ("Una pau merescuda","A well-earned peace",
-  "Flor contempla el prat que ha protegit durant quaranta batalles. Les colònies celebren la victòria. Per primera vegada en molt de temps, poden tornar a casa.",
-  "Flor looks over the meadow she defended through forty battles. The colonies celebrate their victory. For the first time in a long while, they can go home."),
+  "Les colònies de la superfície celebren la victòria. Ningú no imagina el que està a punt de succeir a les profunditats.",
+  "The colonies above celebrate victory. Nobody imagines what is about to happen in the depths."),
 )
 PROLOGUE=(
  ("L'altra cara de la victòria","The other side of victory",
-  "Sota el prat, la derrota de Formicària ha deixat les galeries tancades i les reserves buides. Per a les formigues, aquella no va ser una història amb final feliç.",
-  "Beneath the meadow, Formicaria's defeat left its tunnels sealed and stores empty. For the ants, this was no happy ending."),
- ("La promesa escarlata","The scarlet promise",
-  "La reina de Formicària, coneguda com l'Escarlata, ha sobreviscut. Creu que les abelles han provocat la destrucció del seu imperi i exigeix recuperar allò que han perdut.",
-  "Formicaria's queen, known as the Scarlet Queen, survived. She believes the bees caused her empire's ruin and demands that they reclaim what was lost."),
- ("Una nova colònia","A new colony",
-  "Ariadna accepta comandar les formigues que encara són lliures. Vol venjança, però abans haurà d'alimentar la colònia, formar un exèrcit i descobrir què passa a la superfície.",
-  "Ariadna agrees to lead the ants who remain free. She wants revenge, but first she must feed the colony, build an army and discover what is happening above ground."),
+  "Formicària ha quedat en ruïnes. Les formigues mai no van saber que les vespes havien amagat l'ou sota el palau.",
+  "Formicaria lies in ruins. The ants never knew the wasps had hidden their egg beneath the palace."),
+ ("L'última promesa","The final promise",
+  "Reina Escarlata: Fill meu, he reservat les meves darreres forces per alimentar-te. Tu ets el futur de Formicària. Que el nostre regne no desaparegui.",
+  "Scarlet Queen: My son, I saved my last strength to nourish you. You are Formicaria's future. Do not let our kingdom disappear."),
+ ("El naixement d'un rei","The birth of a king",
+  "La reina tanca els ulls. La llum de la cambra s'apaga. Quan torna, el príncep és davant de les formigues supervivents.",
+  "The queen closes her eyes. The chamber goes dark. When the light returns, the prince stands before the surviving ants."),
+ ("Meruem","Meruem",
+  "Meruem: No he nascut per heretar un tron en ruïnes. He nascut per construir un imperi. El meu nom és Meruem. Soc el rei del món.",
+  "Meruem: I was not born to inherit a ruined throne. I was born to build an empire. My name is Meruem. I am king of the world."),
+ ("L'inici de la venjança","The beginning of revenge",
+  "Meruem: Que les abelles celebrin la seva victòria. Serà l'última que celebraran davant de Formicària. Ariadna, prepara el nostre exèrcit.",
+  "Meruem: Let the bees celebrate their victory. It will be the last they celebrate before Formicaria. Ariadna, prepare our army."),
 )
 # Intentionally fictional, in-universe credits rather than false real-person attributions.
 CREDITS=(
@@ -126,13 +132,15 @@ def draw_scene(g,n,E):
     g._bg(("bg_empire_40" if i==1 else "bg_empire_37") if ant else "bg_meadow")
     g._veil(.38 if ant else .24,(35,10,19) if ant else (65,37,21))
     if ant:
-        key=("guard","queen","scout")[i]
+        key=("guard","queen","queen","royal","royal")[i]
         im=fit_sprite(g,empire_world.menu_ant(key)[int(g.anim*6)%6],265,190)
-        g._glow(192,257,116,(213,70,61),60)
+        g._glow(192,257,116,(119,180,83) if i>=3 else (213,70,61),60)
     else:
         key=("honey","queen","honey")[i]
         im=fit_sprite(g,n["anim_img"](n["IMG"]["ally_"+key],g.anim,8),270,185)
         g._glow(192,257,116,(235,185,69),65)
+    if ant and i==2:
+        fade=max(0.,min(1.,.5+.5*math.sin(g.anim*1.6)));im=im.copy();im.set_alpha(int(110*fade))
     s.blit(im,im.get_rect(center=(192,257)))
     # Draw real localized text rather than baking words into an image.
     n["txt_fit"](L(g,"BattleAnts · Pròleg","BattleAnts · Prologue") if ant else L(g,"Final de la història","Story ending"),W//2,49,W-60,(n["FONT_B"],n["FONT_M"]),gold,center=True)
@@ -143,7 +151,7 @@ def draw_scene(g,n,E):
     for j,line in enumerate(n["wrap_text"](L(g,body,body_en),n["FONT_M"],panel.w-68)):
         n["txt"](line,panel.centerx,222+j*31,n["FONT_M"],n["C_TXT"],center=True)
     for j in range(len(pages)):
-        pygame.draw.circle(s,gold if j==i else (107,80,54),(W//2+(j-1)*25,435),6)
+        pygame.draw.circle(s,gold if j==i else (107,80,54),(int(W//2+(j-(len(pages)-1)/2)*25),435),6)
     g.ui_button(pygame.Rect(390,463,300,58),L(g,"Continua","Continue") if i<len(pages)-1 or not ant else L(g,"Comença BattleAnts","Start BattleAnts"),lambda:advance(g,E),True,n["FONT_M"],"primary")
 def draw_credits(g,n):
     s=n["screen"];W,H=n["W"],n["H"];g._bg("bg_meadow");g._veil(.50,(34,19,30))
