@@ -7,7 +7,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import main as B
 B.IMG=B.HeadlessImg()
 for fps in (60,30,20,10):
-    for speed in (1,2,3,4):
+    for speed in (1,2,3,4,5):
         g=B.Game(headless=True)
         g.start(-1,g.survival_stage())
         assert g.click_battle_speed(g.btn_surv_speeds[speed-1].center)
@@ -28,19 +28,19 @@ for fps in (60,30,20,10):
 g=B.Game(headless=True)
 g.start(-1,g.survival_stage())
 assert all(not r.colliderect(g.btn_pause) for r in g.btn_surv_speeds)
-g.set_battle_speed(99);assert g.speed==4
+g.set_battle_speed(99);assert g.speed==5
 g.toggle_speed();assert g.speed==1
 g.start(0);g.set_battle_speed(4);assert g.speed==2
 print("Speed controls and fixed-step simulation passed.")
 
 # Recover a throttled browser callback in bounded chunks without dropping
 # simulated time, and ensure the modal still prevents advancement.
-g=B.Game(headless=True);g.start(-1,g.survival_stage());g.set_battle_speed(4)
+g=B.Game(headless=True);g.start(-1,g.survival_stage());g.set_battle_speed(5)
 acc,advanced=B.advance_battle(g,3.,0.,catchup=True)
 assert advanced<=3.01 and acc>0
 while acc>=B.STEP-1e-8:
     acc,_=B.advance_battle(g,0.,acc,catchup=True)
-assert abs(g.time-12.)<.04,g.time
+assert abs(g.time-15.)<.04,g.time
 g.paused=True
 before=g.time
 acc,adv=B.advance_battle(g,30.,acc,catchup=True)
