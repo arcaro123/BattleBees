@@ -12,6 +12,32 @@ CAPSULES={
     "crystal":("Ou de cristall","Crystal egg","crystals",10,(45,45,10),12),
     "royal":("Ou reial","Royal egg","crystals",25,(0,65,35),4),
 }
+RELICS={
+    "earth":("Segell de terra","Earth seal","Vida +6%","Health +6%","hp",.06,5),
+    "fang":("Mandíbula ancestral","Ancestral mandible","Atac +6%","Attack +6%","attack",.06,6),
+    "vein":("Veta de cristall","Crystal vein","Ingressos +8%","Income +8%","income",.08,7),
+    "queen_seal":("Segell imperial","Imperial seal","Recàrrega −8%","Cooldown −8%","cd",.08,0),
+    "origin_heart":("Fragment de l'Origen","Origin fragment","Atac +10%","Attack +10%","attack",.10,0),
+    "guardian":("Emblema del guardià","Guardian emblem","Vida +10%","Health +10%","hp",.10,0),
+}
+SKINS={
+    "earth":("Formiguer de terra","Earth anthill",36,0),
+    "crystal":("Formiguer de cristall","Crystal anthill",33,3),
+    "imperial":("Formiguer imperial","Imperial anthill",40,6),
+    "origin":("Formiguer ancestral","Ancestral anthill",35,10),
+}
+ENEMY_NAMES={
+    "corrupt_worker":("Obrera corrompuda","Corrupted worker"),
+    "corrupt_guard":("Guàrdia corrompuda","Corrupted guard"),
+    "corrupt_shooter":("Tiradora corrompuda","Corrupted shooter"),
+    "corrupt_runner":("Exploradora corrompuda","Corrupted scout"),
+    "corrupt_mystic":("Mística corrompuda","Corrupted mystic"),
+    "root_worker":("Criatura de l'arrel","Root creature"),
+    "root_sentinel":("Sentinella de l'arrel","Root sentinel"),
+    "root_wisp":("Esperit de l'arrel","Root wisp"),
+    "corrupt_queen":("Reina Corrompuda","Corrupted Queen"),
+    "origin":("Cor de l'Origen","Heart of Origin"),
+}
 ITEMS={
     "provisions":("Provisions","Provisions","food",240,"+150 aliment inicial","+150 starting food"),
     "walls":("Mur reforçat","Reinforced wall","food",360,"+10% vida del formiguer","+10% colony health"),
@@ -43,7 +69,7 @@ def defaults():
     return dict(evo={},mut={},pity={k:0 for k in CAPSULES},fragments=0,
                 living=dict(rooms={k:0 for k in CHAMBERS},food=0.,crystals=0.,last=0.),
                 daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},stars={},
-                best_times={},eggs_opened=0,slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
+                best_times={},eggs_opened=0,relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
 def normalize(p,old=None):
     raw=old if isinstance(old,dict) else p
     d=defaults()
@@ -83,6 +109,11 @@ def normalize(p,old=None):
                 v=group.get(str(lv))
                 if isinstance(v,(int,float)) and math.isfinite(v) and v>0:
                     d[k][str(lv)]=min(3,int(v)) if k=="stars" else float(v)
+    if isinstance(raw.get("relics"),list):d["relics"]=[k for k in RELICS if k in raw["relics"]]
+    if isinstance(raw.get("relic_equipped"),list):d["relic_equipped"]=list(dict.fromkeys(k for k in raw["relic_equipped"] if isinstance(k,str) and k in d["relics"]))[:2]
+    skin=raw.get("skin")
+    if isinstance(skin,str) and skin in SKINS and p["progress"]>=SKINS[skin][3]:d["skin"]=skin
+    if isinstance(raw.get("seen_enemies"),list):d["seen_enemies"]=[k for k in ENEMY_NAMES if k in raw["seen_enemies"]]
     d["slot6"]=raw.get("slot6") is True and p["progress"]>=3
     for k in ITEMS:
         v=raw.get("items",{}).get(k,0) if isinstance(raw.get("items"),dict) else 0
@@ -116,6 +147,10 @@ def daily_claim(p,k,today=None):
     return True
 def record_battle(p,b):
     d=day(p);d["kills"]+=b.kills;d["wins"]+=int(bool(b.outcome))
+    seen=set(p["seen_enemies"])|getattr(b,"seen",set());p["seen_enemies"]=[k for k in ENEMY_NAMES if k in seen]
+    if b.outcome and not b.challenge:
+        reward={45:"queen_seal",50:"origin_heart"}.get(b.level)
+        if reward and reward not in p["relics"]:p["relics"].append(reward);p["relics"]=[k for k in RELICS if k in p["relics"]]
     if b.outcome and not b.challenge:
         k=str(b.level);rating=1+int(b.hp>=b.maxhp*.6)+int(b.time<=180)
         p["stars"][k]=max(p["stars"].get(k,0),rating)
@@ -181,6 +216,8 @@ def record_survival(p,b):
     crystals=3*b.survival_bosses
     p["food"]+=food;p["crystals"]+=crystals
     daily=day(p);daily["kills"]+=b.kills
+    seen=set(p["seen_enemies"])|getattr(b,"seen",set());p["seen_enemies"]=[k for k in ENEMY_NAMES if k in seen]
+    if b.survival_bosses and "guardian" not in p["relics"]:p["relics"].append("guardian");p["relics"]=[k for k in RELICS if k in p["relics"]]
     return food,crystals
 
 def unlock_slot(p):
@@ -200,3 +237,24 @@ def consume_items(p,selected):
     for k in selected:
         if p["items"][k]>0:p["items"][k]-=1
         if p["items"][k]<=0:p["armed"][k]=False
+
+def forge_relic(p,k):
+    if k not in RELICS or k in p["relics"]:return False
+    cost=RELICS[k][-1]
+    if not cost or p["fragments"]<cost:return False
+    p["fragments"]-=cost;p["relics"].append(k);p["relics"]=[k for k in RELICS if k in p["relics"]];return True
+def toggle_relic(p,k):
+    if k not in p["relics"]:return False
+    if k in p["relic_equipped"]:p["relic_equipped"].remove(k)
+    elif len(p["relic_equipped"])<2:p["relic_equipped"].append(k)
+    else:return False
+    return True
+def relic_bonuses(p):
+    d={}
+    for k in p.get("relic_equipped",[]):
+        if k not in p.get("relics",[]) or k not in RELICS:continue
+        effect,value=RELICS[k][4:6];d[effect]=d.get(effect,0.)+value
+    return d
+def choose_skin(p,k):
+    if k not in SKINS or p["progress"]<SKINS[k][3] or p["skin"]==k:return False
+    p["skin"]=k;return True
