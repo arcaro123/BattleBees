@@ -66,6 +66,15 @@ def draw(g,n,E):
     def ant(key,x,y,w=90,h=70):
         im=n["fit"](empire_world.menu_ant(key,p["evo"].get(key,False),p["mut"].get(key))[int(g.anim*8)%6],w,h)
         s.blit(im,im.get_rect(center=(x,y)))
+    def page(keys,attr,size=8):
+        pages=max(1,(len(keys)+size-1)//size)
+        pg=min(pages-1,max(0,getattr(g,attr,0)))
+        setattr(g,attr,pg)
+        if pages>1:
+            button((98,495,60,42),"<","<",lambda:setattr(g,attr,pg-1),pg>0)
+            center(f"{pg+1}/{pages}",180,516,F)
+            button((204,495,60,42),">",">",lambda:setattr(g,attr,pg+1),pg+1<pages)
+        return keys[pg*size:(pg+1)*size]
     def action(fn,*args):
         value=fn(p,*args)
         if value:g.save()
@@ -84,7 +93,7 @@ def draw(g,n,E):
             center(line,807,125+i*26,F)
         center(L("Campanya","Campaign")+f" · {p['progress']}/10",807,218,S,gold)
         for i,k in enumerate(p["deck"]):ant(k,610+i*91,285,88,65)
-        card((390,326,662,147));ant("royal",790,388,280,130)
+        card((390,326,662,147));ant("queen" if "queen" in p["owned"] else "royal",790,388,280,130)
         button((402,342,172,46),"Formiguer viu","Living anthill",go("ant_living"),True,True)
         center(L("Clica la formiga reial","Click the royal ant"),790,458,S,gold)
         g.btn(pygame.Rect(650,335,280,115),go("ant_living"))
@@ -161,7 +170,7 @@ def draw(g,n,E):
         button((390,438,300,42),"Continua","Continue",go("ant_eggs"),True,True);return True
     if state in ("ant_upgrade","ant_equip","ant_shop","ant_codex"):
         keys=list(p["owned"]) if state in ("ant_upgrade","ant_equip") else list(E.ANTS)
-        for i,k in enumerate(keys):
+        for i,k in enumerate(page(keys,"page_"+state)):
             ca,en,rc,re,hp,atk,cost,col=E.ANTS[k];x=22+(i%4)*264;y=65+(i//4)*206;lv=p["owned"].get(k,0)
             card((x,y,250,195),P.RARITY[k]);fitcenter(L(ca,en),x+125,y+16,236,F,gold)
             ant(k,x+125,y+63,124,80)
@@ -192,7 +201,7 @@ def draw(g,n,E):
             keys=[k for k in p["owned"] if p["owned"][k]==15]
             if not keys:center(L("Porta una formiga al nivell 15 per desbloquejar-la.","Reach level 15 with an ant to unlock this feature."),540,240,M)
             else:
-                for i,k in enumerate(keys):
+                for i,k in enumerate(page(keys,"ant_lab_page_"+str(mode))):
                     x=22+(i%4)*264;y=111+(i//4)*182;card((x,y,250,174),P.RARITY[k]);ant(k,x+125,y+42,100,60)
                     fitcenter(L(*E.ANTS[k][:2]),x+125,y+77,235,S,gold)
                     if mode==1:
