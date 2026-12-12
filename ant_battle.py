@@ -206,13 +206,13 @@ class Battle:
                 allies=[u for u in self.units if u.side==0 and u.hp>0]
                 x=max((u.x for u in allies),default=540)
                 self.hazard=(max(220,min(860,x)),1.6);self.wave_timer=18.;self.announce("root")
-        # From level 46, allied bees provide temporary story support automatically.
+        # From level 46, Meruem sends independent imperial reinforcements.
         if self.level>=46:
             self.alliance_timer-=dt
             if self.alliance_timer<=0:
                 self.alliance_timer=34.
                 if sum(u.side==0 and u.hp>0 for u in self.units)<self.cap:
-                    self.units.append(Unit("allied_bee",0,LEFT+65,280,280,30,78,105,1.3,18,lane=1))
+                    self.units.append(Unit("crystal",0,LEFT+65,280,280,30,78,105,1.3,18,lane=1))
                     self.announce("alliance")
         if self.level not in finale.BOSSES:return
         key,phases,arrival=finale.BOSSES[self.level]
@@ -441,11 +441,11 @@ def draw(g,n,empire):
         screen.blit(finale.scenery(d["level"]),(0,0))
         veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((15,12,16,145));screen.blit(veil,(0,0))
         speaker=d["speakers"][d["index"]];line=d["lines"][d["index"]]
-        portrait="royal" if speaker in ("Reina de Formicària","Queen of Formicaria") else "guard"
+        portrait="royal" if speaker in ("Reina de Formicària","Queen of Formicaria","Meruem") else "guard"
         if speaker in ("Flor","Melissa"):
             fr=n["IMG"]["ally_"+("honey" if speaker=="Flor" else "queen")]
         elif speaker in ("Origen","Origin"):fr=[finale.boss_frame("origin",i,5,surface(n,"origin",i)) for i in range(8)]
-        else:fr=empire_world.menu_ant(portrait)
+        else:fr=empire_world.menu_ant(portrait,speaker=="Meruem","agility" if speaker=="Meruem" else None)
         im=n["fit"](fr[int(g.anim*7)%6],245,170)
         screen.blit(im,im.get_rect(center=(185,295)))
         panel=pygame.Rect(326,210,710,232);pygame.draw.rect(screen,(49,38,34),panel,border_radius=8);pygame.draw.rect(screen,gold,panel,2,border_radius=8)
@@ -495,7 +495,7 @@ def draw(g,n,empire):
         if b.objective in objectives and b.goal:
             a,c=objectives[b.objective];txt(a+" · "+c,540,70,M,gold,center=True)
     if b.notice_t>0:
-        messages={"node":("SECTOR RECUPERAT","SECTOR RECOVERED"),"root":("POLS DE L’ARREL","ROOT PULSE"),"alliance":("REFORÇ ALIAT","ALLIED REINFORCEMENT"),"boss":("ARRIBA EL GUARDIÀ","GUARDIAN APPROACHES"),"phase":("NOVA FASE","NEW PHASE"),"special":("HABILITAT DEL GUARDIÀ","GUARDIAN ABILITY")}
+        messages={"node":("SECTOR RECUPERAT","SECTOR RECOVERED"),"root":("POLS DE L’ARREL","ROOT PULSE"),"alliance":("REFORÇ IMPERIAL","IMPERIAL REINFORCEMENT"),"boss":("ARRIBA EL GUARDIÀ","GUARDIAN APPROACHES"),"phase":("NOVA FASE","NEW PHASE"),"special":("HABILITAT DEL GUARDIÀ","GUARDIAN ABILITY")}
         txt(L(*messages[b.notice]),540,130,S,gold,center=True)
     pygame.draw.rect(screen,(49,36,33),(0,0,1080,54));pygame.draw.rect(screen,(49,36,33),(0,440,1080,100))
     txt("FORMICÀRIA",20,10,M,gold)
