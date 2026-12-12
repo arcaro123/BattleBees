@@ -136,14 +136,14 @@ class Battle:
         return True
     def heal(self):
         if self.pause or self.outcome is not None or self.medic_cd>0:return False
-        allies=[u for u in self.units if u.side==0 and u.hp>0]
+        allies=[u for u in self.units if u.side==0 and 0<u.hp<u.maxhp]
         if not allies:return False
         for u in allies:u.hp=min(u.maxhp,u.hp+u.maxhp*(.18+.015*(self.rooms.get("infirmary",1)-1)))
         self.medic_cd=38.-(self.rooms.get("heal_cd",1)-1);return True
     def spawn_enemy(self,key):
         self.seen.add(key)
         _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
-        if key=="origin":hp*=1.18;atk*=1.05  # five-phase finale, separate from ordinary wave scaling
+        if key=="origin" and not self.survival:hp*=1.18;atk*=1.05  # five-phase finale, separate from ordinary wave scaling
         else:
             hp*=self.enemy_scale;atk*=self.enemy_attack
             if key=="corrupt_queen":hp*=1.35
@@ -262,7 +262,7 @@ class Battle:
         if self.boss is not None and self.boss.hp<=0:
             self.survival_bosses+=1;self.boss=None
             self.survival_next_boss=max(self.time+90,300*(self.survival_bosses+1))
-            self.announce("node")
+            self.announce("guardian_clear")
         if self.boss is None and self.time>=self.survival_next_boss:
             key="root_sentinel" if self.survival_bosses==0 else "origin"
             self.boss=self.spawn_enemy(key);self.boss_phase=1
@@ -334,7 +334,7 @@ class Battle:
         elif self.enemy_hp<=0 and (self.objective!="boss" or self.boss is not None and self.boss.hp<=0):self.outcome=True
     def advance(self,dt):
         if self.pause or self.outcome is not None:return
-        self.acc+=min(.1,max(0.,dt))*self.speed
+        self.acc+=min(.25,max(0.,dt))*self.speed
         while self.acc>=STEP and self.outcome is None:
             self.step(STEP);self.acc-=STEP
 
@@ -514,7 +514,7 @@ def draw(g,n,empire):
         if b.objective in objectives and b.goal:
             a,c=objectives[b.objective];txt(a+" · "+c,540,70,M,gold,center=True)
     if b.notice_t>0:
-        messages={"node":("SECTOR RECUPERAT","SECTOR RECOVERED"),"root":("POLS DE L’ARREL","ROOT PULSE"),"alliance":("REFORÇ IMPERIAL","IMPERIAL REINFORCEMENT"),"boss":("ARRIBA EL GUARDIÀ","GUARDIAN APPROACHES"),"phase":("NOVA FASE","NEW PHASE"),"special":("HABILITAT DEL GUARDIÀ","GUARDIAN ABILITY")}
+        messages={"node":("SECTOR RECUPERAT","SECTOR RECOVERED"),"guardian_clear":("GUARDIÀ DERROTAT","GUARDIAN DEFEATED"),"root":("POLS DE L’ARREL","ROOT PULSE"),"alliance":("REFORÇ IMPERIAL","IMPERIAL REINFORCEMENT"),"boss":("ARRIBA EL GUARDIÀ","GUARDIAN APPROACHES"),"phase":("NOVA FASE","NEW PHASE"),"special":("HABILITAT DEL GUARDIÀ","GUARDIAN ABILITY")}
         txt(L(*messages[b.notice]),540,130,S,gold,center=True)
     # Original BattleBees chrome: no opaque header, identical unit slots, wallet
     # and cooldowns. All values and callbacks belong to the independent ant battle.
@@ -530,20 +530,35 @@ def draw(g,n,empire):
     txt(L("Formigues","Ants")+f": {count}/{b.cap}",263,47,S,(250,120,100) if count>=b.cap else (176,214,150))
     btn((478,5,60,30),f"x{b.speed}",f"x{b.speed}",lambda:setattr(b,"speed",b.speed%(5 if b.survival else 2)+1))
     btn((546,5,60,30),"II","II",lambda:setattr(b,"pause",not b.pause))
-    for j,(ca,en,cd,total,fn) in enumerate((("Ordre","Rally",b.rally_cd,32.,b.command),("Cura","Heal",b.medic_cd,38.,b.heal))):
+    wounded=any(u.side==0 and 0<u.hp<u.maxhp for u in b.units)
+    enemies=sum(u.side==1 and u.hp>0 for u in b.units)
+    txt(L("Enemics","Enemies")+f": {enemies}",623,47,S,fg)
+    for j,(ca,en,cd,total,fn) in enumerate((("Ordre","Rally",b.rally_cd,32.-(b.rooms.get("rally_cd",1)-1),b.command),("Cura","Heal",b.medic_cd,38.-(b.rooms.get("heal_cd",1)-1),b.heal))):
         r=pygame.Rect(10+j*122,40,116,26)
-        n["button"](r,n["C_BTN"] if cd<=0 else n["C_BTN_OFF"])
+        available=cd<=0 and (j==0 or wounded)
+        n["button"](r,n["C_BTN"] if available else n["C_BTN_OFF"])
         if cd>0:
             overlay=pygame.Surface((max(1,int(r.w*min(1,cd/total))),r.h),pygame.SRCALPHA);overlay.fill((16,10,4,150));screen.blit(overlay,r.topleft)
-        txt(L(ca,en)+(" [Q]" if j==0 else " [E]") if cd<=0 else L(ca,en)+f" {math.ceil(cd)}s",r.centerx,r.centery,S,n["C_DARK"] if cd<=0 else fg,center=True,shadow=False)
-        g.btn(r,fn,cd<=0 and not b.pause)
+        label=L(ca,en)+f" {math.ceil(cd)}s" if cd>0 else L("Sense ferides","No injuries") if j==1 and not wounded else L(ca,en)+(" [Q]" if j==0 else " [E]")
+        txt(label,r.centerx,r.centery,S,n["C_DARK"] if available else fg,center=True,shadow=False)
+        g.btn(r,fn,available and not b.pause)
     # Reserve the rightmost card for storage. Up to six slots have stable widths.
+    hovered=None
     for j,key in enumerate(b.deck):
         cost=SPECS[key][0];r=pygame.Rect(6+j*112,446,106,88)
         im=n["fit"](empire_world.menu_ant(key,b.evo.get(key,False),b.mut.get(key))[0],76,44)
         can=b.food>=cost and b.cds[j]<=0 and count<b.cap
         g.unit_slot(r,im,str(j+1),cost,b.cds[j],b.cds[j]/SPECS[key][1],r.collidepoint(pygame.mouse.get_pos()),money=b.food)
         g.btn(r,lambda j=j:b.deploy(j),can and not b.pause)
+        if r.collidepoint(pygame.mouse.get_pos()):hovered=(j,key,cost)
+    if hovered is not None:
+        j,key,cost=hovered
+        name=L(*b.ants[key][:2]);role=L(*b.ants[key][2:4])
+        status=L("En pausa","Paused") if b.pause else L("Exèrcit ple","Army full") if count>=b.cap else f"{math.ceil(b.cds[j])} s" if b.cds[j]>0 else L("Falta aliment","Need food") if b.food<cost else L("A punt","Ready")
+        pygame.draw.rect(screen,(43,32,28),(680,446,130,88),border_radius=7)
+        tf(name,686,455,118,(S,),gold)
+        tf(role,686,479,118,(S,),fg)
+        tf(status,686,503,118,(S,),fg)
     r=pygame.Rect(816,446,120,88)
     cost=70*b.wallet;can=b.wallet<6 and b.food>=cost
     n["button"](r,n["C_BTN"] if can else n["C_BTN_OFF"])
@@ -553,12 +568,12 @@ def draw(g,n,empire):
     pygame.draw.rect(screen,(38,26,14),(r.x+10,r.y+58,r.w-20,21),border_radius=8)
     txt(L("MÀXIM","MAX") if b.wallet>=6 else str(cost),r.centerx,r.y+68,F,gold if can else (255,110,90),center=True,shadow=False)
     g.btn(r,b.expand_wallet,can and not b.pause)
-    r=pygame.Rect(944,446,130,88);n["button"](r,(176,100,60) if b.resin_cd<=0 else (92,62,50))
+    r=pygame.Rect(944,446,130,88);resin_ready=b.resin_cd<=0 and enemies>0;n["button"](r,(176,100,60) if resin_ready else (92,62,50))
     txt(L("Resina [ESPAI]","Resin [SPACE]"),r.centerx,r.y+12,S,fg,center=True)
     ant_ui.icon(screen,r.x+22,r.y+44,"fragment",12)
-    txt(L("A PUNT","READY") if b.resin_cd<=0 else f"{int(100*(1-b.resin_cd/30))}%",r.x+76,r.y+44,F,fg,center=True)
+    txt(L("A PUNT","READY") if resin_ready else L("BUIT","EMPTY") if b.resin_cd<=0 else f"{int(100*(1-b.resin_cd/30))}%",r.x+76,r.y+44,F,fg,center=True)
     bar(r.x+8,r.bottom-12,r.w-16,6,1-b.resin_cd/30.,gold)
-    g.btn(r,b.resin,b.resin_cd<=0 and not b.pause)
+    g.btn(r,b.resin,resin_ready and not b.pause)
     if g.state=="ant_result" or b.pause:
         # Cover the battlefield and disable underlying deploy controls.
         g.hits=[];veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((10,7,10,205));screen.blit(veil,(0,0))
@@ -566,7 +581,9 @@ def draw(g,n,empire):
         if g.state=="ant_result":
             txt(L("SUPERVIVÈNCIA COMPLETADA","SURVIVAL COMPLETE") if b.survival else L("IMPERI ALLIBERAT","EMPIRE LIBERATED") if b.outcome and b.level==50 else L("VICTÒRIA IMPERIAL","IMPERIAL VICTORY") if b.outcome else L("DERROTA","DEFEAT"),540,144,B,gold,center=True)
             txt(L("Aliment","Food")+f": +{b.reward}   "+L("Cristalls","Crystals")+f": +{b.crystals}",540,226,M,fg,center=True)
-            txt(L("Enemics superats","Enemies defeated")+f": {b.kills}",540,274,F,fg,center=True)
+            txt(L("Enemics superats","Enemies defeated")+f": {b.kills}",540,265,F,fg,center=True)
+            detail=L("Temps","Time")+f": {int(b.time)//60}:{int(b.time)%60:02}   "+(L("Guardians","Guardians")+f": {b.survival_bosses}" if b.survival else L("Desplegades","Deployed")+f": {b.deployed}")
+            tf(detail,540,306,480,(F,S),fg,center=True)
             btn((340,350,400,55),"Continua","Continue",lambda:proceed(g,empire))
         else:
             txt(L("PAUSA","PAUSED"),540,153,B,gold,center=True)
