@@ -34,13 +34,37 @@ def frames(n,key):
             pp(c,[(12,45),(23,33),(29,44),(37,37),(34,50),(20,53)],(229,115,49),fur=.25,seed=9)
         if key=="scout":
             pp(c,[(34,43),(48,38),(54,42),(43,49)],(215,166,83),fur=.2,seed=4)
+        if key=="harvester":
+            ep(c,21,43,9,7,(177,151,82),gloss=True,seed=8)
+            c.line([(15,41),(21,38),(27,41)],(230,201,125),1)
+        if key=="carpenter":
+            pp(c,[(9,39),(23,33),(35,40),(31,51),(18,53)],(103,69,44),fur=.45,seed=19)
+            c.line([(12,41),(24,38),(30,43)],(177,130,78),1)
+        if key=="weaver":
+            for j in range(3):c.line([(14,37+j*4),(32,44+j*3)],(218,197,164),1)
+        if key=="trapjaw":
+            pp(c,[(77,37),(91,34),(88,44),(78,45)],(164,114,64),fur=.25,seed=12)
+        if key=="leafcutter":
+            pp(c,[(12,38),(28,20),(46,23),(34,39),(23,46)],(96,135,61),fur=.2,seed=10)
+            c.line([(15,37),(36,24)],(178,190,101),1)
+        if key=="fungus":
+            for j in range(3):
+                ep(c,17+j*7,35-j%2*4,5,4,(181,188,119),gloss=True,seed=j+2)
+        if key=="legionary":
+            pp(c,[(39,38),(48,26),(61,28),(64,44),(52,50)],(160,79,49),fur=.3,seed=4)
+            c.line([(47,29),(53,44)],(231,177,89),2)
+        if key in ("crystal","obsidian"):
+            color=(108,187,190) if key=="crystal" else (145,111,179)
+            for j in range(3):
+                x=13+j*9
+                pp(c,[(x-5,39),(x,24+j%2*3),(x+6,37),(x+1,44)],color,fur=.1,seed=j+5)
         if key in ("royal","queen"):
             pp(c,[(63,35),(62,25),(68,30),(74,20),(79,29),(85,25),(85,35)],(217,172,67),fur=.15,seed=7)
             ep(c,74,28,2.4,2.4,(186,81,73),gloss=True,seed=3)
         im.alpha_composite(c.result());out.append(n["pad"](n["hard"](im),12))
     out.extend([n["lean"](out[0],-5),n["lean"](out[0],8)])
     out=n["crop_union"](out)
-    size={"scout":(72,52),"worker":(80,56),"guard":(100,72),"shield":(110,80),"royal":(120,88)}.get(key,(84,60))
+    size={"scout":(72,52),"worker":(80,56),"guard":(100,72),"shield":(110,80),"royal":(120,88),"queen":(124,92),"obsidian":(118,86),"carpenter":(96,72),"legionary":(100,74)}.get(key,(84,60))
     return [fit(f,size) for f in out]
 def variant(frames,mode):
     if mode=="base":return frames
