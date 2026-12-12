@@ -5657,6 +5657,11 @@ class Unit:
                 g.puff(x - 6, self.y, (196, 178, 140), 6)
                 g.add_shake(0.05)
             self.last_fr = fr
+        if self.d.get("true_royal"):
+            key=("true-royal",fr,img.get_size())
+            if key not in _VAR:
+                colored=img.copy();colored.fill((178,214,255,255),special_flags=pygame.BLEND_RGBA_MULT);_VAR[key]=colored
+            img=_VAR[key]
         if self.d.get("legend_power"):
             img=legend_art.frame(img,self.d["legend_power"],self.d.get("legend_path",-1))
         rect = img.get_rect(midbottom=(x, yb))
@@ -8158,7 +8163,7 @@ class GameUI:
                     x = ((a * (46 + i * 9) + i * 170) % (W + 200)) - 100
                     self._walker(k, x, 380 + 24 * math.sin(a * 2 + i) - (i % 3) * 36, 70, 50, rate=14)
                 if sc == 4:
-                    txt("Gràcies per jugar!", W // 2, 330, FONT_M, (255, 240, 200), center=True)
+                    txt(expansion.L("Capítol II · L’ou reial","Chapter II · The royal egg"), W // 2, 330, FONT_M, (255, 240, 200), center=True)
         elif kind == "finale":
             if sc == 0:                                   # la papallona es desfà en llum
                 self._bg("bg_ash")
@@ -8192,18 +8197,16 @@ class GameUI:
                     py = (GROUND - 100 + (t * (90 + (k * 31) % 80) + k * 40) % 220)
                     pygame.draw.rect(screen, (96, 84, 76), (int(px), int(py), 5, 5))
                 self._embers(t, (255, 140, 60), 26)
-            elif sc == 2:                                 # la llum torna
+            elif sc == 2:                                 # Melissa sends Flor underground
                 self._bg("bg_meadow")
-                self._glow(150, 70, 140, (255, 236, 150), 120)
-                screen.blit(hive, (hx, hy))
-                self._glow(430, 250, 120, (255, 214, 90), 60)
-                self._walker("queen", 430, 300 + math.sin(a * 2) * 4, 170, 124, rate=8)
-                self._walker("honey", 600, 304 + math.sin(a * 3) * 4, 130, 96, rate=14)
-                conf = ((236, 200, 70), (220, 90, 70), (96, 170, 220), (120, 200, 110), (230, 140, 200), (250, 250, 240))
-                for i, (x, y, ph, sp) in enumerate(self.amb):
-                    px = (x * 1.3 + 40 * math.sin(a * 1.7 + ph)) % W
-                    py = ((y * 1.7 + a * 90 * sp) % (UI_Y + 40)) - 20
-                    pygame.draw.rect(screen, conf[i % 6], (int(px), int(py), 6, 10))
+                self._veil(.16,(37,29,25))
+                screen.blit(hive,(hx,hy))
+                self._glow(325,210,150,(255,214,90),62)
+                self._walker("queen",325,340+math.sin(a*2)*4,250,180,rate=8)
+                for k,x in (("honey",640),("scout",800)):
+                    fr=IMG["ally_"+k];im=fit(pygame.transform.flip(anim_img(fr,a,10),True,False),185,140)
+                    screen.blit(im,im.get_rect(midbottom=(x,335+int(math.sin(a*2)*5))))
+                self._bubble(330,105,"Melissa",expansion.L("Seguiu les vespes fins a l’ou veritable.","Follow the wasps to the true egg."),t,(150,90,20),365)
             elif sc == 3:                                 # una llavor negra batega
                 self._bg("bg_empire_40")
                 self._veil(0.6, (30, 8, 30))
