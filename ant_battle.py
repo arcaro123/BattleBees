@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import pygame
 import empire_world
 import empire_story
+import ant_progression as P
 import empire_finale as finale
 
 STATES=("ant_story","ant_battle","ant_result")
@@ -77,7 +78,8 @@ class Battle:
             self.spec["enemy_hp"]*=1.35
             if self.spec.get("objective")=="defend":self.spec["goal"]+=45
         self.research=dict(p.get("research",{}));self.rooms=dict(p["rooms"]);self.ants=ants
-        self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))
+        self.evo=dict(p.get("evo",{}));self.mut=dict(p.get("mut",{}));self.living=dict(p.get("living",{}).get("rooms",{}))
+        self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))*(1+.04*self.living.get("armory",0))
         self.hp=self.maxhp;self.enemy_maxhp=self.enemy_hp=float(self.spec["enemy_hp"])
         self.food=float(self.spec["food"]);self.wallet=1;self.time=0.;self.cds=[0.]*len(self.deck)
         self.units=[];self.timers=[v[1] for v in self.spec["spawns"]];self.kills=0;self.deployed=0
@@ -99,7 +101,8 @@ class Battle:
         if self.food<cost or self.cds[index]>0 or sum(u.side==0 and u.hp>0 for u in self.units)>=self.cap:return False
         lv=self.owned[key];d=self.ants[key];f=1+.1*(lv-1)
         hp=d[4]*f*(1+.08*self.research.get("armor",0));atk=d[5]*f*(1+.08*self.research.get("force",0))
-        speed*=1+.05*self.research.get("speed",0)
+        a,b,c=P.multipliers({"evo":self.evo,"mut":self.mut},key)
+        hp*=a;atk*=b*(1+.03*self.living.get("training",0));speed*=c*(1+.05*self.research.get("speed",0))
         self.food-=cost;self.cds[index]=cd*(1-.025*(self.rooms["nursery"]-1))
         self.units.append(Unit(key,0,LEFT+65,hp,hp,atk,speed,rng,interval,radius,lane=self.deployed%3))
         self.deployed+=1;return True
@@ -303,6 +306,7 @@ def finish(g,empire):
             p["challenges"].append(key);reward=b.spec["reward"];crystals=b.spec["crystals"]
         else:reward=b.spec["reward"]//2
     p["food"]+=reward;p["crystals"]+=crystals
+    P.record_battle(p,b)
     if first:p["progress"]=min(10,p["progress"]+1)
     b.reward=reward;b.crystals=crystals;b.first=first
     g.save();g._go("ant_result")
