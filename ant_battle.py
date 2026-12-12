@@ -60,8 +60,8 @@ class Unit:
     lane:int=0
 
 class Battle:
-    def __init__(self,p,level,ants,challenge=False):
-        self.level=level;self.spec=dict(MISSIONS[level]);self.challenge=challenge;self.deck=tuple(p["deck"]);self.owned=dict(p["owned"])
+    def __init__(self,p,level,ants,challenge=False,survival=False):
+        self.level=level;self.spec=dict(MISSIONS[level]);self.challenge=challenge;self.survival=survival;self.deck=tuple(p["deck"]);self.owned=dict(p["owned"])
         # Increasing pressure without changing the level-41 introduction.
         difficulty=max(0,level-42)
         self.enemy_scale=1+.09*difficulty;self.enemy_attack=1+.065*difficulty
@@ -77,6 +77,9 @@ class Battle:
             self.spec["spawns"]=tuple((k,t,max(4,interval*.8)) for k,t,interval in self.spec["spawns"])
             self.spec["enemy_hp"]*=1.35
             if self.spec.get("objective")=="defend":self.spec["goal"]+=45
+        if survival:
+            self.spec.update(hp=3100,enemy_hp=10**9,food=180,spawns=(),objective="survive",goal=0,name=("Supervivència infinita","Endless survival"))
+            self.enemy_scale=self.enemy_attack=.65
         self.research=dict(p.get("research",{}));self.rooms=dict(p["rooms"]);self.ants=ants
         self.evo=dict(p.get("evo",{}));self.mut=dict(p.get("mut",{}));self.living=dict(p.get("living",{}).get("rooms",{}))
         self.maxhp=self.spec["hp"]*(1+.08*(self.rooms["fortress"]-1))*(1+.04*self.living.get("armory",0))
@@ -89,8 +92,9 @@ class Battle:
         self.nodes=0;self.rescued=0;self.boss=None;self.boss_phase=0;self.boss_timer=0.;self.windup=0.
         self.wave_timer=18.;self.hazard=None;self.alliance_timer=15.;self.notice="";self.notice_t=0.
         self.events=[]
+        self.survival_wave=4.;self.survival_next_boss=300.;self.survival_bosses=0
     @property
-    def cap(self):return 10+(self.rooms["nursery"]-1)//2
+    def cap(self):return (14 if self.survival else 10)+(self.rooms["nursery"]-1)//2
     @property
     def maxfood(self):return 300+90*(self.wallet-1)+35*(self.rooms["storage"]-1)
     @property
@@ -145,7 +149,7 @@ class Battle:
         damage=u.atk*(1.22 if u.side==0 and self.rally>0 else 1.)
         if t is None:
             if u.side==0:
-                if self.objective=="defend":return
+                if self.objective in ("defend","survive"):return
                 if self.objective=="boss" and (self.boss is None or self.boss.hp>0):self.enemy_hp=max(1.,self.enemy_hp-damage)
                 else:self.enemy_hp=max(0.,self.enemy_hp-damage)
             else:self.hp=max(0.,self.hp-damage)
@@ -218,6 +222,25 @@ class Battle:
             if self.boss_timer<=0:
                 self.windup=1.5;self.announce("special")
 
+    def update_survival(self,dt):
+        self.notice_t=max(0.,self.notice_t-dt)
+        self.enemy_scale=.65+.003*self.time+.22*self.survival_bosses
+        self.enemy_attack=.65+.002*self.time+.15*self.survival_bosses
+        if self.boss is not None and self.boss.hp<=0:
+            self.survival_bosses+=1;self.boss=None
+            self.survival_next_boss=max(self.time+90,300*(self.survival_bosses+1))
+            self.announce("node")
+        if self.boss is None and self.time>=self.survival_next_boss:
+            key="root_sentinel" if self.survival_bosses==0 else "origin"
+            self.boss=self.spawn_enemy(key);self.boss_phase=1
+            self.boss.hp=self.boss.maxhp=(2600+1900*self.survival_bosses)*(1+self.time/900)
+            self.boss.atk*=1.35;self.boss.radius=max(28,self.boss.radius)
+            self.announce("boss")
+        self.survival_wave-=dt
+        if self.survival_wave<=0 and sum(u.side==1 and u.hp>0 for u in self.units)<min(16,6+int(self.time//180)):
+            pool=("corrupt_worker","corrupt_runner","corrupt_guard") if self.time<120 else ("root_worker","root_wisp","root_sentinel","corrupt_runner")
+            self.spawn_enemy(pool[(int(self.time*10)+self.kills)%len(pool)])
+            self.survival_wave=max(1.7,6.-self.time/240-.25*self.survival_bosses)
     def step(self,dt):
         if self.outcome is not None or self.pause:return
         self.time+=dt;self.food=min(self.maxfood,self.food+self.income*dt)
@@ -227,7 +250,8 @@ class Battle:
         for j,(key,start,interval) in enumerate(self.spec["spawns"]):
             if self.time>=self.timers[j] and sum(a.side==1 and a.hp>0 for a in self.units)<9:
                 self.spawn_enemy(key);self.timers[j]=self.time+interval
-        self.update_objective(dt)
+        if self.survival:self.update_survival(dt)
+        else:self.update_objective(dt)
         for u in tuple(self.units):
             if u.hp<=0:continue
             u.cd=max(0.,u.cd-dt);u.skill_cd=max(0.,u.skill_cd-dt)
@@ -268,6 +292,11 @@ def start(g,level,empire):
     if g.sv["empire"]["faction"]!="ants" or level not in MISSIONS or level>41+p["progress"] or not p["deck"]:return False
     g.ant_battle=Battle(p,level,empire.ANTS);g._go("ant_battle");return True
 
+def begin_survival(g,empire):
+    p=empire.profile(g)
+    if g.sv["empire"]["faction"]!="ants" or p["progress"]<3 or not p["deck"]:return False
+    g.ant_battle=Battle(p,47,empire.ANTS,survival=True);g._go("ant_battle");return True
+
 def begin_challenge(g,level,empire):
     p=empire.profile(g)
     if g.sv["empire"]["faction"]!="ants" or p["progress"]<10 or level not in (43,49,50):return False
@@ -296,6 +325,9 @@ def finish(g,empire):
     b=g.ant_battle
     if getattr(b,"recorded",False) or b.outcome is None:return
     b.recorded=True;p=empire.profile(g)
+    if b.survival:
+        b.reward,b.crystals=P.record_survival(p,b);b.first=False
+        g.save();g._go("ant_result");return
     stats=p["stats"];stats["wins" if b.outcome else "losses"]+=1;stats["kills"]+=b.kills
     first=b.outcome and not b.challenge and p["progress"]==b.level-41
     reward=b.spec["reward"] if first else b.spec["reward"]//3 if b.outcome else min(60,b.kills*5)
@@ -332,10 +364,11 @@ def key(g,k,empire):
             elif k==pygame.K_w:b.expand_wallet()
             elif k==pygame.K_q:b.command()
             elif k==pygame.K_e:b.heal()
-            elif k==pygame.K_TAB:b.speed=1 if b.speed==2 else 2
+            elif k==pygame.K_TAB:b.speed=b.speed%(4 if b.survival else 2)+1
     elif k==pygame.K_ESCAPE:proceed(g,empire)
 def proceed(g,empire):
     b=g.ant_battle
+    if b.survival:g._go("ant_campaign");return
     if b.outcome and b.first:story(g,b.level,"after",lambda:g._go("ant_campaign"))
     else:g._go("ant_challenges" if b.challenge else "ant_campaign")
 
@@ -385,12 +418,18 @@ def draw(g,n,empire):
     screen.blit(finale.scenery(b.level),(0,0))
     im=n["IMG"]["base_empire_36"];screen.blit(im,im.get_rect(midbottom=(LEFT,FLOOR+23)))
     enemy=finale.citadel(b.level);screen.blit(enemy,enemy.get_rect(midbottom=(RIGHT,FLOOR+23)))
-    bar(20,66,182,12,b.hp/b.maxhp,(97,188,126));bar(878,66,182,12,b.enemy_hp/b.enemy_maxhp,(183,111,212))
-    txt(f"{int(b.hp)}/{int(b.maxhp)}",111,83,S,fg,center=True);txt(f"{int(b.enemy_hp)}/{int(b.enemy_maxhp)}",969,83,S,fg,center=True)
+    bar(20,66,182,12,b.hp/b.maxhp,(97,188,126))
+    txt(f"{int(b.hp)}/{int(b.maxhp)}",111,83,S,fg,center=True)
+    if b.survival:txt(L("Caps","Bosses")+f": {b.survival_bosses}",969,83,S,fg,center=True)
+    else:
+        bar(878,66,182,12,b.enemy_hp/b.enemy_maxhp,(183,111,212))
+        txt(f"{int(b.enemy_hp)}/{int(b.enemy_maxhp)}",969,83,S,fg,center=True)
     for u in sorted(b.units,key=lambda a:a.lane):
         i=int(g.anim*10)%6 if u.moving else 6 if u.cd>u.interval*.75 else 0
         im=empire_world.menu_ant(u.key,b.evo.get(u.key,False),b.mut.get(u.key))[i] if u.side==0 and u.key in SPECS else surface(n,u.key,i)
-        if u is b.boss:im=finale.boss_frame(u.key,i,b.boss_phase,im)
+        if u is b.boss:
+            if b.survival:im=n["fit"](im,125,110)
+            else:im=finale.boss_frame(u.key,i,b.boss_phase,im)
         y=FLOOR+u.lane*8
         if u.flash>0:
             im=im.copy();im.fill((65,45,65,0),special_flags=pygame.BLEND_RGBA_ADD)
@@ -402,13 +441,14 @@ def draw(g,n,empire):
         x,left=b.hazard;pygame.draw.ellipse(screen,(143,220,154),(int(x)-75,FLOOR-7,150,22),3)
     if b.boss and b.boss.hp>0:
         bar(355,66,370,12,b.boss.hp/b.boss.maxhp,(208,114,221))
-        txt(L("Reina Corrompuda","Corrupted Queen") if b.level==45 else L("Cor de l’Origen","Heart of Origin"),540,84,S,gold,center=True)
-        txt(L("Fase","Phase")+f" {b.boss_phase}/{b.goal}",540,104,S,fg,center=True)
+        txt(L("Guardià de supervivència","Survival guardian") if b.survival else L("Reina Corrompuda","Corrupted Queen") if b.level==45 else L("Cor de l’Origen","Heart of Origin"),540,84,S,gold,center=True)
+        if not b.survival:txt(L("Fase","Phase")+f" {b.boss_phase}/{b.goal}",540,104,S,fg,center=True)
         if b.windup>0:
             radius=155 if b.level==50 and b.boss_phase==5 else 125
             pygame.draw.ellipse(screen,(238,156,217),(int(b.boss.x)-radius,FLOOR-7,2*radius,25),3)
     else:
         objectives={"rescue":(L("Obreres alliberades","Workers freed"),f"{min(b.rescued,b.goal)}/{b.goal}"),"defend":(L("Resisteix","Hold out"),str(max(0,math.ceil(b.goal-b.time)))+" s"),"nodes":(L("Nodes recuperats","Nodes recovered"),f"{b.nodes}/{b.goal}"),"siege":(L("Muralles superades","Walls breached"),f"{b.nodes}/{b.goal}")}
+        if b.survival:txt(L("Següent guardià","Next guardian")+f" · {max(0,int(b.survival_next_boss-b.time))} s",540,70,M,gold,center=True)
         if b.objective in objectives and b.goal:
             a,c=objectives[b.objective];txt(a+" · "+c,540,70,M,gold,center=True)
     if b.notice_t>0:
@@ -416,9 +456,9 @@ def draw(g,n,empire):
         txt(L(*messages[b.notice]),540,130,S,gold,center=True)
     pygame.draw.rect(screen,(49,36,33),(0,0,1080,54));pygame.draw.rect(screen,(49,36,33),(0,440,1080,100))
     txt("FORMICÀRIA",20,10,M,gold)
-    tf((L("Repte · ","Challenge · ") if b.challenge else "")+f"{b.level}. "+L(*b.spec["name"]),540,16,460,(M,F),fg,center=True)
+    tf((L("Repte · ","Challenge · ") if b.challenge else "")+("" if b.survival else f"{b.level}. ")+L(*b.spec["name"]),540,16,460,(M,F),fg,center=True)
     txt(f"{int(b.time)//60}:{int(b.time)%60:02}",1057,17,F,fg,right=True)
-    btn((815,6,70,42),f"x{b.speed}",f"x{b.speed}",lambda:setattr(b,"speed",1 if b.speed==2 else 2))
+    btn((815,6,70,42),f"x{b.speed}",f"x{b.speed}",lambda:setattr(b,"speed",b.speed%(4 if b.survival else 2)+1))
     btn((892,6,95,42),"Pausa","Pause",lambda:setattr(b,"pause",not b.pause))
     txt(L("Aliment","Food")+f": {int(b.food)}/{b.maxfood}",20,449,F,gold)
     for j,key in enumerate(b.deck):
@@ -437,11 +477,14 @@ def draw(g,n,empire):
         g.hits=[];veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((10,7,10,205));screen.blit(veil,(0,0))
         r=pygame.Rect(260,105,560,335);pygame.draw.rect(screen,(53,39,35),r,border_radius=12);pygame.draw.rect(screen,gold,r,2,border_radius=12)
         if g.state=="ant_result":
-            txt(L("IMPERI ALLIBERAT","EMPIRE LIBERATED") if b.outcome and b.level==50 else L("VICTÒRIA IMPERIAL","IMPERIAL VICTORY") if b.outcome else L("DERROTA","DEFEAT"),540,144,B,gold,center=True)
+            txt(L("SUPERVIVÈNCIA COMPLETADA","SURVIVAL COMPLETE") if b.survival else L("IMPERI ALLIBERAT","EMPIRE LIBERATED") if b.outcome and b.level==50 else L("VICTÒRIA IMPERIAL","IMPERIAL VICTORY") if b.outcome else L("DERROTA","DEFEAT"),540,144,B,gold,center=True)
             txt(L("Aliment","Food")+f": +{b.reward}   "+L("Cristalls","Crystals")+f": +{b.crystals}",540,226,M,fg,center=True)
             txt(L("Enemics superats","Enemies defeated")+f": {b.kills}",540,274,F,fg,center=True)
             btn((340,350,400,55),"Continua","Continue",lambda:proceed(g,empire))
         else:
             txt(L("PAUSA","PAUSED"),540,153,B,gold,center=True)
             btn((340,237,400,60),"Continua","Resume",lambda:setattr(b,"pause",False))
-            btn((340,310,400,60),"Abandona la batalla","Leave battle",lambda:g._go("ant_challenges" if b.challenge else "ant_campaign"))
+            def exit_battle():
+                if b.survival:b.outcome=False;finish(g,empire)
+                else:g._go("ant_challenges" if b.challenge else "ant_campaign")
+            btn((340,310,400,60),"Finalitza la partida" if b.survival else "Abandona la batalla","End run" if b.survival else "Leave battle",exit_battle)
