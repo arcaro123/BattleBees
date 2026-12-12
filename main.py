@@ -6139,8 +6139,11 @@ class GameUI:
             img = IMG[self.stage["base"]]
             screen.blit(img, img.get_rect(midbottom=(e.x, GROUND + self.stage["base_off"])))
             top = GROUND + self.stage["base_off"] - img.get_height()
-            bar(e.x, top - 18, 90, 10, e.hp / e.max, C_RED)
-            txt(f"{int(e.hp)}/{int(e.max)}", e.x, top - 30, FONT_S, center=True)
+            if self.stage.get("defense") or self.stage.get("hunt_goal"):
+                txt(expansion.L("Inaccessible","Inaccessible"),e.x,top-24,FONT_S,C_GOLD,center=True)
+            else:
+                bar(e.x, top - 18, 90, 10, e.hp / e.max, C_RED)
+                txt(f"{int(e.hp)}/{int(e.max)}", e.x, top - 30, FONT_S, center=True)
 
     def draw_tooltip(self, d, r):
         lv = self.sv["owned"].get(d["key"], 1)

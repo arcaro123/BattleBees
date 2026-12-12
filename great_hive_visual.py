@@ -2,6 +2,8 @@
 import math,random
 from pathlib import Path
 from PIL import Image,ImageDraw
+from evolution_render import source
+from empire_world_visual import unpack
 ROOMS=("royal","honey","amber","nursery","lab","embassy","trophy","fortress")
 ROOM_SIZE=(144,112)
 EXTERIOR_SIZE=(620,330)
@@ -98,14 +100,9 @@ def room(n,key,lv):
 def exterior(n,tier):
     C=n["Canvas"];pp=n["pp"];ep=n["ep"]
     c=C(*EXTERIOR_SIZE);rng=random.Random(122)
-    n["vgrad_dither"](c,0,290,(83,99,104),(169,141,83))
-    n["fill_rect"](c,290,330,(95,84,43))
-    for j in range(12):
-        x=j*59;y=208-rng.randrange(35,87)
-        pp(c,[(x-49,286),(x,y),(x+47,286)],(87,104,69),ol=False,fur=.3,seed=j)
-    for x in (23,585):
-        pp(c,[(x-15,295),(x-6,5),(x+21,0),(x+18,295)],(103,75,43),fur=.65,seed=x)
-        c.line([(x,30),(x+3,275)],(58,48,29),3)
+    original=source()
+    for suffix in ("sky","mid","ground"):
+        c.im.alpha_composite(unpack(original["bg_meadow_"+suffix]).resize(EXTERIOR_SIZE,Image.Resampling.NEAREST))
     # Original skep silhouette grows into a connected wax citadel.
     centers=[(310,278,75+10*tier,154+12*tier)]
     if tier>=1:centers.extend(((192,283,48,105),(428,283,48,105)))
