@@ -60,3 +60,6 @@ bake_great_hive(vars(B),root)
 
 from ant_visual_bake import bake as bake_ant_visuals
 bake_ant_visuals(vars(B),root)
+
+from ant_environment_bake import bake as bake_ant_environment
+bake_ant_environment(vars(B),root)
