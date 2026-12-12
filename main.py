@@ -4701,7 +4701,11 @@ LEVEL_DIALOGUES = {
     15: ["Ja som a prop! Evoluciona les teves abelles de nivell 15 al Taller."],
     17: ["Aquests territoris són més perillosos. Les millores del Rusc seran clau."],
     20: ["Això és molt dur... Recorda que l'Eixam (Q) i la Cura (E) ens poden salvar."],
-    24: ["Hi ha un nou perill: la Cria Reial ha deixat una colònia a les cavernes. Aquí hi ha vespes espectrals!"],
+    24: ["La Vespa Reina ha caigut, però el seu ou ha estat traslladat a les cavernes. Hem de trobar-lo abans que eclosioni!"],
+    25: ["Les vespes espectrals custodien el camí cap a l’ou. Cada minut que passa és important."],
+    26: ["L’ou ha començat a eclosionar! Hem arribat massa tard. Les vespes protegeixen la seva nova hereva."],
+    27: ["La Cria Reial creix de pressa. No podem deixar que recuperi el poder de la Vespa Reina."],
+    28: ["La seva energia no para d’augmentar. Preparem-nos per enfrontar-nos a la seva forma evolucionada."],
     29: ["Aquest és el Tron de la Cria Reial. Porta tot el que tinguis, guardiana!",
          "Noto una energia terrible aquí dins... no entris amb el rusc desprotegit."],
     23: ["Aquest és el niu de la Vespa Reina... Si perdem, el seu poder esborrarà la llum de les abelles que lluitin.",
@@ -4726,7 +4730,7 @@ WIN_SCENES = [
     (6.0, "La Vespa Reina va deixar anar un últim udol... i el seu niu es va enfonsar entre flaixos de llum.", dict(snd="boom")),
     (6.0, f"El cel es va aclarir. Els {MAIN_STAGES} territoris van ser alliberats i tots els ruscs van tornar a brunzir d'alegria.", dict(snd="win")),
     (7.0, "La Reina Melissa es va recuperar i va coronar la Flor com a Guardiana del Gran Rusc.", dict(snd="levelup")),
-    (7.0, "El Prat de Flors va tornar a florir... però de les cendres del niu va esclatar un ou negre. Una nova amenaça acabava de néixer.", dict(snd="reveal")),
+    (7.0, "El Prat de Flors va tornar a florir. Però entre les restes del niu, les vespes supervivents van ocultar un ou reial.", dict(snd="reveal")),
     (4.0, "", dict(snd="win")),
 ]
 LOSE_SCENES = [
@@ -4735,11 +4739,11 @@ LOSE_SCENES = [
     (8.0, "Però la Flor no es va rendir. Per rescatar-les hauràs de derrotar enemics: cada abella necessita el seu nombre. Mira el botó Rescat del menú.", dict(snd="levelup")),
 ]
 FINALE_SCENES = [
-    (7.0, "La papallona va batre les ales una última vegada... i es va desfer en mil llums.", dict(snd="boom")),
-    (6.0, "Amb ella va caure el niu de la Cria Reial. L'última ombra de la Vespa Reina havia desaparegut.", dict(snd="roar")),
-    (7.0, "La Flor va alçar la mirada: el cel brillava com mai, i la mel tornava a fluir per tots els prats.", dict(snd="win")),
-    (7.0, "Però enmig de les cendres, una petita llavor negra va començar a bategar... La història continua.", dict(snd="warn")),
-    (4.0, "", dict(snd="win")),
+    (9.0, "Cria Reial: No podreu aturar-nos! La veritable Cria Reial naixerà més forta que jo i conquerirà tot l’univers!", dict(snd="roar")),
+    (7.0, "Flor: Un altre ou? Aleshores tot això era una distracció...", dict(snd="warn")),
+    (6.0, "Melissa: Les exploradores han trobat el rastre de les vespes que van transportar l’ou veritable. Segueix-lo, Flor.", dict(snd="warn")),
+    (7.0, "A les profunditats, un ou gairebé idèntic bategava sota una ciutat desconeguda. La guerra encara no havia acabat.", dict(snd="reveal")),
+    (4.0, "", dict(snd="warn")),
 ]
 RESCUE_NEED = {"common": 120, "rare": 220, "legend": 400}
 INTRO_TOTAL = sum(sc[0] for sc in INTRO_SCENES)
@@ -4786,6 +4790,7 @@ def stage_enemy_ids(s):
     for k in s.get("defense_pool",[]):
         if k not in ids:ids.append(k)
     if s.get("empire_boss") and s["empire_boss"] not in ids:ids.append(s["empire_boss"])
+    if s.get("empire_level")==40 and "royal_butterfly" not in ids:ids.append("royal_butterfly")
     return ids
 
 
@@ -8099,7 +8104,7 @@ class GameUI:
                 self._veil(0.55, (40, 10, 30))
                 self._embers(t, (200, 80, 255), 18)
                 ex_, ey_ = W // 2, GROUND + 6
-                hatch = min(1.0, max(0.0, (t - 2.8) / 0.6))
+                hatch = 0.0  # l’ou encara no eclosiona en aquesta escena
                 if hatch < 1.0:
                     shk = math.sin(t * 40) * min(4.0, t) * (1 - hatch)
                     self._glow(ex_, ey_ - 30, 90, (255, 50, 80), 40 + 30 * min(1.0, t / 3.0))
@@ -8130,7 +8135,7 @@ class GameUI:
             if sc == 0:                                   # la papallona es desfà en llum
                 self._bg("bg_ash")
                 self._veil(0.3, (40, 10, 50))
-                fade = max(0.0, 1.0 - max(0.0, t - 2.0) / 3.5)
+                fade = max(0.0, 1.0 - max(0.0, t - 6.5) / 2.5)
                 self._glow(W // 2, 220, 200 + 60 * math.sin(a * 3), (255, 120, 220), 70 * fade + 20)
                 if fade > 0:
                     frames_ = IMG["enemy_royal_butterfly"]
@@ -8172,13 +8177,15 @@ class GameUI:
                     py = ((y * 1.7 + a * 90 * sp) % (UI_Y + 40)) - 20
                     pygame.draw.rect(screen, conf[i % 6], (int(px), int(py), 6, 10))
             elif sc == 3:                                 # una llavor negra batega
-                self._bg("bg_meadow")
+                self._bg("bg_empire_40")
                 self._veil(0.6, (30, 8, 30))
                 self._embers(t, (190, 70, 255), 20)
                 pl = 0.5 + 0.5 * math.sin(a * 3)
                 self._glow(W // 2, GROUND, 90 + 20 * pl, (255, 50, 80), 50 + 40 * pl)
-                pygame.draw.ellipse(screen, (10, 6, 16), (W // 2 - 14, GROUND - 24 - 3 * pl, 28, 36 + 6 * pl))
-                pygame.draw.ellipse(screen, (110, 70, 130), (W // 2 - 8, GROUND - 18, 6, 12))
+                pygame.draw.ellipse(screen, (12, 8, 20), (W // 2 - 30, GROUND - 66 - 3 * pl, 60, 78 + 6 * pl))
+                pygame.draw.ellipse(screen, (67, 36, 82), (W // 2 - 30, GROUND - 66 - 3 * pl, 60, 78 + 6 * pl), 3)
+                pygame.draw.ellipse(screen, (123, 81, 148), (W // 2 - 18, GROUND - 56, 14, 26))
+                pygame.draw.line(screen,(200,145,185),(W//2-3,GROUND-55),(W//2+6,GROUND-28),2)
             else:
                 self._bg("bg_meadow")
                 self._veil(0.28, (255, 140, 60))
@@ -8186,7 +8193,7 @@ class GameUI:
                     self.logo = self.build_logo()
                 self._glow(W // 2, 200, 300, (255, 214, 90), 70)
                 screen.blit(self.logo, self.logo.get_rect(center=(W // 2, 190 + math.sin(a * 1.6) * 4)))
-                txt("Gràcies per jugar!", W // 2, 330, FONT_M, (255, 240, 200), center=True)
+                txt(expansion.L("La guerra continua...","The war continues..."), W // 2, 330, FONT_M, (255, 240, 200), center=True)
         else:                                             # DERROTA
             if sc == 0:
                 self._bg("bg_meadow")
@@ -9842,6 +9849,7 @@ class Game(GameUI):
         self.result = None
         self.stage = dict(stage or STAGES[i])
         self.empire_boss_unit=None
+        self.empire_royal_started=False
         self.empire_mechanic_t=18.
         self.battle_skin = self.sv.get("skin","classic")
         self.battle_relics=relics.effects(self.sv)
