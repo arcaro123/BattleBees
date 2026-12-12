@@ -163,8 +163,10 @@ def draw(g,n,E):
                 center(line,540,y+64+i*25,F)
         return True
     if state=="ant_campaign":
-        pg=max(0,min(1,getattr(g,"ant_campaign_page",min(p["progress"],9)//6)))
-        for j,(num,ca,en) in enumerate(E.LEVELS[10+pg*6:16+pg*6]):
+        levels=[(lv,*spec["name"]) for lv,spec in sorted(ant_battle.MISSIONS.items())]
+        pages=(len(levels)+5)//6
+        pg=max(0,min(pages-1,getattr(g,"ant_campaign_page",min(p["progress"],len(levels)-1)//6)))
+        for j,(num,ca,en) in enumerate(levels[pg*6:(pg+1)*6]):
             r=pygame.Rect(20+(j%2)*490,56+(j//2)*100,470,92)
             ok=num<=41+p["progress"];done=num<41+p["progress"];spec=ant_battle.MISSIONS[num]
             g.ui_button(r,"",lambda num=num:ant_battle.begin(g,num,E),ok)
@@ -196,8 +198,8 @@ def draw(g,n,E):
         button((884,410,106,50),"Supervivència","Survival",lambda:ant_battle.begin_survival(g,E),p["progress"]>=3)
         center(L("Rècord","Record")+f" {record//60}:{record%60:02}",937,472,S)
         button((98,495,60,42),"<","<",lambda:setattr(g,"ant_campaign_page",pg-1),pg>0,font=B)
-        center(f"{pg+1}/2",180,516,F)
-        button((204,495,60,42),">",">",lambda:setattr(g,"ant_campaign_page",pg+1),pg<1,font=B)
+        center(f"{pg+1}/{pages}",180,516,F)
+        button((204,495,60,42),">",">",lambda:setattr(g,"ant_campaign_page",pg+1),pg<pages-1,font=B)
         button((280,495,180,42),"Desafiaments","Challenges",go("ant_challenges"),p["progress"]>=10)
         return True
     if state in ("ant_missions","ant_daily"):
@@ -298,7 +300,7 @@ def draw(g,n,E):
     if state=="ant_enemy_codex":
         keys=list(P.ENEMY_NAMES)
         for i,k in enumerate(page(keys,"page_ant_enemy_codex")):
-            x=22+(i%4)*264;y=65+(i//4)*206;card((x,y,250,195),"legend" if k in ("corrupt_queen","origin") else None)
+            x=22+(i%4)*264;y=65+(i//4)*206;card((x,y,250,195),"legend" if k in ("corrupt_queen","origin","seal_guardian") else None)
             seen=k in p["seen_enemies"]
             fitcenter(L(*P.ENEMY_NAMES[k]) if seen else L("No descobert","Undiscovered"),x+125,y+20,236,F,gold)
             if seen:
@@ -520,7 +522,7 @@ def draw(g,n,E):
                 card((x,y,338,116));tf(L(ca,en)+f" · {lv}/3",x+12,y+9,310,(F,S),gold)
                 txt(L(desc,descen),x+12,y+42,S,fg)
                 button((x+10,y+72,318,34),f"Investiga · {cost} cristalls" if lv<3 else "MÀXIM",f"Research · {cost} crystals" if lv<3 else "MAX",lambda key=key:E.research(g,key),lv<3 and p["crystals"]>=cost)
-            center(L("La recerca millora totes les formigues.","Research improves all ants."),690,467,S)
+            center(L("Tria millores de combat, suport i economia per a la colònia.","Choose combat, support and economy upgrades for the colony."),690,479,S)
         elif mode==1:
             card((330,102,688,348),P.RARITY[k])
             center(L("Arbre d'evolució","Evolution tree"),674,134,M,gold)
