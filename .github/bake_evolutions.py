@@ -57,3 +57,6 @@ bake_empire_world(vars(B),root)
 
 from great_hive_visual import bake as bake_great_hive
 bake_great_hive(vars(B),root)
+
+from ant_visual_bake import bake as bake_ant_visuals
+bake_ant_visuals(vars(B),root)
