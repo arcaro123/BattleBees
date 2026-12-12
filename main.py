@@ -5679,6 +5679,9 @@ class Unit:
         if self.hp < self.max:
             bar(x, rect.top - 9, 34, 5, self.hp / self.max, C_GREEN if self.side == 0 else C_RED)
         status_icons(self, x, rect.top - 20)
+        if balance.armour(g,self) or balance.covered(g,self):
+            sx,sy=int(x)-24,rect.top-9
+            pygame.draw.polygon(screen,(117,178,210),[(sx-5,sy-5),(sx+5,sy-5),(sx+4,sy+2),(sx,sy+6),(sx-4,sy+2)])
         if self.d.get("evo"):
             draw_star(int(x + 24), int(rect.top - 9), 6, True)
 
@@ -10192,6 +10195,7 @@ class Game(GameUI):
         amt = evolution.protect(self,u,t,amt)
         amt = empire_bees.damage(self,u,t,amt)
         amt = empire.damage_modifier(self,t,amt)
+        amt = balance.incoming(self,u,t,amt)
         if t is self.cat_base:amt*=1-great_hive.bonus(self.sv,"resist")
         if amt<=0:return
         if getattr(t,"guardian_key",None) not in (None,"amber"):
