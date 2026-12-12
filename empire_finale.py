@@ -13,6 +13,9 @@ ROWS={
 48:(5200,4400,300,970,16,(("root_sentinel",5,18),("root_wisp",20,14),("root_worker",28,13)),"nodes",3),
 49:(5600,1,300,1150,18,(("root_worker",4,7),("root_wisp",15,12),("root_sentinel",30,18)),"defend",150),
 50:(6200,3500,300,1800,30,(("root_wisp",12,24),("root_sentinel",42,32)),"boss",5),
+51:(6500,5300,320,1350,20,(("amber_sentry",9,18),("root_worker",16,13),("root_wisp",35,24)),"nodes",4),
+52:(6900,1,330,1600,25,(("amber_sentry",6,22),("cave_mender",19,28),("root_worker",32,14)),"defend",175),
+53:(7300,4500,350,2400,40,(("amber_sentry",13,25),("cave_mender",32,32),("root_wisp",43,28)),"boss",3),
 }
 NAMES={
 42:("La rebel·lió de les obreres","The workers' rebellion"),
@@ -24,6 +27,9 @@ NAMES={
 48:("El temple de l'ambre negre","The black amber temple"),
 49:("L'última resistència","The last stand"),
 50:("El Cor de l'Origen","The heart of origin"),
+51:("Les galeries oblidades","The forgotten galleries"),
+52:("El refugi de cristall","The crystal refuge"),
+53:("El Guardià del Segell","The Seal Guardian"),
 }
 def missions():
     return {lv:dict(hp=hp,enemy_hp=ehp,food=food,reward=reward,crystals=crystals,
@@ -37,8 +43,11 @@ ENEMIES={
 "root_wisp":("shadow",230,27,83,115,1.5,17),
 "corrupt_queen":("queen",4400,48,20,48,1.7,48),
 "origin":("obsidian",9400,64,16,68,1.9,62),
+"amber_sentry":("guard",510,24,39,24,1.4,25),
+"cave_mender":("honey",240,15,37,110,1.6,18),
+"seal_guardian":("obsidian",7200,48,20,60,1.7,51),
 }
-BOSSES={45:("corrupt_queen",3,24),50:("origin",5,30)}
+BOSSES={45:("corrupt_queen",3,24),50:("origin",5,30),53:("seal_guardian",3,35)}
 PALETTES={
 41:((48,69,87),(111,137,86),(211,180,92)),
 42:((61,67,81),(105,112,65),(225,170,76)),
@@ -50,6 +59,9 @@ PALETTES={
 48:((29,27,43),(83,71,99),(174,123,238)),
 49:((34,33,57),(86,72,97),(182,200,244)),
 50:((20,16,38),(77,45,91),(226,107,225)),
+51:((41,35,28),(107,76,45),(225,170,75)),
+52:((23,47,63),(55,91,112),(130,218,228)),
+53:((31,37,48),(72,76,89),(217,187,115)),
 }
 _CACHE={}
 def scenery(level):
@@ -112,6 +124,15 @@ def scenery(level):
         if level==47:
             for x in range(15,W,51):
                 pygame.draw.ellipse(s,shade(stone,.65),(x-14,55+rng.randrange(30),65,28))
+    elif level>=51:
+        for x in range(18,W,76):
+            column(x,42+(x%3)*7,24,148-(x%3)*7)
+            if level==51:hexagon(x+12,101,28,shade(light,.65),2)
+            elif level==52:crystal(x+37,186,45+x%60)
+            else:pygame.draw.arc(s,light,(x-15,44,86,120),0,math.pi,3)
+        for x in (100,270,440):crystal(x,185,46 if level==51 else 74)
+        if level==53:
+            for r in (35,50,68):hexagon(270,105,r,shade(light,.8),2)
     else:
         for x in range(25,W,88):column(x,36,23,158)
         for x in (110,270,430):
@@ -156,6 +177,7 @@ def citadel(level):
 
 def music(level,phase=0):
     if level==45:return "empire_queen_final" if phase>=3 else "empire_queen"
+    if level==53:return "empire_origin_final" if phase>=3 else "empire_origin"
     if level==50:return "empire_origin_final" if phase>=4 else "empire_origin"
     return "empire_rebellion" if level<=45 else "empire_alliance"
 
@@ -170,7 +192,14 @@ def boss_frame(key,index,phase,original):
     pulse=math.sin(index*math.tau/6)
     col=(205+phase*8,105+phase*12,230)
     dark=(46,23,56);edge=(104,56,132)
-    if key=="corrupt_queen":
+    if key=="seal_guardian":
+        im=pygame.transform.scale(original,(100,72));s.blit(im,im.get_rect(center=(cx,cy)))
+        for j in range(6):
+            angle=j*math.tau/6+index*.06
+            x=cx+int(math.cos(angle)*(33+phase*3));y=cy+int(math.sin(angle)*29)
+            pygame.draw.polygon(s,(220,185,105),[(x,y-8),(x+6,y),(x,y+8),(x-6,y)],2)
+        pygame.draw.circle(s,(235,205,139),(cx,cy),11+phase*2,2)
+    elif key=="corrupt_queen":
         im=pygame.transform.scale(original,(95,66))
         s.blit(im,im.get_rect(center=(cx,cy+3)))
         pygame.draw.polygon(s,dark,[(cx-25,cy-17),(cx-24,cy-31),(cx-13,cy-25),(cx,cy-36),(cx+13,cy-25),(cx+24,cy-31),(cx+25,cy-17)])
