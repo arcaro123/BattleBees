@@ -47,16 +47,23 @@ def frame(g,n,E,title=None):
     s=n["screen"];F=n["FONT"];M=n["FONT_M"];S=n["FONT_S"];B=n["FONT_B"]
     L=lambda ca,en:en if g.sv["opts"].get("language")=="en" else ca
     p=E.profile(g)
-    s.blit(n["IMG"]["bg_empire_37_sky"],(0,0))
-    veil=pygame.Surface((1080,540),pygame.SRCALPHA);veil.fill((23,17,14,218));s.blit(veil,(0,0))
+    theme={"ant_campaign":"stages","ant_upgrade":"upgrade","ant_equip":"equip","ant_shop":"shop","ant_colony":"hive","ant_missions":"missions","ant_daily":"missions","ant_lab":"laboratory"}.get(g.state,"base")
+    th=n["THEMES"].get(theme,n["THEMES"]["base"])
+    s.blit(g.hexbg(theme),(0,0))
+    bc=th["bar"];lt=n["_mix"](bc,(255,255,255),.25);dk=n["_mix"](bc,(0,0,0),.45)
     for y in (0,492):
-        pygame.draw.rect(s,(76,53,36),(0,y,1080,48))
-        pygame.draw.line(s,(163,119,72),(0,y+1),(1080,y+1),2)
-    n["txt_fit"](title or L(*TITLES.get(g.state,("Formicària","Formicaria"))),16,10,570,(M,F),n["C_TXT"])
-    for x,w,k,v in ((610,194,"food",p["food"]),(812,130,"crystals",p["crystals"]),(950,118,"fragment",p["fragments"])):
-        pygame.draw.rect(s,(39,29,25),(x,8,w,32),border_radius=4)
-        icon(s,x+19,24,k)
-        n["txt_fit"](str(v),x+w-10,12,w-44,(F,S),n["C_GOLD"],right=True)
+        pygame.draw.rect(s,bc,(0,y,1080,48))
+        pygame.draw.rect(s,lt,(0,y,1080,3))
+    pygame.draw.rect(s,dk,(0,45,1080,3))
+    n["txt_fit"](title or L(*TITLES.get(g.state,("Formicària","Formicaria"))),16,9,740,(M,F),n["C_TXT"])
+    for x,w,k,v in ((774,164,"food",p["food"]),(946,124,"crystals",p["crystals"])):
+        pygame.draw.rect(s,dk,(x,8,w,32));icon(s,x+19,24,k)
+        n["txt_fit"](str(v),x+w-8,12,w-42,(M,F,S),n["C_GOLD"],right=True)
+    if g.state in ("ant_base","ant_eggs","ant_lab","ant_relics","ant_mythics"):
+        pygame.draw.rect(s,dk,(842,497,224,36),border_radius=3)
+        icon(s,861,515,"fragment")
+        n["txt"](L("Fragments","Fragments"),882,506,S,n["C_TXT"])
+        n["txt_fit"](str(p["fragments"]),1056,505,90,(M,F,S),n["C_GOLD"],right=True)
     target="ant_egg_result" if g.state=="ant_egg_open" else "ant_eggs" if g.state=="ant_egg_result" else "ant_base"
     if g.state in ("ant_base","ant_news","ant_options"):target="ant_title"
     g.ui_button(pygame.Rect(8,495,80,42),"<",lambda:g._go(target),True,B)
@@ -105,27 +112,42 @@ def draw(g,n,E):
     if state=="ant_base":
         for i,(ca,en,t) in enumerate((("Jugar","Play","ant_campaign"),("Millora","Upgrade","ant_upgrade"),("Equipa","Equip","ant_equip"),("Formiguer","Anthill","ant_colony"),("Laboratori","Laboratory","ant_lab"))):
             button((24,56+i*53,350,46),ca,en,go(t),True,i==0,M)
-        button((390,56,160,46),"Notícies","News",go("ant_news"))
-        card((562,56,490,183))
-        center("BATTLEANTS",807,85,M,gold)
-        for i,line in enumerate(n["wrap_text"](L("Construeix una colònia pròpia. Incuba ous, entrena l'exèrcit i protegeix la civilització subterrània.","Build your colony. Hatch eggs, train your army and defend the underground civilization."),F,446)):
-            center(line,807,125+i*26,F)
-        center(L("Campanya","Campaign")+f" · {p['progress']}/10",807,218,S,gold)
-        for i,k in enumerate(p["deck"]):ant(k,600+i*(78 if len(p["deck"])>5 else 89),285,90,70)
-        card((390,326,662,147))
-        ant("queen",721,386,360,127)
-        center(L("Clica la formiga per entrar al Gran Formiguer","Click the ant to enter the Great Anthill"),721,458,S,gold)
-        g.btn(pygame.Rect(541,325,360,137),go("ant_living"))
+        tray=pygame.Rect(24,326,360,146)
+        pygame.draw.rect(s,n["C_BORDER"],tray.inflate(4,4));pygame.draw.rect(s,n["C_WOOD"],tray)
+        pygame.draw.rect(s,n["C_WOOD_L"],(tray.x,tray.y,tray.w,3))
         for j,(ca,en,t,k) in enumerate((("Missions","Quests","ant_missions",None),("Terra","Earth","ant_eggs","soil"),("Cristall","Crystal","ant_eggs","crystal"),("Reial","Royal","ant_eggs","royal"),("Botiga","Shop","ant_shop",None))):
-            r=pygame.Rect(28+j*70,330,66,142);g.card(r)
-            if k:icon(s,r.centerx,r.y+48,k,23)
-            else: (n["draw_book"] if j==0 else n["draw_stall"])(r.centerx,r.y+48,18)
-            fitcenter(L(ca,en),r.centerx,r.y+91,66,S)
+            r=pygame.Rect(32+j*70,336,64,126);g.card(r,"common" if k=="soil" else "rare" if k else None)
             if k:
-                cap=P.CAPSULES[k];fitcenter(str(cap[3]),r.centerx,r.y+119,60,S,gold)
+                icon(s,r.centerx,r.y+50,k,23)
+                cap=P.CAPSULES[k];fitcenter(L(ca,en),r.centerx,r.bottom-36,60,S)
+                fitcenter(str(cap[3])+" "+L("alim.","food") if cap[2]=="food" else str(cap[3])+" "+L("crist.","cryst."),r.centerx,r.bottom-16,60,S,gold)
+            else:
+                (n["draw_book"] if j==0 else n["draw_stall"])(r.centerx,r.y+50,23)
+                fitcenter(L(ca,en),r.centerx,r.bottom-22,60,S)
             g.btn(r,go(t))
-        for i,(ca,en,t) in enumerate((("Enciclopèdia","Encyclopedia","ant_codex"),("Diàries","Daily","ant_daily"),("Estadístiques","Stats","ant_stats"),("Opcions","Settings","ant_options"),("Reptes","Challenges","ant_challenges"),("Relíquies","Relics","ant_relics"))):
-            button((98+i*145,495,138,42),ca,en,go(t))
+        button((560,56,400,40),"NOTÍCIES I ESDEVENIMENTS (3)","NEWS AND EVENTS (3)",go("ant_news"),font=F)
+        pygame.draw.circle(s,n["C_RED"],(954,60),11);center("3",954,60,S,(255,255,255))
+        bub=pygame.Rect(560,108,400,112)
+        pygame.draw.rect(s,n["C_BORDER"],bub.inflate(6,6))
+        pygame.draw.rect(s,(66,80,76),bub);pygame.draw.rect(s,(150,170,160),bub,2)
+        pygame.draw.polygon(s,(66,80,76),[(700,220),(760,220),(750,246)])
+        pygame.draw.lines(s,(150,170,160),False,[(700,220),(750,246),(760,220)],2)
+        tips=(("Incuba ous per descobrir formigues noves.","Hatch eggs to discover new ants."),
+              ("Millora el formiguer: més vida i aliment de combat.","Upgrade the anthill: more health and battle food."),
+              ("Combina tres rols diferents per guanyar vida.","Combine three different roles to gain health."),
+              ("Construeix cambres al Gran Formiguer.","Build chambers in the Great Anthill."))
+        lines=n["wrap_text"](L(*tips[int(g.anim//8)%len(tips)]),F,365)
+        for i,line in enumerate(lines):center(line,760,144+i*29,F)
+        ant("queen",760,350+int(math.sin(g.anim*2)*4),400,202)
+        g.btn(pygame.Rect(560,248,400,216),go("ant_living"))
+        fitcenter(L("Clica la formiga per entrar al Gran Formiguer","Click the ant to enter the Great Anthill"),760,466,550,F,gold)
+        entries=((lambda x,y:n["draw_book"](x,y,13,n["C_DARK"]),go("ant_codex"),0),
+                 (lambda x,y:n["draw_gift"](x,y,12),go("ant_daily"),int(P.day(p)["gift"]<P.day(p)["date"])),
+                 (lambda x,y:n["draw_house"](x,y,13),go("ant_skins"),0),
+                 (lambda x,y:n["draw_star"](x,y,12,True),go("ant_relics"),0),
+                 (lambda x,y:n["draw_chart"](x,y,13,n["C_DARK"]),go("ant_stats"),0),
+                 (lambda x,y:n["draw_gear"](x,y,14,n["C_DARK"]),go("ant_options"),0))
+        for i,(fn,act,bd) in enumerate(entries):g.icon_button(pygame.Rect(98+i*88,495,80,42),fn,act,bd)
         return True
     if state=="ant_news":
         notes=(
@@ -142,31 +164,40 @@ def draw(g,n,E):
     if state=="ant_campaign":
         pg=max(0,min(1,getattr(g,"ant_campaign_page",min(p["progress"],9)//6)))
         for j,(num,ca,en) in enumerate(E.LEVELS[10+pg*6:16+pg*6]):
-            x=22+(j%2)*518;y=60+(j//2)*100
-            ok=num<=41+p["progress"];done=num<41+p["progress"]
-            card((x,y,502,90));im=n["fit"](ant_battle.finale.scenery(num),122,76)
-            s.blit(im,im.get_rect(center=(x+69,y+45)))
-            title=f"{num}. "+L(ca,en) if ok else f"{num}. "+L("Bloquejat","Locked")
-            tf(title,x+139,y+10,350,(F,S),gold)
+            r=pygame.Rect(20+(j%2)*490,56+(j//2)*100,470,92)
+            ok=num<=41+p["progress"];done=num<41+p["progress"];spec=ant_battle.MISSIONS[num]
+            g.ui_button(r,"",lambda num=num:ant_battle.begin(g,num,E),ok)
+            fc=n["C_DARK"] if ok else (126,114,100)
             if ok:
-                for k in range(3):n["draw_star"](x+150+k*22,y+45,8,k<p["stars"].get(str(num),0))
-                spec=ant_battle.MISSIONS[num]
-                tf((L("Repetir","Replay")+f": +{spec['reward']//3} "+L("aliment","food")) if done else f"+{spec['reward']} "+L("aliment","food")+f" · +{spec['crystals']} "+L("cristalls","crystals"),x+139,y+62,350,(S,),fg)
-            status=L("Superat","Completed") if done else L("Nou","New") if ok else L("Bloquejat","Locked")
-            fitcenter(status,x+440,y+45,115,S,gold if ok else (140,130,116))
-            g.btn(pygame.Rect(x,y,502,90),lambda num=num:ant_battle.begin(g,num,E),ok)
-        card((22,365,1036,113));txt(L("Equip actual","Current army"),36,375,F,gold)
-        for i,k in enumerate(p["deck"]):ant(k,64+i*86,437,78,56)
+                im=n["fit"](ant_battle.finale.citadel(num),100,70);s.blit(im,im.get_rect(center=(r.x+56,r.centery)))
+                lab=L("SUPERAT","CLEARED") if done else L("NOU!","NEW!")
+                tw=S.size(lab)[0]+16;tag=pygame.Rect(r.right-tw-6,r.y+6,tw,18)
+                pygame.draw.rect(s,(70,128,62) if done else (196,64,52),tag,border_radius=8)
+                txt(lab,tag.centerx,tag.centery,S,(255,250,236),center=True,shadow=False)
+                for k in range(3):n["draw_star"](r.x+132+k*22,r.y+48,8,k<p["stars"].get(str(num),0))
+                tf(L("Repetir","Replay")+f": +{spec['reward']//3} "+L("aliment","food") if done else f"+{spec['reward']} "+L("aliment","food")+f" · +{spec['crystals']} "+L("cristalls","crystals"),r.x+120,r.y+74,340,(S,),fc,shadow=False)
+                txt(L("Nivell recomanat","Recommended level")+f": {min(15,1+(num-41)*2)}",r.x+120,r.y+58,S,fc,shadow=False)
+                ids=list(dict.fromkeys(k for k,_,_ in spec["spawns"]))[:3]
+                for i,k in enumerate(ids):
+                    im=n["fit"](ant_battle.surface(n,k,0),36,36);s.blit(im,im.get_rect(center=(r.x+330+i*40,r.y+52)))
+            tf(f"{num}. "+L(ca,en) if ok else L("Bloquejat","Locked"),r.x+120,r.y+8,235,(M,F,S),fc,shadow=False)
+        txt(L("Estrelles: conserva un 60% de vida i guanya en 180 s.","Stars: keep 60% health and win within 180 s."),20,380,S,gold)
+        txt(L("Equip actual:","Current army:"),20,404,F,fg)
+        for i,k in enumerate(p["deck"]):
+            r=pygame.Rect(20+i*86,426,80,56);g.card(r,P.RARITY[k]);ant(k,r.centerx,r.centery,70,42)
+        txt(L("Consumibles:","Consumables:"),540,404,F,fg)
+        for i,(k,it) in enumerate(P.ITEMS.items()):
+            r=pygame.Rect(540+i*112,426,106,56);have=p["items"][k];on=k in P.selected_items(p)
+            g.card(r,hl=on);fitcenter(L(*it[:2]),r.centerx,r.y+16,98,S,gold if on else fg)
+            center((L("ACTIU ","ACTIVE ") if on else "")+f"x{have}",r.centerx,r.y+38,S)
+            g.btn(r,lambda k=k:action(P.toggle_item,k),have>0)
         record=int(p["survival"]["best"])
-        button((535,380,255,48),"Supervivència","Survival",lambda:ant_battle.begin_survival(g,E),p["progress"]>=3,True,F)
-        center((f"{record//60}:{record%60:02} · "+L("Caps","Bosses")+f": {p['survival']['bosses']}") if p["progress"]>=3 else L("Supera 3 nivells","Clear 3 levels"),662,450,S,gold)
-        button((805,380,235,48),"Desafiaments","Challenges",go("ant_challenges"),p["progress"]>=10,True,F)
-        center(L("Final de campanya","Campaign end") if p["progress"]<10 else f"{len(p['challenges'])}/3",922,450,S)
-        button((276,495,180,42),"Consumibles","Consumables",go("ant_items"))
-        center(L("Actius","Active")+f": {len(P.selected_items(p))}/3",550,516,S,gold)
-        button((98,495,60,42),"<","<",lambda:setattr(g,"ant_campaign_page",pg-1),pg>0)
+        button((884,410,106,50),"Supervivència","Survival",lambda:ant_battle.begin_survival(g,E),p["progress"]>=3)
+        center(L("Rècord","Record")+f" {record//60}:{record%60:02}",937,472,S)
+        button((98,495,60,42),"<","<",lambda:setattr(g,"ant_campaign_page",pg-1),pg>0,font=B)
         center(f"{pg+1}/2",180,516,F)
-        button((204,495,60,42),">",">",lambda:setattr(g,"ant_campaign_page",pg+1),pg<1)
+        button((204,495,60,42),">",">",lambda:setattr(g,"ant_campaign_page",pg+1),pg<1,font=B)
+        button((280,495,180,42),"Desafiaments","Challenges",go("ant_challenges"),p["progress"]>=10)
         return True
     if state=="ant_missions":
         for i,(k,(ca,en,measure,goal,food,crystals)) in enumerate(E.QUESTS.items()):
