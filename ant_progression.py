@@ -41,6 +41,9 @@ ENEMY_NAMES={
     "root_wisp":("Esperit de l'arrel","Root wisp"),
     "corrupt_queen":("Reina Corrompuda","Corrupted Queen"),
     "origin":("Cor de l'Origen","Heart of Origin"),
+    "amber_sentry":("Sentinella d'ambre","Amber sentry"),
+    "cave_mender":("Sanadora de les coves","Cave mender"),
+    "seal_guardian":("Guardià del Segell","Seal Guardian"),
 }
 ITEMS={
     "provisions":("Provisions","Provisions","food",240,"+150 aliment inicial","+150 starting food"),
@@ -123,7 +126,7 @@ def normalize(p,old=None):
     for k in ("stars","best_times"):
         group=raw.get(k)
         if isinstance(group,dict):
-            for lv in range(41,51):
+            for lv in range(41,54):
                 v=group.get(str(lv))
                 if isinstance(v,(int,float)) and math.isfinite(v) and v>0:
                     d[k][str(lv)]=min(3,int(v)) if k=="stars" else float(v)

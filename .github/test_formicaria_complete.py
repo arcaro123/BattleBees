@@ -106,6 +106,33 @@ P.accrue(q,1000+3600*60)
 assert d["food"]==P.FOOD_CAP and d["crystals"]==P.CRYSTAL_CAP
 assert P.collect(q,1000+3600*60)==(4800,48)
 assert P.collect(q,1000+3600*59)==(0,0)
+# F6–F8: research, new enemies, and the post-campaign epilogue.
+q=copy.deepcopy(p);q["deck"]=["worker"];q["research"]={}
+baseline=A.Battle(q,41,E.ANTS)
+q["research"]={"economy":3,"readiness":3,"support":3}
+boosted=A.Battle(q,41,E.ANTS)
+assert abs(boosted.income/baseline.income-1.15)<1e-6
+for bb in (baseline,boosted):bb.food=bb.maxfood;assert bb.deploy(0)
+assert abs(boosted.cds[0]/baseline.cds[0]-.88)<1e-6
+for bb in (baseline,boosted):bb.units[0].hp=bb.units[0].maxhp/2;assert bb.heal()
+assert boosted.units[0].hp>baseline.units[0].hp
+b,u=fixture("worker");e=b.spawn_enemy("amber_sentry")
+hp=e.hp;b.hit(u,e,100);assert abs(hp-e.hp-80)<1e-6
+e.mark=4.;hp=e.hp;b.hit(u,e,100);assert abs(hp-e.hp-112)<1e-6
+m=b.spawn_enemy("cave_mender");e.x=m.x;e.hp=e.maxhp/2;hp=e.hp;b.step(.01);assert e.hp>hp
+assert set(range(41,54))==set(A.MISSIONS)
+for lv in (51,52,53):
+    assert A.finale.scenery(lv).get_size()==(1080,540)
+    assert A.finale.citadel(lv).get_width()>0
+    for phase in ("before","after"):assert A.empire_story.scene(lv,phase)[0]
+b=A.Battle(q,53,E.ANTS);b.time=36;b.update_objective(.01)
+assert b.boss and b.boss.key=="seal_guardian"
+b.boss.hp=b.boss.maxhp*.4;b.update_objective(.01);assert b.boss_phase==2
+q["progress"]=13;q["stars"]["53"]=3;q["seen_enemies"]=["seal_guardian"]
+saved_extension=copy.deepcopy(g.sv);saved_extension["empire"]["ants"]=q;E.normalize(saved_extension)
+assert saved_extension["empire"]["ants"]["progress"]==13
+assert saved_extension["empire"]["ants"]["stars"]["53"]==3
+assert "seal_guardian" in saved_extension["empire"]["ants"]["seen_enemies"]
 # Native environment art, rather than the older geometric fallback.
 assert len({hashlib.sha256(pygame.image.tobytes(V.image("map-"+str(lv)),"RGB")).digest() for lv in range(41,51)})==10
 for k in P.CHAMBERS:

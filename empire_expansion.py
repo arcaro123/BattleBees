@@ -71,7 +71,7 @@ def normalize(sv):
             p=data["ants"]
             for key in ("food","crystals","progress"):
                 v=a.get(key)
-                if isinstance(v,int) and v>=0:p[key]=min(10,v) if key=="progress" else v
+                if isinstance(v,int) and v>=0:p[key]=min(13,v) if key=="progress" else v
             if isinstance(a.get("owned"),dict):
                 p["owned"].update({k:min(15,v) for k,v in a["owned"].items() if k in ANTS and isinstance(v,int) and v>0})
             if isinstance(a.get("deck"),list):
@@ -144,6 +144,9 @@ TECH={
 "armor":("Carapassa reforçada","Reinforced carapace","+8% vida per nivell","+8% health per level"),
 "speed":("Marxa coordinada","Coordinated march","+5% velocitat per nivell","+5% speed per level"),
 "force":("Mandíbules imperials","Imperial mandibles","+8% atac per nivell","+8% attack per level"),
+"support":("Medicina de colònia","Colony medicine","+10% curació per nivell","+10% healing per level"),
+"economy":("Transport coordinat","Coordinated transport","+5% aliment de combat/s","+5% battle food/s per level"),
+"readiness":("Incubació eficient","Efficient incubation","−4% recàrrega per nivell","−4% deployment cooldown per level"),
 }
 QUESTS={
 "arrival":("Una nova colònia","A new colony",lambda p:len(p["owned"]),3,180,4),
