@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as td:
     path=Path(td)/"save.json";path.write_text(json.dumps(old));fn=B.save_path;B.save_path=lambda:str(path)
     try: migrated=B.load_save()
     finally:B.save_path=fn
-    assert migrated["owned"]["guard"]==15 and migrated["evo"]["guard"] and migrated["mut"]["guard"]=="cui" and migrated["branches"]=={}
+    assert migrated["owned"]["guard"]==15 and migrated["evo"]["guard"] and migrated["mut"]=={} and migrated["mel"]==old["mel"]+B.MUT_MEL and migrated["pollen"]==old["pollen"]+B.MUT_POLLEN and migrated["branches"]=={}
 # Use the actual game's simulation and active ability paths.
 B.IMG=B.HeadlessImg()
 def game(k,bid,seed=8):
