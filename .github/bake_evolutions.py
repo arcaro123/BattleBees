@@ -6,6 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import main as B
 from evolution import BRANCHES
 from evolution_render import render
+from empire_bee_visual import render_bases,variant
 from PIL import Image,ImageDraw,ImageFont
 root=Path(__file__).resolve().parents[1]
 from titan_bake import bake_titan
@@ -16,11 +17,13 @@ with (root/"assets/sprites.bin").open("rb") as f:original=pickle.load(f)["imgs"]
 masters=[]
 for old in out.glob("*.png"):old.unlink()
 for key,branches in BRANCHES.items():
-    if key in B.empire_bees.DATA:continue  # native runtime art, no legacy atlas
-    size=tuple(original["ally_"+key][0][1])
+    native=render_bases(vars(B),key) if key in B.empire_bees.DATA else None
+    size=native[0].size if native else tuple(original["ally_"+key][0][1])
     for bid,spec in [(None,{"name":"Original"}),*branches.items()]:
         for mutation in (None,"fer","cui","vel"):
-            frames,master=render(vars(B),key,bid,size,mutation)
+            if native:
+                frames=variant(native,bid,mutation);master=frames[0].copy()
+            else:frames,master=render(vars(B),key,bid,size,mutation)
             assert len(frames)==8 and all(f.size==size for f in frames)
             atlas=Image.new("RGBA",(size[0]*len(frames),size[1]))
             for i,fr in enumerate(frames):atlas.paste(fr,(i*size[0],0))
@@ -46,5 +49,5 @@ for page in range((len(masters)+7)//8):
         sheet.paste(small_frame,(x+445-small_frame.width//2,y+122-small_frame.height//2),small_frame)
         d.text((x+385,y+184),f"{small_frame.width} × {small_frame.height} px",font=small,fill=(205,184,156))
     sheet.save(preview/f"redisseny-{page+1}.png",optimize=True)
-assert len(list(out.glob("*.png")))==244
-print("244 complete forms, 1952 animated frames. Native-size atlases baked.",flush=True)
+assert len(list(out.glob("*.png")))==364
+print("364 complete forms, 2912 animated frames. Native-size atlases baked.",flush=True)

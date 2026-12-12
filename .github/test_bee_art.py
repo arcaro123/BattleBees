@@ -12,7 +12,7 @@ for key,branches in E.BRANCHES.items():
     for branch in [None,*branches]:
         for mutation in (None,"fer","cui","vel"):
             path=A.asset(key,branch,mutation)
-            if key not in B.empire_bees.DATA:assert os.path.isfile(path),path
+            assert os.path.isfile(path),path
             frames=A.frames(B.IMG,key,branch,mutation)
             assert all(f.get_size()==original[0].get_size() for f in frames)
             digest=hashlib.sha256(pygame.image.tobytes(frames[0],"RGBA")).digest()

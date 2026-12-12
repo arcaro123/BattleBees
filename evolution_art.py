@@ -34,10 +34,10 @@ def ensure(images,key,bid=None,mutation=None):
         return k
     originals=images["ally_"+key];w,h=originals[0].get_size()
     path=asset(key,bid,mutation)
-    if key in empire_bees.DATA:
-        images[k]=empire_bees.frames(key,mutation,evolved=bool(bid),branch=bid)
-    elif os.path.isfile(path):
+    if os.path.isfile(path):
         images[k]=read_atlas(path,w,h,len(originals))
+    elif key in empire_bees.DATA:
+        images[k]=empire_bees.frames(key,mutation,evolved=bool(bid),branch=bid)
     elif _NS and _NS.get("HAS_PIL"):
         render=importlib.import_module("evolution_render").render
         frames,_=render(_NS,key,bid,(w,h),mutation)

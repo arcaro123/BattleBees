@@ -47,7 +47,7 @@ with zipfile.ZipFile(apk) as z:
         assert len(paths)==1,name
         assert hashlib.sha256(z.read(paths[0])).hexdigest()==digest,("Wrong approved boss asset",name)
     forms=[n for n in names if "/evolutions/" in n and n.endswith(".png")]
-    assert len(forms)==244 and len(set(forms))==244,len(forms)
+    assert len(forms)==364 and len(set(forms))==244,len(forms)
     assert any(n.endswith("/assets/titan_atlas.png") or n=="assets/titan_atlas.png" for n in names), "Titan atlas missing"
     for k in ("obsidian","void","forest","dragon"):
         assert any(n.endswith("/assets/guardian_"+k+".png") or n=="assets/guardian_"+k+".png" for n in names),k

@@ -1,7 +1,7 @@
 name: Validar Imperi Oblidat (sense publicar)
 on:
   push:
-    branches: ['dev/imperi-oblidat']
+    branches: ['dev/imperi-oblidat', 'dev/bee-visuals']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,7 @@ jobs:
           python .github/install_approved_bosses.py
           python .github/test_empire.py
           python .github/test_empire_bees.py
+          python .github/test_bee_art.py
           python .github/test_empire_world.py
           python .github/test_empire_phase56.py
           python .github/test_empire_finale.py
@@ -30,4 +31,6 @@ jobs:
         if: always()
         with:
           name: captures-formicaria
-          path: /tmp/battlebees-empire
+          path: |
+            /tmp/battlebees-empire
+            /tmp/battlebees-evolution-preview
