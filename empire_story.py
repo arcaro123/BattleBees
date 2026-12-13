@@ -499,6 +499,13 @@ SCENES.extend([
       ["Meruem","Acabem amb la corrupció i recuperem les galeries.","End the corruption and reclaim the galleries."]],
      [["Meruem","El segell torna a brillar. Formicària té un futur.","The seal shines again. Formicaria has a future."],
       ["Ariadna","Ara comença la reconstrucció.","Now the rebuilding begins."]]],
+ [54,[["Arxivera","El Segell ha revelat una xarxa d'arrels que encara conserva l'energia de l'Origen.","The Seal revealed a network of roots still holding the Origin's energy."],
+      ["Ariadna","Avancem amb cura. Els polsos de les arrels ens dificultaran el pas.","Move carefully. The root pulses will slow our advance."]],
+     [["Meruem","El camí cap al Nucli Etern és obert.","The path to the Eternal Core is open."]]],
+ [55,[["Arxivera","El Nucli Etern és l'última font de corrupció. Hem d'alliberar la colònia de la seva influència.","The Eternal Core is the last source of corruption. We must free the colony from its influence."],
+      ["Meruem","Avui Formicària recupera el seu futur.","Today Formicaria reclaims its future."]],
+     [["Ariadna","Les galeries tornen a estar en calma.","The galleries are peaceful again."],
+      ["Meruem","Ara podem reconstruir el nostre imperi.","Now we can rebuild our empire."]]],
 ])
 BY_LEVEL = {num: (before,after) for num,before,after in SCENES}
 SPEAKERS = {"Flor":"Flor","Melissa":"Melissa","Exploradora":"Scout","Ariadna":"Ariadna","Arxivera":"Archivist","Reina de Formicària":"Queen of Formicaria","Origen":"Origin","Meruem":"Meruem"}
