@@ -1,14 +1,14 @@
 """Native textured campaign environments and living anthill assets."""
 from pathlib import Path
 import math,random
-from PIL import Image
+from PIL import Image,ImageDraw
 from evolution_render import source
 from empire_world_visual import unpack,tint,fit
 
 MAPS={
 41:("meadow","base_anthill",(154,130,81),.14),
 42:("meadow","base_hive",(159,120,67),.23),
-43:("ruins","base_tower",(172,108,76),.22),
+43:("cave","base_tower",(172,108,76),.22),
 44:("lair","base_obelisk",(157,91,105),.24),
 45:("lair","base_cursed",(183,94,166),.32),
 46:("cave","base_crystal",(131,91,167),.35),
@@ -16,6 +16,11 @@ MAPS={
 48:("ruins","base_obelisk",(144,101,198),.36),
 49:("cave","base_crystal",(139,143,214),.34),
 50:("lair","base_cursed",(173,75,185),.48),
+51:("cave","base_obelisk",(189,143,80),.36),
+52:("cave","base_crystal",(86,162,183),.42),
+53:("ruins","base_tower",(156,148,120),.35),
+54:("cave","base_swamp",(91,157,99),.38),
+55:("lair","base_cursed",(173,117,185),.42),
 }
 ROOMS=("fungus","mine","armory","training")
 def map_art(n,lv):
@@ -25,7 +30,7 @@ def map_art(n,lv):
     def layer(suffix):
         key="bg_"+family+"_"+suffix
         if key in orig:add(tint(unpack(orig[key]),col,weight))
-    layer("sky")
+    layer("sky");layer("mid")
     C=n["Canvas"];pp=n["pp"];ep=n["ep"];crystal=n["crystal"]
     c=C(1000,440)
     def arch(x,y,w,h,ornate=False):
@@ -46,10 +51,10 @@ def map_art(n,lv):
             for x in (100,360,660,890):c.line([(x,230),(x,320)],(102,74,45),5);ep(c,x,226,6,9,(224,152,69),gloss=True,seed=x)
     elif lv<=45:
         if lv==43:
-            for x in (40,230,420,610,800):arch(x,85,155,285,True)
+            for x in (40,420,800):arch(x,110,155,230,True)
         elif lv==44:
-            for x in (100,400,700):arch(x,58,200,312,True)
-            for x in (235,530,830):n["column"](c,x,367,205,20,False,x)
+            for x in (100,700):arch(x,90,200,262,True)
+            for x in (235,830):n["column"](c,x,350,185,20,False,x)
         else:
             arch(300,30,400,340,True)
             for x in (140,840):n["column"](c,x,373,255,28,False,x);crystal(c,x,170,58,18,0,(196,88,162),x)
@@ -65,18 +70,49 @@ def map_art(n,lv):
                 xx,yy=points[j];dx=rng.choice((-1,1))*rng.randint(15,48)
                 c.line([(xx,yy),(xx+dx*.6,yy+22),(xx+dx,yy+48)],(79,48,57),3)
                 c.line([(xx,yy),(xx+dx*.6,yy+22),(xx+dx,yy+48)],tuple(int(v*.5) for v in col),1)
-        if lv in (48,49,50):
-            arch(320,35,360,335,True)
+        if lv in (48,49,50,53,55):
+            arch(365,70,270,290,True)
             for x in (150,830):
-                n["column"](c,x,367,235,20,False,x);crystal(c,x,270,90,22,0,col,x)
+                n["column"](c,x,350,200,20,False,x);crystal(c,x,285,65,18,0,col,x)
         else:
             for x in (115,365,635,895):
                 crystal(c,x,292,70+rng.randrange(35),20,0,col,x)
-        if lv==50:
-            ep(c,500,164,45,65,(79,35,100),gloss=True,seed=50)
-            for j in range(3):c.line([(475+j*18,117),(494+j*6,156),(470+j*20,201)],(225,123,218),2)
+        if lv in (50,55):
+            ep(c,500,164,35,48,(79,35,100),gloss=True,seed=lv)
+            for j in range(3):c.line([(481+j*13,132),(494+j*5,156),(480+j*15,195)],(225,123,218),2)
     add(n["up"](c.result()))
-    layer("mid");layer("ground");layer("fg")
+    if lv>=43:
+        # Distinct underground cross-section: layered rock, recessed cave mouth,
+        # organic ceiling and a continuous solid floor at the combat baseline.
+        overlay=Image.new("RGBA",(540,270),(0,0,0,0));d=ImageDraw.Draw(overlay)
+        basec=tuple(int(v*.28) for v in col);rim=tuple(int(v*.48) for v in col)
+        ceiling=[(0,0),(540,0),(540,33)]
+        ceiling.extend((x,18+rng.randrange(5,25)+int(6*math.sin(x/35))) for x in range(540,-1,-12))
+        ceiling.append((0,0));d.polygon(ceiling,fill=basec+(255,))
+        for x in range(4,540,37):
+            h=rng.randrange(10,31);d.polygon([(x-8,20),(x+9,20),(x+2,20+h)],fill=rim+(255,))
+        for i in range(240):
+            x=rng.randrange(540);y=rng.randrange(0,23)
+            d.line((x,y,x+rng.randrange(1,5),y),fill=rim+(255,))
+        # Side walls frame the scene without covering the army lanes.
+        for x in (0,540):
+            inward=1 if x==0 else -1
+            d.polygon([(x,0),(x+inward*24,0),(x+inward*13,60),(x+inward*25,113),(x+inward*12,194),(x,194)],fill=basec+(255,))
+        floor=194
+        d.rectangle((0,floor,540,270),fill=basec+(255,))
+        d.rectangle((0,floor,540,floor+3),fill=rim+(255,))
+        for y in range(floor+12,270,13):
+            pts=[(x,y+int(2*math.sin(x/24+y))) for x in range(0,550,9)]
+            d.line(pts,fill=rim+(255,),width=1)
+        for i in range(340):
+            x=rng.randrange(540);y=rng.randrange(floor+5,270)
+            d.line((x,y,x+rng.randrange(1,5),y),fill=tuple(min(255,v+rng.randrange(7,22)) for v in basec)+(255,))
+        for i in range(25):
+            x=rng.randrange(10,530);y=rng.randrange(floor+13,250);w=rng.randrange(3,10)
+            d.polygon([(x-w,y),(x-w//2,y-3),(x+w//2,y-3),(x+w,y),(x+w//2,y+2),(x-w//2,y+2)],fill=rim+(255,))
+        canvas.alpha_composite(overlay.resize((1080,540),Image.Resampling.NEAREST))
+    else:
+        layer("ground");layer("fg")
     basekey=base if base in orig else "base_anthill"
     return canvas.convert("RGB"),fit(tint(unpack(orig[basekey]),col,.3),(170,213))
 
@@ -167,4 +203,4 @@ def bake(n,root):
         for kind in ("soil","crystal","royal"):
             for cracks in range(4):egg_art(n,kind,cracks).save(out/f"egg-{kind}-{cracks}.png",optimize=True)
     finally:n.update(prev)
-    print("Baked ten original-texture ant campaign maps, 24 chamber states, five anthill exteriors.")
+    print("Baked fifteen original-texture ant campaign maps, 24 chamber states, five anthill exteriors.")
