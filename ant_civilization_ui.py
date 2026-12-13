@@ -98,7 +98,7 @@ def draw(g,n,E):
         else:g.say(l("Acció no disponible","Action unavailable"))
     def tab(k):g.civil_tab=k;g.civil_page=0
     def select(k):g.civil_selected=k;g.civil_inspected=None
-    def layer(k):g.civil_layer=k;g.civil_page=0;select("inspect")
+    def set_layer(k):g.civil_layer=k;g.civil_page=0;select("inspect")
     def inspect(x,y):
         g.civil_inspected=(x,y);g.civil_selected="inspect"
     def cell(x,y):
@@ -198,8 +198,8 @@ def draw(g,n,E):
     mode=getattr(g,"civil_tab","build");pg=getattr(g,"civil_page",0)
     if mode=="build":
         selected_layer=getattr(g,"civil_layer","all")
-        for i,(k,ca,en) in enumerate((("all","Tot","All"),("surface","Exterior","Surface"),("under","Subsol","Below"))):
-            btn((780+i*94,138,90,25),ca,en,lambda k=k:layer(k),True,selected_layer==k)
+        for i,(k,ca,en) in enumerate((("all","Tot","All"),("surface","Exterior","Surface"),("under","Subsòl","Below"))):
+            btn((780+i*94,138,90,25),ca,en,lambda k=k:set_layer(k),True,selected_layer==k)
         kinds=(["dig"] if selected_layer!="surface" else [])+C.building_catalog(selected_layer)+["remove"]
         pages=(len(kinds)+3)//4;pg=max(0,min(pages-1,pg));g.civil_page=pg
         for i,k in enumerate(kinds[pg*4:pg*4+4]):
