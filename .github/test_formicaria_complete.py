@@ -8,6 +8,16 @@ pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_
 g=B.Game(headless=True);g.sv["progress"]=40;g._go("base");assert E.enter(g)
 p=E.profile(g);bee=copy.deepcopy({k:v for k,v in g.sv.items() if k!="empire"})
 out=Path("/tmp/formicaria-complete");out.mkdir(exist_ok=True)
+# Visual scale changes must not affect unit physics or combat reach.
+for key,side,radius,factor in (("worker",0,15,1.35),("leafcutter",0,20,1.30),("guard",0,21,1.25),("queen",0,30,1.25),("corrupt_worker",1,16,1.35)):
+    u=A.Unit(key,side,300,100,100,10,40,20,1,radius)
+    old=(u.radius,u.rng,u.hp,u.atk,u.speed)
+    assert A.unit_visual_scale(u)==factor and A.unit_visual_scale(u,True)==1.15
+    source=pygame.Surface((40,20),pygame.SRCALPHA)
+    im=A.magnify_sprite(source,factor)
+    assert im.get_size()==(round(40*factor),round(20*factor))
+    assert A.magnify_sprite(source,factor) is im
+    assert (u.radius,u.rng,u.hp,u.atk,u.speed)==old
 assert not A.begin_survival(g,E)
 assert P.open_eggs(p,"royal")==[] and not P.evolve(p,"worker")
 assert P.gift(p,"2026-01-01") and not P.gift(p,"2026-01-01")
