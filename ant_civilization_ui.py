@@ -17,7 +17,7 @@ def open_mode(g,E):
     p=E.profile(g)
     if p["progress"]<5:return False
     if not isinstance(p.get("civilization"),dict):p["civilization"]=C.defaults();g.save()
-    g.civil_tab="build";g.civil_page=0;g.civil_selected="dig";g.civil_notice=0.;g.civil_save=0.;g.civil_paused=False;g._go("ant_civilization")
+    g.civil_tab="build";g.civil_page=0;g.civil_selected="dig";g.civil_layer="all";g.civil_inspected=None;g.civil_notice=0.;g.civil_save=0.;g.civil_paused=False;g._go("ant_civilization")
     return True
 def tick(g,dt,E):
     p=E.profile(g)
@@ -97,17 +97,20 @@ def draw(g,n,E):
         if fn(d,*a):g.save()
         else:g.say(l("Acció no disponible","Action unavailable"))
     def tab(k):g.civil_tab=k;g.civil_page=0
-    def select(k):g.civil_selected=k
+    def select(k):g.civil_selected=k;g.civil_inspected=None
+    def set_layer(k):g.civil_layer=k;g.civil_page=0;select("inspect")
+    def inspect(x,y):
+        g.civil_inspected=(x,y);g.civil_selected="inspect"
     def cell(x,y):
         kind=getattr(g,"civil_selected","farm")
         occupied=d["tiles"].get(C.key(x,y))
-        if kind=="remove":act(C.remove,x,y)
+        if kind=="inspect":inspect(x,y)
+        elif kind=="remove":act(C.remove,x,y)
         elif kind=="dig":
             if not occupied:act(C.excavate,x,y)
+            else:inspect(x,y)
         elif occupied and C.can_build(d,x,y,kind):act(C.build,x,y,kind)
-        elif occupied:
-            if occupied in C.BUILDINGS:g.say(l(*C.BUILDINGS[occupied][-2:]))
-            else:g.say(l("Entrada del formiguer","Anthill entrance") if occupied=="entrance" else l("Cambra reial","Royal chamber"))
+        elif occupied:inspect(x,y)
         elif y>=3:g.say(l("Excava la terra abans de construir-hi","Excavate the soil before building"))
         else:act(C.build,x,y,kind)
     s.fill((18,24,25));panel(pygame.Rect(8,7,1064,76))
@@ -132,6 +135,7 @@ def draw(g,n,E):
             if getattr(g,"civil_tab","build")=="build":
                 chosen=getattr(g,"civil_selected","dig")
                 valid=C.can_dig(d,x,y) if chosen=="dig" else C.can_build(d,x,y,chosen)
+                if getattr(g,"civil_inspected",None)==(x,y):pygame.draw.rect(s,GOLD,r.inflate(-2,-2),2)
                 if valid:
                     col=(225,185,112) if chosen=="dig" and C.terrain(x,y)=="rock" else (160,206,137)
                     for ax,ay in ((r.left+2,r.top+2),(r.right-3,r.top+2),(r.left+2,r.bottom-3),(r.right-3,r.bottom-3)):
@@ -193,19 +197,44 @@ def draw(g,n,E):
     for j,(k,ca,en) in enumerate(tabs):btn((780+j*71,102,69,30),ca,en,lambda k=k:tab(k),True,getattr(g,"civil_tab","build")==k)
     mode=getattr(g,"civil_tab","build");pg=getattr(g,"civil_page",0)
     if mode=="build":
-        kinds=["dig"]+[k for k in C.BUILDINGS if k!="tunnel"]+["remove"];pages=(len(kinds)+5)//6;pg=max(0,min(pages-1,pg));g.civil_page=pg
-        for i,k in enumerate(kinds[pg*6:pg*6+6]):
-            y=143+i*49;active=getattr(g,"civil_selected","farm")==k
+        selected_layer=getattr(g,"civil_layer","all")
+        for i,(k,ca,en) in enumerate((("all","Tot","All"),("surface","Exterior","Surface"),("under","Subsòl","Below"))):
+            btn((780+i*94,138,90,25),ca,en,lambda k=k:set_layer(k),True,selected_layer==k)
+        kinds=(["dig"] if selected_layer!="surface" else [])+C.building_catalog(selected_layer)+["remove"]
+        pages=(len(kinds)+3)//4;pg=max(0,min(pages-1,pg));g.civil_page=pg
+        for i,k in enumerate(kinds[pg*4:pg*4+4]):
+            y=171+i*43;active=getattr(g,"civil_selected","farm")==k
             if k=="dig":ca,en="Excava terra i roca","Excavate soil and rock";sub=l("Terra: 2 A · roca: 5 A","Soil: 2 F · rock: 5 F");ok=True
             elif k=="remove":ca,en="Retira estructura","Remove structure";sub=l("Conserva la galeria","Keeps excavated gallery");ok=True
             else:
                 food,stone,tier,layer,_,ca,en=C.BUILDINGS[k];sub=f"{food} A · {stone} M";ok=d["tier"]>=tier
                 if k=="embassy" and ok:sub=l("Reforma exterior · ","Surface rebuild · ")+sub
                 if not ok:sub=l("Era","Era")+f" {tier+1}"
-            btn((785,y,270,28),ca,en,lambda k=k:select(k),ok,active);label(sub,793,y+30,260,S,MUTED)
-        btn((785,442,56,31),"<","<",lambda:setattr(g,"civil_page",pg-1),pg>0)
-        label(f"{pg+1}/{pages}",895,451,70)
-        btn((999,442,56,31),">",">",lambda:setattr(g,"civil_page",pg+1),pg+1<pages)
+            btn((785,y,270,25),ca,en,lambda k=k:select(k),ok,active);label(sub,793,y+26,260,S,MUTED)
+        pygame.draw.line(s,EDGE,(784,347),(1058,347))
+        selected=getattr(g,"civil_selected","dig");pos=getattr(g,"civil_inspected",None)
+        current=d["tiles"].get(C.key(*pos)) if selected=="inspect" and pos else selected
+        if current in C.BUILDING_INFO:
+            name=l(*C.BUILDINGS[current][-2:]) if current in C.BUILDINGS else l("Cambra reial","Royal chamber") if current=="core" else l("Entrada","Entrance")
+            label(name,790,352,260,F,GOLD)
+            info=l(*C.BUILDING_INFO[current]);lines=n["wrap_text"](info,S,258)
+            for i,line in enumerate(lines[:3]):label(line,790,377+15*i,265,S,TEXT)
+            if current in C.BUILDINGS:
+                where=C.BUILDINGS[current][3]
+                label(l("Exterior i subsòl","Surface and below") if where=="both" else l("Només exterior","Surface only") if where=="surface" else l("Només subsòl","Below only"),790,423,265,S,MUTED)
+        elif selected=="dig":
+            label(l("Excavació","Excavation"),790,352,260,F,GOLD)
+            label(l("Retira terra o roca per obrir galeries.","Clear soil or rock to open tunnels."),790,380,265,S)
+        elif selected=="remove":
+            label(l("Retira l'estructura","Remove structure"),790,352,260,F,GOLD)
+            label(l("Recupera una part dels materials.","Recover part of the materials."),790,380,265,S)
+        else:
+            label(l("Consulta una sala","Inspect a room"),790,352,260,F,GOLD)
+            label(l("Clica un edifici o una cambra.","Click a building or room."),790,380,265,S)
+        btn((785,442,45,31),"<","<",lambda:setattr(g,"civil_page",pg-1),pg>0)
+        label(f"{pg+1}/{pages}",841,451,55)
+        btn((895,442,104,31),"Consulta","Inspect",lambda:select("inspect"),True,selected=="inspect")
+        btn((1009,442,46,31),">",">",lambda:setattr(g,"civil_page",pg+1),pg+1<pages)
     elif mode=="people":
         label(l("Distribució del treball","Work allocation"),788,143,270,F,GOLD)
         for i,k in enumerate(C.ROLES):

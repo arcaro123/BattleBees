@@ -1,7 +1,7 @@
 name: BattleAnts civilization validation
 on:
   push:
-    branches: [battleants-civilization-20261213]
+    branches: [battleants-surface-buildings-20261213]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
       - run: pip install pygame-ce pillow
       - run: python .github/bake_evolutions.py
       - run: python .github/install_approved_bosses.py
-      - run: python -m py_compile ant_civilization.py ant_civilization_ui.py ant_battle.py ant_ui.py ant_progression.py empire_expansion.py main.py
+      - run: python -m py_compile ant_civilization_art.py ant_civilization.py ant_civilization_ui.py ant_battle.py ant_ui.py ant_progression.py empire_expansion.py main.py
       - run: python .github/test_ant_civilization.py
       - uses: actions/upload-artifact@v4
         if: always()
