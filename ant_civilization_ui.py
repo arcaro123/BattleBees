@@ -2,6 +2,7 @@
 import math, random
 import pygame
 import ant_civilization as C
+from ant_civilization import unlocked
 import ant_civilization_art as ART
 import empire_world
 
@@ -15,14 +16,14 @@ COLORS={"farm":(113,169,112),"store":(190,150,83),"nursery":(214,183,130),"works
 def L(g,ca,en):return en if g.sv["opts"].get("language")=="en" else ca
 def open_mode(g,E):
     p=E.profile(g)
-    if p["progress"]<5:return False
+    if not unlocked(p):return False
     if not isinstance(p.get("civilization"),dict):p["civilization"]=C.defaults();g.save()
     g.civil_tab="build";g.civil_page=0;g.civil_selected="dig";g.civil_layer="all";g.civil_inspected=None;g.civil_notice=0.;g.civil_save=0.;g.civil_paused=False;g._go("ant_civilization")
     return True
 def tick(g,dt,E):
     p=E.profile(g)
     d=p.get("civilization")
-    if p["progress"]<5 or not isinstance(d,dict):return
+    if not unlocked(p) or not isinstance(d,dict):return
     if g.state!="ant_civilization":return
     if not getattr(g,"civil_paused",False):
         before=(d["wins"],d["raids"],d["ending"],d["population"],d["integrity"])
@@ -87,7 +88,7 @@ def ant_icon(s,g,a,x,y,small=False):
     s.blit(im,im.get_rect(center=(x,y)))
 def draw(g,n,E):
     p=E.profile(g);d=p.get("civilization")
-    if not isinstance(d,dict) or p["progress"]<5:g._go("ant_base");return True
+    if not isinstance(d,dict) or not unlocked(p):g._go("ant_base");return True
     s=n["screen"];F=n["FONT"];M=n["FONT_M"];S=n["FONT_S"];tf=n["txt_fit"];txt=n["txt"]
     l=lambda ca,en:L(g,ca,en)
     def label(t,x,y,w=270,font=S,color=TEXT):tf(str(t),x,y,w,(font,S),color,shadow=False)
