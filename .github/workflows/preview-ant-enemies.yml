@@ -1,0 +1,70 @@
+name: BattleAnts exclusive enemy art validation
+on:
+  push:
+    branches: [battleants-enemy-art-20261213]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pygame-ce pillow
+      - name: Validate isolated enemy sprites
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          python - <<'PY'
+          import pygame,ant_enemy_art as art,ant_battle as A
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          pygame.init()
+          assert set(art.DESIGNS)==set(A.ENEMIES)
+          out=Path("enemy-preview");out.mkdir()
+          keys=list(art.DESIGNS)
+          for page in range(2):
+              sheet=Image.new("RGB",(960,440),(39,34,32))
+              d=ImageDraw.Draw(sheet)
+              for i,key in enumerate(keys[page*8:page*8+8]):
+                  fs=[art.frame(key,k) for k in range(15)]
+                  assert all(f.get_bounding_rect().width>0 for f in fs)
+                  assert len({pygame.image.tobytes(f,"RGBA") for f in fs})>=8
+                  assert A.surface({"IMG":{}},key,0) is fs[0]
+                  assert art.boss_frame(key,6,3).get_width()==230
+                  im=Image.frombytes("RGBA",fs[0].get_size(),pygame.image.tobytes(fs[0],"RGBA"))
+                  # Show the exact native surface, scaled with nearest-neighbor.
+                  im=im.crop(im.getbbox());ratio=min(218/im.width,166/im.height)
+                  im=im.resize((int(im.width*ratio),int(im.height*ratio)),Image.Resampling.NEAREST)
+                  x=(i%4)*240;y=(i//4)*220
+                  sheet.paste(im,(x+(240-im.width)//2,y+183-im.height),im)
+                  d.text((x+12,y+194),key,fill=(245,224,190))
+                  frames=[Image.frombytes("RGBA",f.get_size(),pygame.image.tobytes(f,"RGBA")) for f in fs]
+                  frames[0].save(out/(key+".gif"),save_all=True,append_images=frames[1:6],duration=115,loop=0,disposal=2)
+              sheet.save(out/f"enemies-{page+1}.png")
+          print("14 isolated enemy designs and 210 poses validated.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: battleants-enemy-preview
+          path: enemy-preview/
+  in-game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pygame-ce pillow
+      - run: python .github/bake_evolutions.py
+      - run: python .github/install_approved_bosses.py
+      - run: python .github/test_formicaria_complete.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: battleants-enemy-game-captures
+          path: /tmp/formicaria-complete/*.png
