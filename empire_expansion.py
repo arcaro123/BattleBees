@@ -71,7 +71,7 @@ def normalize(sv):
             p=data["ants"]
             for key in ("food","crystals","progress"):
                 v=a.get(key)
-                if isinstance(v,int) and v>=0:p[key]=min(13,v) if key=="progress" else v
+                if isinstance(v,int) and v>=0:p[key]=min(15,v) if key=="progress" else v
             if isinstance(a.get("owned"),dict):
                 p["owned"].update({k:min(15,v) for k,v in a["owned"].items() if k in ANTS and isinstance(v,int) and v>0})
             if isinstance(a.get("deck"),list):
