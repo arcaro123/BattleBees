@@ -517,6 +517,27 @@ def surface(n,key,i):
         im.fill((153,111,208,255),special_flags=pygame.BLEND_RGBA_MULT)
         _CACHE[cachekey]=im
     return _CACHE[cachekey]
+# Rendering-only magnification. Keep the physics radius, reach and speed unchanged.
+_VISUAL_SCALE_CACHE={}
+def unit_visual_scale(u,boss=False):
+    if boss:return 1.15
+    if u.side==1:return 1.35
+    if P.RARITY.get(u.key)=="legend" or u.key in ("guard","shield","carpenter","mason","obsidian"):return 1.25
+    return 1.35 if u.radius<=17 else 1.30
+
+def magnify_sprite(im,factor):
+    # Nearest-neighbor scaling preserves hard pixel edges. Bounded cache avoids
+    # repeated transformations during accelerated battles.
+    w,h=im.get_size()
+    size=(max(1,round(w*factor)),max(1,round(h*factor)))
+    key=(id(im),size)
+    entry=_VISUAL_SCALE_CACHE.get(key)
+    if entry is not None and entry[0] is im:return entry[1]
+    result=pygame.transform.scale(im,size)
+    if len(_VISUAL_SCALE_CACHE)>=2048:_VISUAL_SCALE_CACHE.clear()
+    _VISUAL_SCALE_CACHE[key]=(im,result)
+    return result
+
 def draw(g,n,empire):
     screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];F=n["FONT"];S=n["FONT_S"];M=n["FONT_M"];B=n["FONT_B"]
     L=lambda ca,en:en if g.sv["opts"].get("language")=="en" else ca
@@ -552,8 +573,8 @@ def draw(g,n,empire):
         r=img.get_rect(midbottom=(x,FLOOR+28));screen.blit(img,r)
         if x==RIGHT and b.survival:
             txt(L("Caps","Bosses")+f": {b.survival_bosses}",x,r.top-16,S,fg,center=True);continue
-        bar(x-45,r.top-16,90,10,hp/mx,col)
-        txt(f"{int(hp)}/{int(mx)}",x,r.top-29,S,fg,center=True)
+        bar(x-54,r.top-18,108,12,hp/mx,col)
+        txt(f"{int(hp)}/{int(mx)}",x,r.top-31,S,fg,center=True)
     for u in sorted(b.units,key=lambda a:a.lane):
         i=int(g.anim*10)%6 if u.moving else 7 if u.cd>u.interval*.90 else 6 if u.cd>u.interval*.75 else 0
         im=empire_world.menu_ant(u.key,b.evo.get(u.key,False),b.mut.get(u.key))[i] if u.side==0 and u.key in SPECS else surface(n,u.key,i)
@@ -561,17 +582,18 @@ def draw(g,n,empire):
             if b.survival and u.key=="root_sentinel":im=n["fit"](im,125,110)
             else:im=finale.boss_frame(u.key,i,b.boss_phase,im)
         if u is not b.boss:
-            # Same visual scale as the bee units; keep the two armies readable.
+            # Start from the old presentation size; magnify only the sprite.
             size=max(32,min(100,int(u.radius*2.7)))
             im=n["fit"](im,size,int(size*.76))
+        im=magnify_sprite(im,unit_visual_scale(u,u is b.boss))
         y=FLOOR+u.lane*8
         if u.flash>0:
             im=im.copy();im.fill((65,45,65,0),special_flags=pygame.BLEND_RGBA_ADD)
         sh=n["shadow_img"](max(18,im.get_width()//2));screen.blit(sh,sh.get_rect(center=(int(u.x),y-2)))
         screen.blit(im,im.get_rect(midbottom=(int(u.x),y)))
-        if u.hp<u.maxhp:bar(int(u.x)-18,y-im.get_height()-8,36,4,u.hp/u.maxhp,(103,190,124) if u.side==0 else (193,99,153))
-        if u.mark>0:pygame.draw.circle(screen,(249,192,87),(int(u.x),y-im.get_height()-15),4)
-        if u.buff>0:pygame.draw.circle(screen,(129,214,129),(int(u.x)+10,y-im.get_height()-15),4,2)
+        if u.hp<u.maxhp:bar(int(u.x)-22,y-im.get_height()-9,44,5,u.hp/u.maxhp,(103,190,124) if u.side==0 else (193,99,153))
+        if u.mark>0:pygame.draw.circle(screen,(249,192,87),(int(u.x),y-im.get_height()-17),4)
+        if u.buff>0:pygame.draw.circle(screen,(129,214,129),(int(u.x)+12,y-im.get_height()-17),4,2)
         if u.slow>0:pygame.draw.ellipse(screen,(106,172,196),(int(u.x)-18,y-5,36,9),1)
     for x,l,t,side in b.effects:pygame.draw.circle(screen,(238,199,111) if side==0 else (183,119,220),(int(x),FLOOR+l*8-20),max(2,int(14*t/.22)),2)
     for kind,x,l,target,t in b.visuals:
