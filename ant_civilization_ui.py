@@ -2,6 +2,7 @@
 import math, random
 import pygame
 import ant_civilization as C
+import ant_civilization_art as ART
 import empire_world
 
 GOLD=(230,192,116);TEXT=(240,231,211);MUTED=(166,174,160)
@@ -9,14 +10,14 @@ PANEL=(31,38,38);EDGE=(82,97,82);GREEN=(127,196,141)
 X,Y,CW,CH=12,96,47,37
 CACHE={}
 ROLE_NAMES={"gather":("Recol·lectores","Gatherers"),"builder":("Constructores","Builders"),"scholar":("Erudites","Scholars"),"guard":("Guardianes","Guards")}
-EVENTS={"birth":("Nova formiga","New ant"),"win":("Colònia protegida","Colony protected"),"loss":("Retirada temporal","Temporary setback"),"hatch":("Nova híbrida","New hybrid"),"tier":("Nova era","New era"),"contact":("Contacte establert","Contact established"),"peace":("Pau reconeguda","Peace recognized"),"repair":("Refugi restaurat","Shelter restored"),"build":("Construcció acabada","Construction complete")}
+EVENTS={"birth":("Nova formiga","New ant"),"win":("Colònia protegida","Colony protected"),"loss":("Retirada temporal","Temporary setback"),"hatch":("Nova híbrida","New hybrid"),"tier":("Nova era","New era"),"contact":("Contacte establert","Contact established"),"peace":("Pau reconeguda","Peace recognized"),"repair":("Refugi restaurat","Shelter restored"),"build":("Construcció acabada","Construction complete"),"dig":("Excavant","Excavating"),"excavated":("Galeria oberta","Gallery cleared")}
 COLORS={"farm":(113,169,112),"store":(190,150,83),"nursery":(214,183,130),"workshop":(155,132,110),"watch":(115,155,167),"lab":(126,185,194),"archive":(172,145,192),"garden":(126,184,100),"genetics":(197,134,178),"school":(195,180,118),"embassy":(225,192,112),"core":(215,166,83),"entrance":(177,130,86),"tunnel":(156,109,71)}
 def L(g,ca,en):return en if g.sv["opts"].get("language")=="en" else ca
 def open_mode(g,E):
     p=E.profile(g)
     if p["progress"]<5:return False
     if not isinstance(p.get("civilization"),dict):p["civilization"]=C.defaults();g.save()
-    g.civil_tab="build";g.civil_page=0;g.civil_selected="farm";g.civil_notice=0.;g.civil_save=0.;g.civil_paused=False;g._go("ant_civilization")
+    g.civil_tab="build";g.civil_page=0;g.civil_selected="dig";g.civil_notice=0.;g.civil_save=0.;g.civil_paused=False;g._go("ant_civilization")
     return True
 def tick(g,dt,E):
     p=E.profile(g)
@@ -32,90 +33,6 @@ def tick(g,dt,E):
             g.save();g.civil_save=0.
 def close(g):
     g.save();g._go("ant_base")
-def bg(tier):
-    if tier in CACHE:return CACHE[tier]
-    s=pygame.Surface((CW*C.W,CH*C.H));r=random.Random(741)
-    for y in range(CH*C.H):
-        if y<CH*2:
-            q=y/(CH*2);col=(int(100+56*q),int(147+33*q),int(155+17*q))
-        elif y<CH*3:col=(81,105,66) if y<CH*2+10 else (84,61,44)
-        else:
-            q=(y-CH*3)/(CH*6);col=(int(78-39*q),int(57-26*q),int(43-14*q))
-        pygame.draw.line(s,col,(0,y),(s.get_width(),y))
-    for j in range(7):
-        x=j*121-15;pygame.draw.polygon(s,(115,148,133),[(x,CH*2),(x+50,20+j%3*9),(x+117,CH*2)])
-        pygame.draw.polygon(s,(87,119,98),[(x-24,CH*2),(x+30,42+j%3*6),(x+89,CH*2)])
-    for j in range(5):
-        x=30+j*165;y=14+j%2*13
-        for dx,dy,w in ((0,6,36),(9,0,45),(34,8,31)):
-            pygame.draw.rect(s,(206,222,210),(x+dx,y+dy,w,8),border_radius=3)
-    for j in range(1900):
-        x=r.randrange(s.get_width());y=r.randrange(CH*2,s.get_height());v=r.choice((-12,9,16))
-        col=s.get_at((x,y));pygame.draw.rect(s,tuple(max(0,min(255,col[i]+v)) for i in range(3)),(x,y,r.choice((2,3,5)),2))
-    for j in range(35):
-        x=r.randrange(8,s.get_width()-8);y=r.randrange(CH*3+5,s.get_height()-5)
-        pygame.draw.ellipse(s,(66,54,46),(x,y,9,5));pygame.draw.line(s,(114,91,67),(x+2,y),(x+6,y),1)
-    for x in range(0,s.get_width(),7):
-        pygame.draw.line(s,(128,151,87),(x,CH*2+2),(x+r.randrange(-2,3),CH*2-r.randrange(3,10)),2)
-    for y in range(3,C.H):
-        if y>4+tier:
-            pygame.draw.rect(s,(25,29,30),(0,y*CH,s.get_width(),CH))
-            for x in range(0,s.get_width(),12):pygame.draw.line(s,(36,40,39),(x,y*CH),(x+14,y*CH+CH),1)
-    CACHE[tier]=s;return s
-def draw_building(s,r,kind):
-    c=COLORS[kind];x,y=r.center
-    if kind=="tunnel":return
-    if r.y==Y+2*CH and kind!="entrance":
-        if kind in ("farm","garden"):
-            pygame.draw.ellipse(s,(53,63,38),(x-20,y+4,40,12))
-            for dx in (-13,0,13):
-                pygame.draw.line(s,(163,128,82),(x+dx,y+9),(x+dx,y-9),3)
-                pygame.draw.ellipse(s,c,(x+dx-7,y-12,14,9))
-                pygame.draw.line(s,(188,209,132),(x+dx-4,y-8),(x+dx+2,y-9),1)
-        elif kind=="watch":
-            pygame.draw.rect(s,(49,63,61),(x-12,y-11,24,27))
-            pygame.draw.rect(s,c,(x-11,y-10,22,25),1)
-            for dx in (-11,-1,9):pygame.draw.rect(s,c,(x+dx-2,y-16,6,6))
-            pygame.draw.rect(s,(29,35,34),(x-3,y-5,6,11))
-        elif kind=="embassy":
-            pygame.draw.polygon(s,(67,53,35),[(x-22,y-5),(x,y-18),(x+22,y-5)])
-            pygame.draw.line(s,GOLD,(x-21,y-5),(x+21,y-5),2)
-            for dx in (-12,0,12):pygame.draw.rect(s,c,(x+dx-2,y-3,5,17))
-            pygame.draw.rect(s,(94,70,43),(x-20,y+14,40,3))
-        else:
-            pygame.draw.rect(s,(79,59,44),(x-17,y-5,34,18))
-            pygame.draw.rect(s,c,(x-15,y-4,30,15),1)
-            pygame.draw.polygon(s,(43,47,37),[(x-21,y-4),(x,y-16),(x+21,y-4)])
-            pygame.draw.line(s,c,(x-20,y-5),(x,y-15),2)
-            for dx in (-9,6):pygame.draw.rect(s,c,(x+dx,y+1,7,10))
-            if kind=="workshop":pygame.draw.rect(s,(94,89,72),(x+10,y-18,6,12))
-        return
-    if kind=="entrance":
-        pygame.draw.ellipse(s,(135,94,58),(x-18,y-10,36,24))
-        pygame.draw.ellipse(s,(39,28,25),(x-10,y-4,20,16));return
-    pygame.draw.rect(s,(32,30,27),r.inflate(-8,-8),border_radius=7)
-    pygame.draw.rect(s,c,r.inflate(-10,-10),1,border_radius=7)
-    if kind in ("farm","garden"):
-        for dx,dy in ((-9,3),(4,-4),(10,5)):
-            pygame.draw.line(s,(180,157,111),(x+dx,y+dy),(x+dx,y+dy+7),2)
-            pygame.draw.ellipse(s,c,(x+dx-5,y+dy-5,10,6))
-    elif kind=="nursery":
-        for dx in (-9,0,9):pygame.draw.ellipse(s,c,(x+dx-3,y-7,7,13))
-    elif kind in ("lab","genetics"):
-        for dx in (-7,6):
-            pygame.draw.polygon(s,c,[(x+dx,y-10),(x+dx+5,y-1),(x+dx,y+9),(x+dx-5,y-1)])
-            pygame.draw.line(s,(224,231,216),(x+dx,y-6),(x+dx,y+4),1)
-    elif kind=="watch":
-        pygame.draw.polygon(s,c,[(x-10,y-8),(x+10,y-8),(x+8,y+5),(x,y+11),(x-8,y+5)],2)
-        pygame.draw.line(s,c,(x,y-6),(x,y+7),2)
-    elif kind=="core":
-        pygame.draw.polygon(s,c,[(x-12,y+6),(x-12,y-8),(x-5,y-2),(x,y-11),(x+5,y-2),(x+12,y-8),(x+12,y+6)])
-    elif kind=="embassy":
-        pygame.draw.polygon(s,c,[(x-13,y-5),(x,y-13),(x+13,y-5)])
-        for dx in (-9,0,9):pygame.draw.rect(s,c,(x+dx-2,y-4,4,13))
-    else:
-        for dx in (-9,2):pygame.draw.rect(s,c,(x+dx,y-7,9,14),border_radius=2)
-        pygame.draw.line(s,(236,220,174),(x-9,y),(x+11,y),1)
 def threat_sprite(kind,frame,images):
     # Existing game sprites where available; compact pixel silhouettes for the new fauna.
     asset={"beetle":"stag","spider":"spider","frog":"frog"}.get(kind)
@@ -185,10 +102,13 @@ def draw(g,n,E):
         kind=getattr(g,"civil_selected","farm")
         occupied=d["tiles"].get(C.key(x,y))
         if kind=="remove":act(C.remove,x,y)
-        elif occupied and kind=="embassy" and C.can_build(d,x,y,kind):act(C.build,x,y,kind)
+        elif kind=="dig":
+            if not occupied:act(C.excavate,x,y)
+        elif occupied and C.can_build(d,x,y,kind):act(C.build,x,y,kind)
         elif occupied:
             if occupied in C.BUILDINGS:g.say(l(*C.BUILDINGS[occupied][-2:]))
             else:g.say(l("Entrada del formiguer","Anthill entrance") if occupied=="entrance" else l("Cambra reial","Royal chamber"))
+        elif y>=3:g.say(l("Excava la terra abans de construir-hi","Excavate the soil before building"))
         else:act(C.build,x,y,kind)
     s.fill((18,24,25));panel(pygame.Rect(8,7,1064,76))
     label(l("FORMICÀRIA  /  L'IMPERI","FORMICARIA  /  THE EMPIRE"),20,15,375,M,GOLD)
@@ -197,25 +117,37 @@ def draw(g,n,E):
     for x,title,val,rate in ((407,l("Aliment","Food"),d["food"],f),(563,l("Materials","Materials"),d["stone"],st),(719,l("Coneixement","Knowledge"),d["science"],sc)):
         label(title,x,14,140,S,MUTED);label(f"{int(val)}  {rate:+.1f}/s",x,40,150,F,GOLD)
     label(l("Població","Population"),881,14,130,S,MUTED);label(f"{d['population']}/{C.capacity(d)}",881,40,140,F,GREEN)
-    s.blit(bg(d["tier"]),(X,Y))
+    s.blit(ART.background(),(X,Y))
     for y in range(C.H):
         for x in range(C.W):
             if y<2:continue
             r=pygame.Rect(X+x*CW,Y+y*CH,CW,CH);kind=d["tiles"].get(C.key(x,y))
             if kind:
                 if y>=3:
-                    pygame.draw.rect(s,(137,97,64),r.inflate(-2,-3),border_radius=8)
-                    pygame.draw.rect(s,(180,130,83),r.inflate(-4,-5),1,border_radius=8)
-                    for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
-                        if C.key(x+dx,y+dy) in d["tiles"]:
-                            pygame.draw.line(s,(137,97,64),r.center,(r.centerx+dx*CW//2,r.centery+dy*CH//2),10)
-                draw_building(s,r,kind)
-                if getattr(g,"civil_tab","build")=="build" and getattr(g,"civil_selected","farm")=="embassy" and C.can_build(d,x,y,"embassy"):pygame.draw.rect(s,GOLD,r.inflate(-2,-2),2)
-            else:
-                pygame.draw.rect(s,(92,108,87) if y<3 else (76,63,51) if y<=4+d["tier"] else (36,40,39),r,1)
-                chosen=getattr(g,"civil_selected","farm")
-                if getattr(g,"civil_tab","build")=="build" and C.can_build(d,x,y,chosen):pygame.draw.rect(s,(112,150,103),r.inflate(-4,-4),1)
-            if getattr(g,"civil_tab","build")=="build":g.btn(r,lambda x=x,y=y:cell(x,y))
+                    connections=[(dx,dy) for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)) if C.key(x+dx,y+dy) in d["tiles"]]
+                    ART.cavity(s,r,connections,kind)
+                s.blit(ART.building(kind,y==2),r.topleft)
+            elif y>=3 and C.terrain(x,y)=="rock":
+                s.blit(ART.rock_tile(x,y),r.topleft)
+            if getattr(g,"civil_tab","build")=="build":
+                chosen=getattr(g,"civil_selected","dig")
+                valid=C.can_dig(d,x,y) if chosen=="dig" else C.can_build(d,x,y,chosen)
+                if valid:
+                    col=(225,185,112) if chosen=="dig" and C.terrain(x,y)=="rock" else (160,206,137)
+                    for ax,ay in ((r.left+2,r.top+2),(r.right-3,r.top+2),(r.left+2,r.bottom-3),(r.right-3,r.bottom-3)):
+                        pygame.draw.line(s,col,(ax,ay),(ax+(5 if ax<r.centerx else -5),ay),2)
+                        pygame.draw.line(s,col,(ax,ay),(ax,ay+(5 if ay<r.centery else -5)),2)
+                g.btn(r,lambda x=x,y=y:cell(x,y))
+            job=d.get("excavation")
+            if job and (x,y)==(job["x"],job["y"]):
+                frac=1-job["remaining"]/job["total"]
+                pygame.draw.rect(s,(232,190,103),r.inflate(-3,-3),2)
+                pygame.draw.rect(s,(36,31,25),(r.x+5,r.bottom-8,r.w-10,5))
+                pygame.draw.rect(s,(244,196,105),(r.x+5,r.bottom-8,int((r.w-10)*frac),5))
+                rng=random.Random(int(g.anim*8)+x*71+y*151)
+                for j in range(5):
+                    px=r.x+rng.randint(9,r.w-10);py=r.y+rng.randint(8,r.h-10)
+                    pygame.draw.rect(s,(207,159,98),(px,py,2,2))
     # Ants travel between connected rooms, with a bounded visual population.
     tiles=list(d["tiles"]);count=min(22,d["population"])
     for i in range(count):
@@ -243,16 +175,21 @@ def draw(g,n,E):
         label(l("Pròxima amenaça","Next threat")+f" · {int(max(0,d['raid_in']))} s",22,441,350,F,GREEN)
     label(l("Integritat","Integrity")+f" {int(d['integrity'])}%",610,441,145,S)
     label(l("Defensa","Defense")+f" {C.defense(d):.0f}",22,464,230,S,MUTED)
-    if d["log"]:label(l(*EVENTS[d["log"][-1]]),310,464,280,S,MUTED)
+    job=d.get("excavation")
+    if job:
+        mat=l("Roca","Rock") if C.terrain(job["x"],job["y"])=="rock" else l("Terra","Soil")
+        label(l("Excavant","Excavating")+" "+mat+f" · {int(100*(1-job['remaining']/job['total']))}%",310,464,280,S,GOLD)
+    elif d["log"]:label(l(*EVENTS[d["log"][-1]]),310,464,280,S,MUTED)
     panel(pygame.Rect(774,96,294,389))
     tabs=(("build","Obres","Build"),("people","Feina","Jobs"),("genes","Gens","Genes"),("era","Eres","Eras"))
     for j,(k,ca,en) in enumerate(tabs):btn((780+j*71,102,69,30),ca,en,lambda k=k:tab(k),True,getattr(g,"civil_tab","build")==k)
     mode=getattr(g,"civil_tab","build");pg=getattr(g,"civil_page",0)
     if mode=="build":
-        kinds=list(C.BUILDINGS)+["remove"];pages=(len(kinds)+5)//6;pg=max(0,min(pages-1,pg));g.civil_page=pg
+        kinds=["dig"]+[k for k in C.BUILDINGS if k!="tunnel"]+["remove"];pages=(len(kinds)+5)//6;pg=max(0,min(pages-1,pg));g.civil_page=pg
         for i,k in enumerate(kinds[pg*6:pg*6+6]):
             y=143+i*49;active=getattr(g,"civil_selected","farm")==k
-            if k=="remove":ca,en="Retira estructura","Remove structure";sub=l("Només si manté la connexió","Only if still connected");ok=True
+            if k=="dig":ca,en="Excava terra i roca","Excavate soil and rock";sub=l("Terra: 2 A · roca: 5 A","Soil: 2 F · rock: 5 F");ok=True
+            elif k=="remove":ca,en="Retira estructura","Remove structure";sub=l("Conserva la galeria","Keeps excavated gallery");ok=True
             else:
                 food,stone,tier,layer,_,ca,en=C.BUILDINGS[k];sub=f"{food} A · {stone} M";ok=d["tier"]>=tier
                 if k=="embassy" and ok:sub=l("Reforma exterior · ","Surface rebuild · ")+sub
@@ -306,5 +243,5 @@ def draw(g,n,E):
     btn((124,497,110,35),"Repara","Repair",lambda:act(C.repair),d["integrity"]<100 and d["stone"]>=18)
     btn((246,497,108,35),"Reprèn" if getattr(g,"civil_paused",False) else "Pausa","Resume" if getattr(g,"civil_paused",False) else "Pause",lambda:setattr(g,"civil_paused",not getattr(g,"civil_paused",False)))
     btn((366,497,75,35),f"x{getattr(g,'civil_speed',1)}",f"x{getattr(g,'civil_speed',1)}",lambda:setattr(g,"civil_speed",getattr(g,"civil_speed",1)%3+1))
-    label(l("Campanya i imperi: progrés independent","Campaign and empire: independent progress"),462,507,595,S,MUTED)
+    label(l("Excava → construeix · més constructores, més velocitat","Excavate → build · more builders, faster work"),462,507,595,S,MUTED)
     return True
