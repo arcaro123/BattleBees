@@ -9392,6 +9392,8 @@ class Game(GameUI):
         """Temporitzadors de la interfície (no de la batalla)."""
         if not self.headless and self.sv["empire"]["faction"]=="bees":
             self.check_tame()
+        if self.state=="ant_civilization" and not self.trans:
+            empire.tick_civilization(self,dt)
         if self.state in ant_battle.STATES and not self.trans:
             ant_battle.tick(self,dt,empire)
             b=getattr(self,"ant_battle",None)
