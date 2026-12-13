@@ -61,6 +61,13 @@ def bg(tier):
 def draw_building(s,r,kind):
     c=COLORS[kind];x,y=r.center
     if kind=="tunnel":return
+    if r.y==Y+2*CH and kind!="entrance":
+        pygame.draw.rect(s,(79,59,44),(x-17,y-5,34,18))
+        pygame.draw.rect(s,c,(x-15,y-4,30,15),1)
+        pygame.draw.polygon(s,(43,47,37),[(x-21,y-4),(x,y-16),(x+21,y-4)])
+        pygame.draw.line(s,c,(x-20,y-5),(x,y-15),2)
+        pygame.draw.rect(s,(235,204,136),(x-4,y+2,8,10))
+        return
     if kind=="entrance":
         pygame.draw.ellipse(s,(135,94,58),(x-18,y-10,36,24))
         pygame.draw.ellipse(s,(39,28,25),(x-10,y-4,20,16));return
@@ -154,10 +161,14 @@ def draw(g,n,E):
     def select(k):g.civil_selected=k
     def cell(x,y):
         kind=getattr(g,"civil_selected","farm")
+        occupied=d["tiles"].get(C.key(x,y))
         if kind=="remove":act(C.remove,x,y)
+        elif occupied:
+            if occupied in C.BUILDINGS:g.say(l(*C.BUILDINGS[occupied][-2:]))
+            else:g.say(l("Entrada del formiguer","Anthill entrance") if occupied=="entrance" else l("Cambra reial","Royal chamber"))
         else:act(C.build,x,y,kind)
     s.fill((18,24,25));panel(pygame.Rect(8,7,1064,76))
-    label(l("FORMICÀRIA  /  L'IMPERI","FORMICARIA  /  THE EMPIRE"),20,15,440,M,GOLD)
+    label(l("FORMICÀRIA  /  L'IMPERI","FORMICARIA  /  THE EMPIRE"),20,15,375,M,GOLD)
     label(l(*C.TECHS[d["tier"]][2:]),20,48,350,F,MUTED)
     f,st,sc=C.rates(d)
     for x,title,val,rate in ((407,l("Aliment","Food"),d["food"],f),(563,l("Materials","Materials"),d["stone"],st),(719,l("Coneixement","Knowledge"),d["science"],sc)):
@@ -166,6 +177,7 @@ def draw(g,n,E):
     s.blit(bg(d["tier"]),(X,Y))
     for y in range(C.H):
         for x in range(C.W):
+            if y<2:continue
             r=pygame.Rect(X+x*CW,Y+y*CH,CW,CH);kind=d["tiles"].get(C.key(x,y))
             if kind:
                 if y>=3:
@@ -184,8 +196,11 @@ def draw(g,n,E):
     tiles=list(d["tiles"]);count=min(22,d["population"])
     for i in range(count):
         a=d["hybrids"][i] if i<len(d["hybrids"]) else {"role":C.ROLES[i%4],"traits":[]}
-        pos=tiles[(i*3+int(g.anim*.6+i*.25))%len(tiles)];x,y=C.coords(pos)
-        cx=X+x*CW+CW//2+int(math.sin(g.anim*2+i)*11);cy=Y+y*CH+CH//2+8
+        pos=tiles[(i*3)%len(tiles)];x,y=C.coords(pos)
+        neighbors=[(x+dx,y+dy) for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)) if C.key(x+dx,y+dy) in d["tiles"]]
+        nx,ny=neighbors[i%len(neighbors)] if neighbors else (x,y)
+        phase=(1+math.sin(g.anim*1.3+i*.7))*.5
+        cx=X+int((x+(nx-x)*phase)*CW)+CW//2;cy=Y+int((y+(ny-y)*phase)*CH)+CH//2+8
         ant_icon(s,g,a,cx,cy)
     if d["raid"]:
         a=d["raid"];im=threat_sprite(a["kind"],int(g.anim*5)%4,n["IMG"])
