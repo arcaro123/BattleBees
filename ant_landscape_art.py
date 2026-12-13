@@ -2,7 +2,7 @@
 No BattleBees textures or runtime files are replaced.
 """
 import math,random
-from PIL import Image,ImageDraw,ImageFilter
+from PIL import Image,ImageDraw,ImageFilter,ImageChops
 
 W,H,F=540,270,194
 # sky/deep rock, middle rock, terrain, light, accent, scene
@@ -150,11 +150,11 @@ def render(lv):
         glow(99 if lv%2 else 438,133,78,80,accent,.25)
         for layer in range(3):
             c=mix(deep,rock,.25+layer*.22)
-            for j in range(7):
-                x=j*92-24+r.randint(-19,19);yy=r.randrange(35,90)+layer*15
-                p=[(x-60,F-11),(x-55,yy+20),(x-29,yy-20),(x+1,yy-37),(x+32,yy-13),(x+55,yy+27),(x+65,F-11)]
+            for j in range(10):
+                x=j*63-18+r.randint(-22,22);yy=r.randrange(20,105)+layer*13
+                p=[(x-60,F-11),(x-56,yy+39),(x-44,yy+18),(x-34,yy-7),(x-18,yy-14),(x-8,yy-34),(x+8,yy-40),(x+25,yy-19),(x+32,yy-13),(x+42,yy+13),(x+55,yy+27),(x+65,F-11)]
                 if layer==0 or (j+lv+layer)%3!=0:
-                    stone(p,tone(c,r.uniform(.84,1.12)),0)
+                    stone(p,tone(c,r.uniform(.84,1.12)),1)
             if layer<2:glow(270,142,100-layer*15,55,light,.13)
         # Recessed irregular cave apertures, with narrow shafts of ambient light.
         for x,y,h in ((109,85,87),(301,55,118),(456,100,70)):
@@ -165,6 +165,9 @@ def render(lv):
         # Layered floor-side cliffs, leaving the central fight lane clear.
         for x in range(-12,W+32,44):
             boulder(x,190,r.randint(24,46),r.randint(16,54),tone(rock,r.uniform(.65,.94)))
+            if scene in ("forest","crystal","roots","silent","mine"):
+                for j in range(3):
+                    xx=x+r.randint(-18,20);boulder(xx,189-r.randint(8,26),r.randint(5,13),r.randint(5,14),tone(rock,r.uniform(.74,1.13)))
         if scene in ("walls","chambers","throne"):
             for y in range(39,184,22):
                 for x in range(-5,W,27):
@@ -227,8 +230,11 @@ def render(lv):
         else:
             for x in (32,124,218,330,424,512):
                 c=light if (x+lv)%3 else accent
-                crystals(x,186,r.randint(14,34),c)
-                if scene=="crystal":mushrooms(x+18,185,.75,light)
+                yy=186-r.randint(0,22) if scene=="crystal" else 186
+                crystals(x,yy,r.randint(20,48) if scene=="crystal" else r.randint(14,34),c)
+                if scene=="crystal":
+                    mushrooms(x+18,185,.75,light)
+                    crystals(x+17,yy-40,r.randint(8,19),tone(c,.62))
         # Ceiling silhouettes are irregular rock slabs, not evenly spaced triangles.
         for x in range(-12,W+25,36):
             h=r.randint(18,43)
@@ -259,4 +265,28 @@ def render(lv):
         else:
             # Small foreground chips are below feet, never obstacles or floating objects.
             boulder(x,H-2,r.randrange(9,20),r.randrange(7,15),tone(soil,.68))
+    # Texture pass uses correlated noise at multiple scales, preserving the
+    # hand-shaped forms and palette while breaking up large flat polygons.
+    # No blur of the final pixel grid.
+    def noise_grid(w,h):
+        a=Image.new("L",(w,h));a.putdata([r.randrange(256) for _ in range(w*h)])
+        return a.resize((W,H),Image.Resampling.BILINEAR)
+    broad=noise_grid(15,9).load();medium=noise_grid(58,30).load();fine=noise_grid(160,84).load()
+    px=im.load()
+    for y in range(H):
+        for x in range(W):
+            rr,gg,bb=px[x,y]
+            v=max(rr,gg,bb)
+            if v<13:continue
+            # Preserve the highlights of crystals, gold ornaments and sky.
+            mult=1.0 if v<120 else .55
+            if exterior and y<95:mult*=.30
+            q=((broad[x,y]-128)*.10+(medium[x,y]-128)*.13+(fine[x,y]-128)*.09+r.randrange(-3,4))*mult
+            # Wide shafts illuminate the depth without concealing the units.
+            if not exterior:
+                q+=7*math.exp(-((x-(265+35*math.sin(y*.021+lv)))/110)**2)*max(0,1-y/215)
+                q-=8*(abs(x-270)/270)**2
+            # Quantized small clusters read as stone grain at 2x.
+            q=round(q/2)*2
+            px[x,y]=(max(0,min(255,round(rr+q))),max(0,min(255,round(gg+q))),max(0,min(255,round(bb+q*.95))))
     return im.resize((1080,540),Image.Resampling.NEAREST)
