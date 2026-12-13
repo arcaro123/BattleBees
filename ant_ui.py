@@ -185,6 +185,7 @@ def draw(g,n,E):
                     im=n["fit"](ant_battle.surface(n,k,0),36,36);s.blit(im,im.get_rect(center=(r.x+330+i*40,r.y+52)))
             tf(f"{num-40}. "+(L(ca,en) if ok else L("Bloquejat","Locked")),r.x+120,r.y+8,235,(M,F,S),fc,shadow=False)
         txt(L("Estrelles: conserva un 60% de vida i guanya en 180 s.","Stars: keep 60% health and win within 180 s."),20,380,S,gold)
+        txt(L("Campanya","Campaign")+f": {p['progress']}/{len(levels)}",1058,380,S,gold,right=True)
         txt(L("Equip actual:","Current army:"),20,404,F,fg)
         for i,k in enumerate(p["deck"]):
             r=pygame.Rect(20+i*86,426,80,56);g.card(r,P.RARITY[k]);ant(k,r.centerx,r.centery,70,42)
