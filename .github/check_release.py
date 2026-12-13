@@ -63,7 +63,7 @@ with zipfile.ZipFile(apk) as z:
     keys=set(ant_roster.NEW)|{"worker","guard","scout","fire","acid","shield","medic","royal"}
     expected_ant={f"{k}__{mode}.png" for k in keys for mode in ("base","evo","armor","force","agility")}
     assert len(ant_forms)==len(expected_ant) and {Path(n).name for n in ant_forms}==expected_ant,len(ant_forms)
-    assert len(ant_env)==38 and len(set(ant_env))==38,len(ant_env)
+    assert len(ant_env)==48 and len(set(ant_env))==48,len(ant_env)
     for n in ant_forms:assert z.read(n)==(Path("assets/ant_visuals")/Path(n).name).read_bytes(),n
     for n in ant_env:assert z.read(n)==(Path("assets/ant_environment")/Path(n).name).read_bytes(),n
     assert any(n.endswith("/assets/titan_atlas.png") or n=="assets/titan_atlas.png" for n in names), "Titan atlas missing"
