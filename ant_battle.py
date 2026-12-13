@@ -439,9 +439,58 @@ def begin(g,level,empire):
     return story(g,level,"before",lambda:start(g,level,empire))
 
 def story(g,level,phase,after):
+    if phase=="before":
+        p=g.sv["empire"]["ants"]
+        seen=max(p.get("story_seen_before",0),level-40)
+        if seen!=p.get("story_seen_before",0):
+            p["story_seen_before"]=seen;g.save()
     lines,speakers=empire_story.scene(level,phase,g.sv["opts"].get("language")=="en")
     g.ant_story=dict(lines=lines,speakers=speakers,index=0,t=0.,after=after,level=level)
     g._go("ant_story");return True
+
+def replay_sequence(p):
+    # Only the prologue, completed missions, and the actually unlocked intro.
+    progress=max(0,min(len(MISSIONS),p.get("progress",0)))
+    scenes=[(41,"prologue")]
+    for level in sorted(MISSIONS):
+        if level-40<=progress:scenes.extend(((level,"before"),(level,"after")))
+    if progress<len(MISSIONS) and p.get("story_seen_before",0)>=progress+1:
+        scenes.append((41+progress,"before"))
+    return scenes
+
+def begin_replay(g,empire):
+    if g.state not in ("ant_base","ant_title"):return False
+    g.ant_replay_return=g.state
+    g.ant_replay_queue=replay_sequence(empire.profile(g))
+    replay_scene(g,0);return True
+
+def end_replay(g):
+    g.ant_story=None;g.ant_replay_queue=[]
+    g._go(getattr(g,"ant_replay_return","ant_base"))
+
+def replay_scene(g,position):
+    queue=getattr(g,"ant_replay_queue",[])
+    if position>=len(queue):end_replay(g);return
+    position=max(0,position);level,phase=queue[position]
+    english=g.sv["opts"].get("language")=="en"
+    if phase=="prologue":
+        import campaign_bridge as bridge
+        lines=[row[3 if english else 2] for row in bridge.PROLOGUE]
+        speakers=["Narrator" if english else "Narrador","Scarlet Queen" if english else "Reina Escarlata","Narrator" if english else "Narrador","Meruem","Meruem"]
+    else:lines,speakers=empire_story.scene(level,phase,english)
+    g.ant_story=dict(lines=lines,speakers=speakers,index=0,t=0.,level=level,
+        after=lambda:replay_scene(g,position+1),replay=True,position=position,paused=False,phase=phase)
+    g._go("ant_story")
+
+def replay_previous(g):
+    d=getattr(g,"ant_story",None)
+    if not d or not d.get("replay"):return
+    if d["index"]>0:d["index"]-=1;d["t"]=0.
+    else:replay_scene(g,d["position"]-1)
+
+def toggle_replay(g):
+    d=getattr(g,"ant_story",None)
+    if d and d.get("replay"):d["paused"]=not d["paused"]
 
 def next_line(g,skip=False):
     d=getattr(g,"ant_story",None)
@@ -475,18 +524,28 @@ def finish(g,empire):
     b.reward=reward;b.crystals=crystals;b.first=first
     g.save();g._go("ant_result")
 def tick(g,dt,empire):
-    if g.state=="ant_story" and getattr(g,"ant_story",None):g.ant_story["t"]+=dt
+    if g.state=="ant_story" and getattr(g,"ant_story",None):
+        d=g.ant_story
+        if not d.get("paused",False):d["t"]+=dt
+        if d.get("replay") and not d.get("paused") and d["t"]>=max(3.,len(d["lines"][d["index"]])/36.+2.4):
+            next_line(g)
     elif g.state=="ant_battle" and getattr(g,"ant_battle",None):
         g.ant_battle.advance(dt)
         if g.ant_battle.outcome is not None:finish(g,empire)
 def back(g,empire):
-    if g.state=="ant_story":next_line(g,True)
+    if g.state=="ant_story":
+        if getattr(g,"ant_story",{}).get("replay"):end_replay(g)
+        else:next_line(g,True)
     elif g.state=="ant_battle" and getattr(g,"ant_battle",None):g.ant_battle.pause=not g.ant_battle.pause
     else:proceed(g,empire)
 def key(g,k,empire):
     if g.state=="ant_story":
         if k in (pygame.K_SPACE,pygame.K_RETURN,pygame.K_RIGHT):next_line(g)
-        elif k==pygame.K_ESCAPE:next_line(g,True)
+        elif k==pygame.K_ESCAPE:
+            if getattr(g,"ant_story",{}).get("replay"):end_replay(g)
+            else:next_line(g,True)
+        elif k==pygame.K_LEFT:replay_previous(g)
+        elif k in (pygame.K_p,pygame.K_PAUSE):toggle_replay(g)
     elif g.state=="ant_battle":
         b=getattr(g,"ant_battle",None)
         if b is None:return
@@ -552,7 +611,14 @@ def draw(g,n,empire):
         if d is None:return
         screen.blit(finale.scenery(d["level"]),(0,0))
         import campaign_bridge as bridge
-        bridge.dialogue_cinema(g,n,d["lines"],d["speakers"],d["index"],d["t"],False,f"{d['level']-40}. "+L(*MISSIONS[d["level"]]["name"]),lambda:next_line(g),lambda:next_line(g,True),True)
+        chapter=L("Pròleg","Prologue") if d.get("phase")=="prologue" else f"{d['level']-40}. "+L(*MISSIONS[d["level"]]["name"])
+        if d.get("replay"):
+            chapter=L("Història","Story")+f" · {d['position']+1}/{len(g.ant_replay_queue)} · "+chapter
+        bridge.dialogue_cinema(g,n,d["lines"],d["speakers"],d["index"],d["t"],False,chapter,lambda:next_line(g),lambda:next_line(g,True),True)
+        if d.get("replay"):
+            btn((365,484,112,36),"Anterior","Previous",lambda:replay_previous(g))
+            btn((484,484,112,36),"Reprèn" if d["paused"] else "Pausa","Resume" if d["paused"] else "Pause",lambda:toggle_replay(g))
+            btn((603,484,112,36),"Surt","Exit",lambda:end_replay(g))
         return
     if b is None:screen.fill((28,27,29));btn((20,490,110,40),"Torna","Back",lambda:g._go("ant_campaign"));return
     # Surface battlefield: distinct colony UI, no bee resources or abilities.
