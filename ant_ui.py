@@ -550,8 +550,21 @@ def draw(g,n,E):
         return True
     if state in ("ant_colony","ant_living"):
         if state=="ant_colony":
-            effects={"nursery":("Recàrrega i límit d'exèrcit","Cooldown and army limit"),"storage":("Capacitat i producció","Capacity and production"),"fortress":("Vida del formiguer","Colony health"),"signal":("Durada de l'ordre imperial","Rally duration"),"infirmary":("Potència de recuperació","Recovery strength"),"logistics":("Aliment de combat per segon","Battle food per second")}
-            effects.update(P.EXTRA_ROOMS)
+            # One concise line, with the actual bonus for each purchased level.
+            effects={
+                "nursery":("−2,5% recàrrega; +1 plaça cada 2 nivells","−2.5% cooldown; +1 slot every 2 levels"),
+                "storage":("+35 capacitat i +0,5 aliment/s","+35 capacity and +0.5 food/s"),
+                "fortress":("+8% vida màxima del formiguer","+8% maximum colony health"),
+                "signal":("+0,4 s de durada de l'ordre","+0.4 s rally duration"),
+                "infirmary":("+1,5 punts de % de curació","+1.5 percentage points of healing"),
+                "logistics":("+0,6 aliment de combat/s","+0.6 battle food/s"),
+                "loot":("+8% aliment per enemic derrotat","+8% food per defeated enemy"),
+                "reserve":("+5% aliment inicial","+5% starting food"),
+                "victory":("+5% aliment de victòria","+5% victory food"),
+                "repair":("+0,02% vida màxima regenerada/s","+0.02% max health restored/s"),
+                "rally_cd":("−1 s de recàrrega de l'ordre","−1 s rally cooldown"),
+                "heal_cd":("−1 s de recàrrega de la cura","−1 s heal cooldown"),
+            }
             for i,(k,(ca,en)) in enumerate(E.ROOMS.items()):
                 r=pygame.Rect(14+(i%3)*326,56+(i//3)*104,318,96);g.card(r);lv=p["rooms"][k]
                 tf(L(ca,en),r.x+10,r.y+6,296,(F,S),gold)

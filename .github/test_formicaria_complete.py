@@ -23,10 +23,10 @@ A.toggle_replay(g);A.tick(g,100.,E);assert g.ant_story["index"]==1
 A.replay_previous(g);assert g.ant_story["index"]==0
 A.key(g,pygame.K_ESCAPE,E);assert g.state=="ant_base" and g.sv==snapshot
 # Visual scale changes must not affect unit physics or combat reach.
-for key,side,radius,factor in (("worker",0,15,1.35),("leafcutter",0,20,1.30),("guard",0,21,1.25),("queen",0,30,1.25),("corrupt_worker",1,16,1.35)):
+for key,side,radius,factor in (("worker",0,15,1.65),("leafcutter",0,20,1.55),("guard",0,21,1.45),("queen",0,30,1.45),("corrupt_worker",1,16,1.65)):
     u=A.Unit(key,side,300,100,100,10,40,20,1,radius)
     old=(u.radius,u.rng,u.hp,u.atk,u.speed)
-    assert A.unit_visual_scale(u)==factor and A.unit_visual_scale(u,True)==1.15
+    assert A.unit_visual_scale(u)==factor and A.unit_visual_scale(u,True)==1.25
     source=pygame.Surface((40,20),pygame.SRCALPHA)
     im=A.magnify_sprite(source,factor)
     assert im.get_size()==(round(40*factor),round(20*factor))
@@ -184,7 +184,7 @@ for i in range(100):b.visual("deploy",200)
 assert len(b.visuals)==64
 b.step(.41);assert len(b.visuals)<64
 # Native environment art, rather than the older geometric fallback.
-assert len({hashlib.sha256(pygame.image.tobytes(V.image("map-"+str(lv)),"RGB")).digest() for lv in range(41,51)})==10
+assert len({hashlib.sha256(pygame.image.tobytes(V.image("map-"+str(lv)),"RGB")).digest() for lv in range(41,56)})==15
 for k in P.CHAMBERS:
     assert len({hashlib.sha256(pygame.image.tobytes(V.room(k,lv),"RGBA")).digest() for lv in range(6)})==6
 for tier in range(5):assert V.image("exterior-"+str(tier)).get_size()==(840,330)
