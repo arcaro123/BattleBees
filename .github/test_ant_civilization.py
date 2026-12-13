@@ -4,6 +4,20 @@ from pathlib import Path
 os.environ["SDL_VIDEODRIVER"]="dummy";os.environ["SDL_AUDIODRIVER"]="dummy"
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import ant_civilization as C
+# Surface construction and information are supported for every functional structure.
+assert set(C.BUILDINGS)<=set(C.BUILDING_INFO)
+assert "quarry" in C.building_catalog("surface") and "quarry" not in C.building_catalog("under")
+assert all(k in C.building_catalog("surface") for k in ("lab","nursery","genetics","residence"))
+surface=C.defaults();surface["tier"]=2;surface["milestones"]=[0,1,2]
+for x,kind in ((6,"nursery"),(5,"lab"),(4,"genetics"),(3,"quarry"),(2,"residence")):
+    surface["food"]=1000;surface["stone"]=1000
+    before=C.rates(surface);cap=C.capacity(surface)
+    assert C.build(surface,x,2,kind)
+    if kind=="nursery":assert C.capacity(surface)==cap+8
+    if kind=="residence":assert C.capacity(surface)==cap+6
+    if kind=="quarry":assert abs(C.rates(surface)[1]-before[1]-1.1)<1e-8
+    if kind=="lab":assert abs(C.rates(surface)[2]-before[2]-.75)<1e-8
+assert C.normalize(json.loads(json.dumps(surface)))==surface
 d=C.defaults()
 assert not C.build(d,0,0,"farm") and not C.build(d,0,8,"farm")
 assert C.build(d,6,2,"farm") and not C.build(d,6,1,"farm")
@@ -101,6 +115,13 @@ for tab in ("build","people","genes","era"):
     g.civil_tab=tab;g.civil_page=0
     g.draw();pygame.image.save(B.screen,str(out/("civilization-"+tab+".png")))
     assert g.state=="ant_civilization"
+# Capture actual surface catalog, new building art, and a selected room description.
+original=p["civilization"];p["civilization"]=copy.deepcopy(surface)
+g.civil_tab="build";g.civil_layer="surface";g.civil_page=3;g.civil_selected="quarry";g.civil_inspected=None
+g.draw();pygame.image.save(B.screen,str(out/"civilization-surface.png"))
+g.civil_selected="inspect";g.civil_inspected=(4,2)
+g.draw();pygame.image.save(B.screen,str(out/"civilization-inspect.png"))
+p["civilization"]=original
 saved=copy.deepcopy(g.sv);E.normalize(saved)
 assert saved["empire"]["ants"]["civilization"]==p["civilization"]
 scenes=A.replay_sequence(p);assert (45,"civil:5") in scenes and all(lv<=45 for lv,_ in scenes)
