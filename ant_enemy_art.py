@@ -70,14 +70,15 @@ def plate(s,x,y,w,h,c):
 def insect(key,i,phase):
     body,shell,accent,kind,sx,sy=DESIGNS[key]
     s=pygame.Surface((176,108),pygame.SRCALPHA)
-    t=i*math.tau/6 if i<6 else 0.;strike=i==6;recover=i==7
+    t=i*math.tau/6 if i<6 else (i-8)*math.tau/4 if 8<=i<=11 else (i-12)*math.pi/2 if i>=12 else math.pi/2 if i==6 else math.pi
+    strike=i==6;recover=i==7;idle=8<=i<=11;hit=i>=12
     bee=kind in ("bee","runner","guard","shooter","mystic","queen")
     floating=kind in ("shooter","mystic","wisp","mender")
-    x=85+(6 if strike else -3 if recover else 0)
-    y=61+round(math.sin(t*2))-(7 if floating else 0)
-    a=23 if kind in ("guard","sentinel","amber","queen") else 19
-    h=14 if kind in ("guard","sentinel","amber","queen") else 11
-    ax=x+a+11;hx=x-23-(4 if strike else 0)
+    x=85+(6 if strike else -3 if recover else -4 if hit else 0)
+    y=61+round(math.sin(t*2))-(7 if floating else 0)+(3 if hit else 0)
+    if kind=="runner":y+=4
+    a=26 if kind=="queen" else 23 if kind in ("guard","sentinel","amber") else 15 if kind=="runner" else 19
+    h=15 if kind=="queen" else 14 if kind in ("guard","sentinel","amber") else 10 if kind=="runner" else 11
     # Paint facing right initially, flip once at the end for enemies.
     ax=x-a-11;hx=x+23+(4 if strike else 0)
     if bee:
@@ -85,7 +86,7 @@ def insect(key,i,phase):
     # Six separate legs and a genuine alternating tripod cycle.
     def legs(far):
         for j in range(3):
-            swing=math.sin(t+j*math.pi+(math.pi if far else 0))
+            swing=math.sin(t+j*math.pi+(math.pi if far else 0))*(.20 if idle else .35 if hit else 1.)
             root=(x-10+j*10,y+4)
             knee=(root[0]+(-17,0,17)[j]+round(4*swing),y+11)
             fx=x+(-31,0,29)[j]+round(8*swing)+(4 if far else -3)
@@ -109,7 +110,7 @@ def insect(key,i,phase):
             xx=ax-a//2+j*a//2
             line(s,tone(shell,.65),[(xx-4,y-11),(xx+3,y-5),(xx-2,y+3),(xx+4,y+11)],2)
     oval(s,x,y-2,12 if kind!="sentinel" else 15,12,body,-.26)
-    oval(s,hx,y-7,h,round(h*.85),body,.23)
+    oval(s,hx,y-7+(2 if hit else -2 if strike else 0),h,round(h*.85),body,.23+(.24 if hit else -.15 if strike else 0))
     legs(False)
     # Two distinct antennae and small readable eye.
     for j in range(2):
@@ -156,14 +157,14 @@ def insect(key,i,phase):
 def spirit(key,i,phase):
     body,shell,accent,kind,sx,sy=DESIGNS[key]
     s=pygame.Surface((176,108),pygame.SRCALPHA)
-    t=i*math.tau/6 if i<6 else 0
-    cx,cy=88+(5 if i==6 else -3 if i==7 else 0),52+round(2*math.sin(t))
+    t=i*math.tau/6 if i<6 else (i-8)*math.tau/4 if 8<=i<=11 else (i-12)*math.pi/2 if i>=12 else math.pi/2 if i==6 else math.pi
+    cx,cy=88+(5 if i==6 else -3 if i==7 or i>=12 else 0),52+round(2*math.sin(t))
     small=kind=="wisp";rad=14 if small else 24
     # Distinct floating crystal beings: curved tendrils, articulated orbiting plates.
     n=3 if small else 6
     for j in range(n):
         angle=j*math.tau/n+t*.24
-        r=rad+10
+        r=rad+10+(8 if i==6 else -4 if i>=12 else 0)
         x=cx+math.cos(angle)*r;y=cy+math.sin(angle)*r*.72
         xx=cx+math.cos(angle+.20*math.sin(t+j))*(r+14);yy=cy+math.sin(angle+.20*math.sin(t+j))*(r+14)*.72
         joint(s,[(cx,cy),(x,y),(xx,yy)],shell,4 if small else 6)
@@ -188,7 +189,7 @@ def spirit(key,i,phase):
 
 @lru_cache(maxsize=256)
 def frame(key,i,phase=1):
-    i=int(i)%8;phase=max(1,min(5,int(phase)))
+    i=int(i)%15;phase=max(1,min(5,int(phase)))
     body,shell,accent,kind,sx,sy=DESIGNS[key]
     s=spirit(key,i,phase) if kind in ("wisp","origin","seal","eternal") else insect(key,i,phase)
     # Fixed atlas canvas gives consistent scale and foot placement across poses.
