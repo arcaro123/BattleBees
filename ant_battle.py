@@ -44,15 +44,15 @@ STEP=1/30
 # Campaign-only tuning: health, damage, wave interval, base income, fortress health.
 CAMPAIGN_BALANCE=(
  (1.12,1.10,.78,12.5,1.08), (1.20,1.15,.85,12.,1.05),
- (1.28,1.22,.75,12.,1.12), (1.35,1.28,.72,11.8,1.15),
- (1.42,1.35,.76,11.8,1.12), (1.42,1.35,.75,11.5,1.12),
- (1.48,1.42,.72,11.5,1.15), (1.50,1.45,.70,11.5,1.15),
- (1.52,1.48,.70,11.5,1.), (1.65,1.55,.72,11.5,1.18),
- (1.50,1.45,.72,11.5,1.15), (1.55,1.50,.72,11.5,1.),
- (1.65,1.55,.70,11.5,1.18), (1.58,1.50,.72,11.5,1.15),
- (1.78,1.65,.68,11.5,1.22),
+ (1.28,1.22,.75,12.,1.12), (1.28,1.20,.80,12.,1.12),
+ (1.08,1.05,.94,12.8,1.04), (1.22,1.18,.88,12.5,1.08),
+ (1.24,1.20,.86,12.5,1.09), (1.25,1.22,.85,12.5,1.10),
+ (1.27,1.23,.84,12.5,1.), (1.12,1.10,.91,12.5,1.12),
+ (1.30,1.25,.84,12.5,1.12), (1.32,1.26,.83,12.5,1.),
+ (1.18,1.15,.90,12.5,1.14), (1.34,1.28,.82,12.5,1.12),
+ (1.22,1.18,.88,12.5,1.18),
 )
-CAMPAIGN_BOSS_BONUS={45:(1.15,1.06),50:(1.55,1.42),53:(1.20,1.10),55:(1.30,1.16)}
+CAMPAIGN_BOSS_BONUS={45:(1.02,1.00),50:(1.08,1.04),53:(1.05,1.02),55:(1.12,1.08)}
 SURVIVAL_GUARDIANS=("root_sentinel","corrupt_queen","seal_guardian","origin")
 SURVIVAL_POOLS=(("corrupt_worker","corrupt_runner","corrupt_guard"),("root_worker","root_wisp","root_sentinel","corrupt_runner"),("amber_sentry","root_worker","root_wisp","cave_mender"),("root_sentinel","amber_sentry","cave_mender","corrupt_mystic","root_wisp"))
 
@@ -136,7 +136,7 @@ class Battle:
     @property
     def maxfood(self):return 300+90*(self.wallet-1)+35*(self.rooms["storage"]-1)
     @property
-    def income(self):return (self.base_income+(4 if self.survival else 3.2)*(self.wallet-1)+.5*(self.rooms["storage"]-1)+.6*(self.rooms.get("logistics",1)-1))*(1+self.relics.get("income",0.))*(1+.05*self.research.get("economy",0))
+    def income(self):return (self.base_income+(4 if self.survival else 3.7)*(self.wallet-1)+.5*(self.rooms["storage"]-1)+.6*(self.rooms.get("logistics",1)-1))*(1+self.relics.get("income",0.))*(1+.05*self.research.get("economy",0))
     def deploy(self,index):
         if self.outcome is not None or self.pause or not 0<=index<len(self.deck):return False
         key=self.deck[index];cost,cd,speed,rng,interval,radius,skill=SPECS[key]
@@ -210,7 +210,7 @@ class Battle:
         self.effects.append((t.x,t.lane,.22,u.side))
         if len(self.effects)>96:del self.effects[:-96]
         if t.hp<=0 and t.side==1:
-            self.kills+=1;self.food=min(self.maxfood,self.food+(15 if self.survival else 12)*(1+.08*(self.rooms.get("loot",1)-1)))
+            self.kills+=1;self.food=min(self.maxfood,self.food+(15 if self.survival else 14)*(1+.08*(self.rooms.get("loot",1)-1)))
             if self.objective=="rescue" and t.key=="corrupt_worker":self.rescued+=1
     def visual(self,kind,x,y=0,target=None):
         self.visuals.append((kind,x,y,x if target is None else target,.40))
@@ -264,7 +264,7 @@ class Battle:
             stalled=max(0.,self.time-self.progress_time-80.)
             # Long sieges accelerate gradually, even if a small amount of damage was dealt recently.
             sustained=max(0.,self.time-180.)/420.
-            self.siege_bonus=min(.65,stalled/200.+min(.35,sustained))
+            self.siege_bonus=min(.85,stalled/165.+min(.45,sustained))
             if self.siege_bonus>0 and self.time-self.progress_time-dt<=80.:self.announce("pressure")
         if self.objective=="roots":
             self.wave_timer-=dt
@@ -283,9 +283,9 @@ class Battle:
         if self.level>=46:
             self.alliance_timer-=dt
             if self.alliance_timer<=0:
-                self.alliance_timer=48.
+                self.alliance_timer=40.
                 if sum(u.side==0 and u.hp>0 for u in self.units)<self.cap:
-                    self.units.append(Unit("crystal",0,LEFT+65,240,240,26,78,105,1.3,18,lane=1))
+                    self.units.append(Unit("crystal",0,LEFT+65,270,270,28,78,105,1.3,18,lane=1))
                     self.announce("alliance")
         if self.level not in finale.BOSSES:return
         key,phases,arrival=finale.BOSSES[self.level]
