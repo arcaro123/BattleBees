@@ -7,8 +7,29 @@ import ant_civilization as C
 d=C.defaults()
 assert not C.build(d,0,0,"farm") and not C.build(d,0,8,"farm")
 assert C.build(d,6,2,"farm") and not C.build(d,6,1,"farm")
-assert C.build(d,5,4,"tunnel") and C.build(d,4,4,"watch")
+def dig(d,x,y):
+    assert C.excavate(d,x,y)
+    for _ in range(60):
+        if d["excavation"] is None:break
+        C.step(d,1.)
+    assert d["excavation"] is None and d["tiles"][C.key(x,y)]=="tunnel"
+assert not C.build(d,5,4,"watch")
+assert C.excavate(d,5,4) and not C.excavate(d,7,5)
+assert not C.build(d,5,4,"watch")
+C.advance_excavation(d,.5)
+assert C.normalize(json.loads(json.dumps(d)))==d
+while d["excavation"]:C.advance_excavation(d,1.)
+dig(d,4,4)
+assert C.build(d,4,4,"watch")
 assert not C.remove(d,5,4) and C.remove(d,4,4)
+assert d["tiles"]["4,4"]=="tunnel"
+assert C.dig_duration(5,4)<12
+rock=next((x,y) for y in range(3,5) for x in range(C.W) if C.terrain(x,y)=="rock" and C.dig_site(d,x,y))
+stone=d["stone"];assert C.excavate(d,*rock)
+assert d["excavation"]["total"]==12
+while d["excavation"]:C.advance_excavation(d,1.)
+assert d["stone"]==min(C.limits(d)[1],stone+12)
+assert not C.excavate(d,*rock)
 assert C.normalize(json.loads(json.dumps(d)))==d
 assert sum(d["roles"].values())==d["population"]
 assert C.transfer(d,"guard",1)
@@ -16,6 +37,7 @@ for _ in range(100):C.step(d,.5)
 assert d["population"]>10 and d["science"]>0
 # Controlled fixtures test one encounter yields one nonduplicable genetic individual.
 q=C.defaults();q["tier"]=2;q["milestones"]=[0,1,2];q["food"]=200;q["stone"]=150
+dig(q,7,5)
 assert C.build(q,7,5,"genetics")
 q["raid"]={"kind":"bird","power":105,"hp":.01,"elapsed":1}
 C.step(q,.5)
@@ -44,6 +66,13 @@ for sec in range(12000):
             for y in range(2,C.H):
                 for x in range(C.W):
                     if C.build(bot,x,y,kind):return True
+            layer=C.BUILDINGS[kind][3]
+            if layer!="surface" and not bot["excavation"] and bot["tier"]>=C.BUILDINGS[kind][2]:
+                f,s,*_=C.BUILDINGS[kind]
+                if bot["food"]>=f+5 and bot["stone"]>=s:
+                    for y in range(3,C.H):
+                        for x in range(C.W):
+                            if C.excavate(bot,x,y):return True
             return False
         for kind,target in (("store",2),("farm",3),("workshop",2),("nursery",3),("watch",10),("lab",3),("genetics",1),("school",2),("embassy",1)):
             if C.count(bot,kind)<target:add(kind)
@@ -64,6 +93,9 @@ assert UI.open_mode(g,E)
 assert g.state=="ant_civilization"
 out=Path("/tmp/formicaria-complete");out.mkdir(exist_ok=True)
 g.draw();pygame.image.save(B.screen,str(out/"civilization-start.png"))
+assert C.excavate(p["civilization"],5,4)
+C.advance_excavation(p["civilization"],1.)
+g.draw();pygame.image.save(B.screen,str(out/"civilization-excavation.png"))
 p["civilization"]=copy.deepcopy(bot)
 for tab in ("build","people","genes","era"):
     g.civil_tab=tab;g.civil_page=0
