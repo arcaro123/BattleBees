@@ -120,19 +120,19 @@ b,u=fixture("worker");e=b.spawn_enemy("amber_sentry")
 hp=e.hp;b.hit(u,e,100);assert abs(hp-e.hp-80)<1e-6
 e.mark=4.;hp=e.hp;b.hit(u,e,100);assert abs(hp-e.hp-112)<1e-6
 m=b.spawn_enemy("cave_mender");e.x=m.x;e.hp=e.maxhp/2;hp=e.hp;b.step(.01);assert e.hp>hp
-assert set(range(41,54))==set(A.MISSIONS)
-for lv in (51,52,53):
+assert set(range(41,56))==set(A.MISSIONS)
+for lv in (51,52,53,54,55):
     assert A.finale.scenery(lv).get_size()==(1080,540)
     assert A.finale.citadel(lv).get_width()>0
     for phase in ("before","after"):assert A.empire_story.scene(lv,phase)[0]
 b=A.Battle(q,53,E.ANTS);b.time=36;b.update_objective(.01)
 assert b.boss and b.boss.key=="seal_guardian"
 b.boss.hp=b.boss.maxhp*.4;b.update_objective(.01);assert b.boss_phase==2
-q["progress"]=13;q["stars"]["53"]=3;q["seen_enemies"]=["seal_guardian"]
+q["progress"]=15;q["stars"]["55"]=3;q["seen_enemies"]=["eternal_core"]
 saved_extension=copy.deepcopy(g.sv);saved_extension["empire"]["ants"]=q;E.normalize(saved_extension)
-assert saved_extension["empire"]["ants"]["progress"]==13
-assert saved_extension["empire"]["ants"]["stars"]["53"]==3
-assert "seal_guardian" in saved_extension["empire"]["ants"]["seen_enemies"]
+assert saved_extension["empire"]["ants"]["progress"]==15
+assert saved_extension["empire"]["ants"]["stars"]["55"]==3
+assert "eternal_core" in saved_extension["empire"]["ants"]["seen_enemies"]
 # F9–F10: guardian rotation, special warning, enemy waves and visual lifecycle.
 q=copy.deepcopy(p);q["deck"]=["acid"];b=A.Battle(q,47,E.ANTS,survival=True)
 for i,key in enumerate(A.SURVIVAL_GUARDIANS):
