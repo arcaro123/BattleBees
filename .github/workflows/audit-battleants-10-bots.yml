@@ -1,7 +1,7 @@
 name: BattleAnts - 10 bot balance audit
 on:
   push:
-    branches: [battleants-balance-round2-20261212]
+    branches: [battleants-15-levels-20261213]
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,10 +43,10 @@ jobs:
           for r in reports:
               reached=set()
               for x in r["campaign"]:
-                  s=levels[x["level"]];s["attempts"]+=1;s["wins"]+=x["won"];s["timeouts"]+=x["timed_out"]
+                  s=levels[x["level"]-40];s["attempts"]+=1;s["wins"]+=x["won"];s["timeouts"]+=x["timed_out"]
                   s["first_wins"]+=x["won"] and x["attempt"]==1
                   if x["level"] not in reached:s["bots"]+=1;reached.add(x["level"])
-          summary=dict(completed=len(reports),campaign_finishers=sum(r["earned"]["progress"]==13 for r in reports),levels=levels,bots=[dict(bot=r["bot"],strategy=r["strategy"],cleared=r["earned"]["progress"],attempts=len(r["campaign"]),replays=len(r["replays"]),survival=r["survival"]) for r in reports])
+          summary=dict(completed=len(reports),campaign_finishers=sum(r["earned"]["progress"]==15 for r in reports),levels=levels,bots=[dict(bot=r["bot"],strategy=r["strategy"],cleared=r["earned"]["progress"],attempts=len(r["campaign"]),replays=len(r["replays"]),survival=r["survival"]) for r in reports])
           pathlib.Path("bot-results/summary.json").write_text(json.dumps(summary,indent=2))
           print("BALANCE_SUMMARY "+json.dumps(summary,separators=(",",":")))
           assert len(reports)==10, "Incomplete audit"
