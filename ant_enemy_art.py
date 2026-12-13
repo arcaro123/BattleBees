@@ -7,6 +7,16 @@ import math
 import pygame
 from functools import lru_cache
 
+# Optional standalone approved resource bundle. Keep all resources independent
+# from the original bee faction, including during development.
+try:
+    import ant_enemy_approved as approved
+except ModuleNotFoundError as e:
+    if e.name!="ant_enemy_approved":raise
+    approved=None
+
+def has_approved(key):return approved is not None and key in approved.ASSETS
+
 # body, shell, accent, silhouette, relative width, relative height
 DESIGNS={
  "corrupt_worker":((119,73,53),(193,139,68),(195,103,238),"bee",1.,1.),
@@ -299,6 +309,7 @@ def spirit(key,i,phase):
     return s
 @lru_cache(maxsize=256)
 def frame(key,i,phase=1):
+    if has_approved(key):return approved.frame(key,i)
     i=int(i)%15;phase=max(1,min(5,int(phase)))
     body,shell,accent,kind,sx,sy=DESIGNS[key]
     s=spirit(key,i,phase) if kind in ("wisp","origin","seal","eternal") else insect(key,i,phase)
