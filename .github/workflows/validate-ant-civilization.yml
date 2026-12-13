@@ -1,7 +1,7 @@
 name: BattleAnts civilization validation
 on:
   push:
-    branches: [battleants-surface-buildings-20261213]
+    branches: [battleants-empire-after-finale-20261213]
   workflow_dispatch:
 permissions:
   contents: read
