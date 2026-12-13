@@ -587,10 +587,10 @@ def surface(n,key,i):
 # Rendering-only magnification. Keep the physics radius, reach and speed unchanged.
 _VISUAL_SCALE_CACHE={}
 def unit_visual_scale(u,boss=False):
-    if boss:return 1.15
-    if u.side==1:return 1.35
-    if P.RARITY.get(u.key)=="legend" or u.key in ("guard","shield","carpenter","mason","obsidian"):return 1.25
-    return 1.35 if u.radius<=17 else 1.30
+    if boss:return 1.25
+    if u.side==1:return 1.65
+    if P.RARITY.get(u.key)=="legend" or u.key in ("guard","shield","carpenter","mason","obsidian"):return 1.45
+    return 1.65 if u.radius<=17 else 1.55
 
 def magnify_sprite(im,factor):
     # Nearest-neighbor scaling preserves hard pixel edges. Bounded cache avoids
@@ -604,6 +604,16 @@ def magnify_sprite(im,factor):
     if len(_VISUAL_SCALE_CACHE)>=2048:_VISUAL_SCALE_CACHE.clear()
     _VISUAL_SCALE_CACHE[key]=(im,result)
     return result
+
+_TRIM_CACHE={}
+def trim_sprite(im):
+    # Transparent atlas margins must not determine apparent size or ground contact.
+    k=id(im);entry=_TRIM_CACHE.get(k)
+    if entry is not None and entry[0] is im:return entry[1]
+    rect=im.get_bounding_rect(min_alpha=12)
+    out=im.subsurface(rect).copy() if rect.width and rect.height else im
+    if len(_TRIM_CACHE)>=1024:_TRIM_CACHE.clear()
+    _TRIM_CACHE[k]=(im,out);return out
 
 def draw(g,n,empire):
     screen=n["screen"];txt=n["txt"];tf=n["txt_fit"];F=n["FONT"];S=n["FONT_S"];M=n["FONT_M"];B=n["FONT_B"]
@@ -640,13 +650,16 @@ def draw(g,n,empire):
             screen.blit(cloud,(int((g.anim*(6+i*4)+i*420)%(1080+380))-190,26+i*46))
         for layer in ("mid","ground"):screen.blit(n["IMG"][bg+"_"+layer],(0,0))
     else:screen.blit(finale.scenery(b.level),(0,0))
-    im=n["fit"](n["IMG"]["base_empire_"+str(P.SKINS.get(b.skin,P.SKINS["earth"])[2])],150,190)
+    im=n["fit"](trim_sprite(n["IMG"]["base_empire_"+str(P.SKINS.get(b.skin,P.SKINS["earth"])[2])]),150,190)
     if 41<=b.level<=45 and not b.survival:
         enemy=n["fit"](n["IMG"]["base_hive"],160,195)
         if b.level>=43:enemy=n["fit"](finale.citadel(b.level),165,205)
     else:enemy=n["fit"](finale.citadel(b.level),160,205)
     for x,img,hp,mx,col in ((LEFT,im,b.hp,b.maxhp,(97,188,126)),(RIGHT,enemy,b.enemy_hp,b.enemy_maxhp,(194,78,66))):
-        r=img.get_rect(midbottom=(x,FLOOR+28));screen.blit(img,r)
+        img=trim_sprite(img)
+        r=img.get_rect(midbottom=(x,FLOOR+10))
+        sh=n["shadow_img"](max(28,img.get_width()*3//4));screen.blit(sh,sh.get_rect(center=(x,FLOOR+9)))
+        screen.blit(img,r)
         if x==RIGHT and b.survival:
             txt(L("Caps","Bosses")+f": {b.survival_bosses}",x,r.top-16,S,fg,center=True);continue
         bar(x-54,r.top-18,108,12,hp/mx,col)
@@ -659,15 +672,15 @@ def draw(g,n,empire):
             else:im=finale.boss_frame(u.key,i,b.boss_phase,im)
         if u is not b.boss:
             # Start from the old presentation size; magnify only the sprite.
-            size=max(32,min(100,int(u.radius*2.7)))
-            im=n["fit"](im,size,int(size*.76))
-        im=magnify_sprite(im,unit_visual_scale(u,u is b.boss))
+            size=max(40,min(112,int(u.radius*2.9)))
+            im=n["fit"](trim_sprite(im),size,int(size*.82))
+        im=magnify_sprite(trim_sprite(im),unit_visual_scale(u,u is b.boss))
         y=FLOOR+u.lane*8
         if u.flash>0:
             im=im.copy();im.fill((65,45,65,0),special_flags=pygame.BLEND_RGBA_ADD)
         sh=n["shadow_img"](max(18,im.get_width()//2));screen.blit(sh,sh.get_rect(center=(int(u.x),y-2)))
         screen.blit(im,im.get_rect(midbottom=(int(u.x),y)))
-        if u.hp<u.maxhp:bar(int(u.x)-22,y-im.get_height()-9,44,5,u.hp/u.maxhp,(103,190,124) if u.side==0 else (193,99,153))
+        if u.hp<u.maxhp:bar(int(u.x)-25,y-im.get_height()-10,50,6,u.hp/u.maxhp,(103,190,124) if u.side==0 else (193,99,153))
         if u.mark>0:pygame.draw.circle(screen,(249,192,87),(int(u.x),y-im.get_height()-17),4)
         if u.buff>0:pygame.draw.circle(screen,(129,214,129),(int(u.x)+12,y-im.get_height()-17),4,2)
         if u.slow>0:pygame.draw.ellipse(screen,(106,172,196),(int(u.x)-18,y-5,36,9),1)
