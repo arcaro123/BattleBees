@@ -77,7 +77,7 @@ def defaults():
     return dict(evo={},mut={},pity={k:0 for k in CAPSULES},fragments=0,
                 living=dict(rooms={k:0 for k in CHAMBERS},food=0.,crystals=0.,last=0.),
                 daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},weekly={"date":"","wins":0,"kills":0,"claimed":[]},presets=[[],[],[]],exchange={"date":"","used":[0,0,0]},stars={},
-                best_times={},eggs_opened=0,mythics={},gene_levels={},genes={},relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
+                best_times={},story_seen_before=0,eggs_opened=0,mythics={},gene_levels={},genes={},relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
 def normalize(p,old=None):
     raw=old if isinstance(old,dict) else p
     d=defaults()
@@ -85,6 +85,7 @@ def normalize(p,old=None):
         v=raw.get(k,0)
         return min(limit,max(0,v)) if isinstance(v,int) else 0
     d["fragments"]=integer("fragments",10**9);d["eggs_opened"]=integer("eggs_opened",10**9)
+    d["story_seen_before"]=integer("story_seen_before",min(15,p["progress"]+1))
     for k in RARITY:
         if p["owned"].get(k,0)==15 and isinstance(raw.get("evo"),dict) and raw["evo"].get(k) is True:
             d["evo"][k]=True
