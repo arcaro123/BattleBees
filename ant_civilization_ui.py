@@ -74,10 +74,10 @@ def threat_sprite(kind,frame,images):
             for x in (18,29):pygame.draw.rect(p,brown,(x,20,5,4))
     CACHE[key]=pygame.transform.scale(p,(86,50));return CACHE[key]
 
-def ant_icon(s,g,a,x,y):
+def ant_icon(s,g,a,x,y,small=False):
     role=a["role"];k={"gather":"worker","builder":"carpenter","scholar":"medic","guard":"guard"}[role]
     fr=empire_world.menu_ant(k)[int(g.anim*8)%6]
-    size=(32,21);cache=("ant",id(fr))
+    size=(24,16) if small else (32,21);cache=("ant",id(fr),size)
     if cache not in CACHE:CACHE[cache]=(fr,pygame.transform.scale(fr,size))
     im=CACHE[cache][1]
     if "wings" in a.get("traits",[]):
@@ -157,11 +157,19 @@ def draw(g,n,E):
         nx,ny=neighbors[i%len(neighbors)] if neighbors else (x,y)
         phase=(1+math.sin(g.anim*1.3+i*.7))*.5
         cx=X+int((x+(nx-x)*phase)*CW)+CW//2;cy=Y+int((y+(ny-y)*phase)*CH)+CH//2+8
-        ant_icon(s,g,a,cx,cy)
+        ant_icon(s,g,a,cx,cy,True)
+    job=d.get("excavation")
+    if job:
+        x,y=job["x"],job["y"]
+        adjacent=next(((x+dx,y+dy) for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)) if C.key(x+dx,y+dy) in d["tiles"]),None)
+        if adjacent:
+            ax,ay=adjacent;phase=.25+.12*math.sin(g.anim*9)
+            bx=X+int((ax+(x-ax)*phase)*CW)+CW//2;by=Y+int((ay+(y-ay)*phase)*CH)+CH//2+6
+            ant_icon(s,g,{"role":"builder","traits":[]},bx,by,True)
     if d["raid"]:
         a=d["raid"];im=threat_sprite(a["kind"],int(g.anim*5)%4,n["IMG"])
         px=X+CW*C.W-52-int(min(1.,a["elapsed"]/20)*200)
-        py=Y+CH*2-5-(8+int(math.sin(g.anim*4)*4) if a["kind"]=="bird" else 0)
+        py=Y+CH*3-8-(24+int(math.sin(g.anim*4)*6) if a["kind"]=="bird" else 0)
         s.blit(im,im.get_rect(midbottom=(px,py)))
     # Live threat card is separate from buildable terrain.
     pygame.draw.rect(s,EDGE,(X-1,Y-1,CW*C.W+2,CH*C.H+2),1)
