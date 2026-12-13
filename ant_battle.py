@@ -534,7 +534,7 @@ def tick(g,dt,empire):
         if g.ant_battle.outcome is not None:finish(g,empire)
 def back(g,empire):
     if g.state=="ant_story":
-        if getattr(g,"ant_story",{}).get("replay"):end_replay(g)
+        if (getattr(g,"ant_story",None) or {}).get("replay"):end_replay(g)
         else:next_line(g,True)
     elif g.state=="ant_battle" and getattr(g,"ant_battle",None):g.ant_battle.pause=not g.ant_battle.pause
     else:proceed(g,empire)
@@ -542,7 +542,7 @@ def key(g,k,empire):
     if g.state=="ant_story":
         if k in (pygame.K_SPACE,pygame.K_RETURN,pygame.K_RIGHT):next_line(g)
         elif k==pygame.K_ESCAPE:
-            if getattr(g,"ant_story",{}).get("replay"):end_replay(g)
+            if (getattr(g,"ant_story",None) or {}).get("replay"):end_replay(g)
             else:next_line(g,True)
         elif k==pygame.K_LEFT:replay_previous(g)
         elif k in (pygame.K_p,pygame.K_PAUSE):toggle_replay(g)
