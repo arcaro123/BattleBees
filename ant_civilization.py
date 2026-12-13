@@ -129,14 +129,21 @@ def fix_roles(d):
     d["roles"]["gather"]+=available
 def note(d,k):d["log"]=(d["log"]+[k])[-12:]
 def can_build(d,x,y,kind):
-    if kind not in BUILDINGS or not(0<=x<W and 2<=y<H) or key(x,y) in d["tiles"]:return False
+    if kind not in BUILDINGS or not(0<=x<W and 2<=y<H):return False
+    existing=d["tiles"].get(key(x,y))
+    # The final contact pavilion can reuse a surface building without breaking its connections.
+    if existing is not None and not(kind=="embassy" and y==2 and existing in BUILDINGS and existing!="embassy"):return False
     f,s,t,layer,*_=BUILDINGS[kind]
     if d["tier"]<t or y>4+d["tier"] or (layer=="under" and y<3) or (layer=="surface" and y>=3):return False
     if d["food"]<f or d["stone"]<s:return False
     return any(key(x+dx,y+dy) in d["tiles"] for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))
 def build(d,x,y,kind):
     if not can_build(d,x,y,kind):return False
-    f,s,*_=BUILDINGS[kind];d["food"]-=f;d["stone"]-=s;d["tiles"][key(x,y)]=kind;note(d,"build");return True
+    f,s,*_=BUILDINGS[kind];previous=d["tiles"].get(key(x,y))
+    d["food"]-=f;d["stone"]-=s
+    if previous in BUILDINGS:
+        pf,ps,*_=BUILDINGS[previous];d["food"]+=pf//3;d["stone"]+=ps//3
+    d["tiles"][key(x,y)]=kind;note(d,"build");return True
 def remove(d,x,y):
     k=key(x,y);kind=d["tiles"].get(k)
     if kind not in BUILDINGS:return False
