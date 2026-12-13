@@ -160,7 +160,8 @@ def normalize(p,old=None):
             if isinstance(v,dict) and k in d["evo"] and isinstance(v.get("level"),int):
                 lv=max(1,min(3,v["level"]));choice=v.get("path","")
                 d["mythics"][k]={"level":lv,"path":choice if lv>=3 and choice in ("a","b") else ""}
-    if p["progress"]>=5 and isinstance(raw.get("civilization"),dict):d["civilization"]=ant_civilization.normalize(raw["civilization"])
+    # Preserve existing empire saves even while the mode is temporarily locked.
+    if isinstance(raw.get("civilization"),dict):d["civilization"]=ant_civilization.normalize(raw["civilization"])
     p.update(d)
     p["deck"]=valid_deck(p,p["deck"]) or ["worker"]
     p["presets"]=[valid_deck(p,deck) for deck in p["presets"]]
