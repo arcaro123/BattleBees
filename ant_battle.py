@@ -11,6 +11,7 @@ import ant_progression as P
 import ant_roster
 import ant_civilization as civilization
 import empire_finale as finale
+import ant_enemy_art
 
 STATES=("ant_story","ant_battle","ant_result")
 # cost, cooldown, speed, range, attack interval, radius, special
@@ -577,13 +578,7 @@ def surface(n,key,i):
     ix=i%8
     if key in SPECS:return empire_world.menu_ant(key)[ix]
     if key=="allied_bee":return n["IMG"]["ally_honey"][ix%len(n["IMG"]["ally_honey"])]
-    orig=ENEMIES[key][0];frames=n["IMG"]["ally_"+orig];ix%=len(frames)
-    cachekey=(key,ix,id(frames))
-    if cachekey not in _CACHE:
-        im=pygame.transform.flip(frames[ix],True,False).copy()
-        im.fill((153,111,208,255),special_flags=pygame.BLEND_RGBA_MULT)
-        _CACHE[cachekey]=im
-    return _CACHE[cachekey]
+    return ant_enemy_art.frame(key,ix)
 # Rendering-only magnification. Keep the physics radius, reach and speed unchanged.
 _VISUAL_SCALE_CACHE={}
 def unit_visual_scale(u,boss=False):
@@ -668,7 +663,7 @@ def draw(g,n,empire):
         i=int(g.anim*10)%6 if u.moving else 7 if u.cd>u.interval*.90 else 6 if u.cd>u.interval*.75 else 0
         im=empire_world.menu_ant(u.key,b.evo.get(u.key,False),b.mut.get(u.key))[i] if u.side==0 and u.key in SPECS else surface(n,u.key,i)
         if u is b.boss:
-            if b.survival and u.key=="root_sentinel":im=n["fit"](im,125,110)
+            if u.key in ant_enemy_art.DESIGNS:im=ant_enemy_art.boss_frame(u.key,i,b.boss_phase)
             else:im=finale.boss_frame(u.key,i,b.boss_phase,im)
         if u is not b.boss:
             # Start from the old presentation size; magnify only the sprite.
