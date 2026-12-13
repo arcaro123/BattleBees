@@ -67,126 +67,236 @@ def plate(s,x,y,w,h,c):
     polygon(s,INK,pts);polygon(s,tone(c,.67),pts[1:]);polygon(s,tone(c,1.02),[pts[1],pts[2],pts[3],(x+1,y+1),(x-w+2,y)])
     line(s,tone(c,1.52),pts[1:4],2);line(s,tone(c,.40),pts[4:],2)
 
+# Art direction: sculpted burgundy chitin, antique gold, luminous mineral
+# accents and broad curved silhouettes. Shapes are painted at native resolution.
+def curved(s,c,points,width=1):
+    # Catmull-Rom interpolation; pixel-quantized smooth curves.
+    p=[points[0]]+list(points)+[points[-1]];out=[]
+    for j in range(1,len(p)-2):
+        a,b,d,e=p[j-1:j+3]
+        for k in range(8):
+            t=k/8;t2=t*t;t3=t2*t
+            out.append(tuple(.5*((2*b[z])+(-a[z]+d[z])*t+(2*a[z]-5*b[z]+4*d[z]-e[z])*t2+(-a[z]+3*b[z]-3*d[z]+e[z])*t3) for z in (0,1)))
+    out.append(points[-1]);line(s,c,out,width)
+def carapace(s,x,y,rx,ry,c,angle=0,edge=None):
+    oval(s,x,y,rx,ry,c,angle)
+    # Layered glossy rim and highlights follow the curvature, not a flat sticker.
+    pts=[(x-rx*.82,y-ry*.37),(x-rx*.48,y-ry*.82),(x+rx*.02,y-ry*.93),(x+rx*.53,y-ry*.68)]
+    curved(s,tone(c,1.48),pts,2)
+    curved(s,tone(c,.57),[(x-rx*.79,y+ry*.36),(x-rx*.28,y+ry*.83),(x+rx*.38,y+ry*.74),(x+rx*.80,y+ry*.22)],2)
+    if edge:
+        curved(s,tone(edge,.52),[(x-rx*.95,y+ry*.12),(x-rx*.76,y-ry*.55),(x-rx*.15,y-ry*.98),(x+rx*.52,y-ry*.72),(x+rx*.96,y-ry*.05)],4)
+        curved(s,edge,[(x-rx*.95,y+ry*.09),(x-rx*.76,y-ry*.58),(x-rx*.15,y-ry*.98),(x+rx*.52,y-ry*.75),(x+rx*.96,y-ry*.07)],2)
+        curved(s,tone(edge,1.30),[(x-rx*.73,y-ry*.60),(x-rx*.15,y-ry*.98),(x+rx*.45,y-ry*.79)],1)
+    for k in range(7):
+        dx=((k*19)%31)/31-.5;dy=((k*13)%23)/23-.5
+        s.set_at((round(x+rx*dx),round(y+ry*dy)),tone(c,1.15 if k%3==0 else .86))
+def gem(s,x,y,w,h,c):
+    pts=[(x,y-h),(x+w,y-h*.33),(x+w*.74,y+h*.54),(x,y+h),(x-w*.77,y+h*.48),(x-w,y-h*.34)]
+    polygon(s,INK,pts);polygon(s,tone(c,.65),pts[1:]);polygon(s,tone(c,1.25),[pts[0],pts[1],(x,y),pts[-1]])
+    polygon(s,tone(c,.84),[pts[1],pts[2],pts[3],(x,y)])
+    polygon(s,tone(c,.47),[pts[3],pts[4],pts[5],(x,y)])
+    line(s,tone(c,1.55),[pts[-1],pts[0],pts[1]],1)
+    line(s,tone(c,1.10),[pts[0],(x,y),pts[3]],1)
+    s.set_at((round(x-w*.25),round(y-h*.42)),tone(c,1.65))
+def membrane(s,x,y,t,far,c,long=False):
+    # Two tapered translucent wings with segmented veins and a flexing tip.
+    flap=math.sin(t+(math.pi if far else 0))
+    h=(28 if long else 23)+10*flap;w=(43 if long else 35)-6*flap
+    pts=[(x,y),(x-w*.20,y-h*.58),(x-w*.63,y-h),(x-w,y-h*.82),(x-w*.92,y-h*.43),(x-w*.43,y+1),(x,y+3)]
+    p=pygame.Surface(s.get_size(),pygame.SRCALPHA)
+    polygon(p,(*tone(c,.42),225),pts)
+    inside=[(x-1,y-1),(x-w*.23,y-h*.55),(x-w*.64,y-h+2),(x-w+2,y-h*.79),(x-w*.86,y-h*.43),(x-w*.40,y-1)]
+    polygon(p,(*mix(c,(238,228,215),.68),155 if far else 205),inside)
+    polygon(p,(*mix(c,(255,245,224),.82),115 if far else 170),[inside[1],inside[2],inside[3],(x-w*.52,y-h*.42)])
+    vein=(*mix(c,(105,77,104),.48),210)
+    curved(p,vein,[(x,y),(x-w*.39,y-h*.38),(x-w*.74,y-h*.72),(x-w*.90,y-h*.79)],1)
+    for j in (.33,.59):
+        curved(p,vein,[(x-w*j,y-h*j*.70),(x-w*j-.5,y-h*.79),(x-w*j-6,y-h*.89)],1)
+    line(p,(*mix(c,(255,251,230),.80),210),inside[1:4],1)
+    s.blit(p,(0,0))
+def sculpted_leg(s,root,knee,ankle,foot,c,far=False,armored=False):
+    pts=[root,knee,ankle,foot]
+    for j in range(3):
+        a,b=pts[j:j+2]
+        w=(5 if armored else 4) if j==0 else 3 if j==1 else 2
+        if far:w=max(1,w-1)
+        line(s,INK,[a,b],w+3);line(s,tone(c,.73),[a,b],w+1)
+        line(s,tone(c,1.30),[(a[0],a[1]-1),(b[0],b[1]-1)],1)
+    oval(s,round(knee[0]),round(knee[1]),3 if armored else 2,3 if armored else 2,c,-.4)
+    if armored:line(s,tone(c,1.56),[(knee[0]-2,knee[1]-2),(knee[0]+2,knee[1]-2)],1)
+def pose(i):
+    return i*math.tau/6 if i<6 else (i-8)*math.tau/4 if 8<=i<=11 else (i-12)*math.pi/2 if i>=12 else math.pi/2 if i==6 else math.pi
+
 def insect(key,i,phase):
     body,shell,accent,kind,sx,sy=DESIGNS[key]
     s=pygame.Surface((176,108),pygame.SRCALPHA)
-    t=i*math.tau/6 if i<6 else (i-8)*math.tau/4 if 8<=i<=11 else (i-12)*math.pi/2 if i>=12 else math.pi/2 if i==6 else math.pi
-    strike=i==6;recover=i==7;idle=8<=i<=11;hit=i>=12
+    t=pose(i);strike=i==6;recover=i==7;idle=8<=i<=11;hit=i>=12
     bee=kind in ("bee","runner","guard","shooter","mystic","queen")
-    floating=kind in ("shooter","mystic","wisp","mender")
+    armored=kind in ("guard","sentinel","amber","queen")
+    flying=kind in ("shooter","mystic")
+    # Compact bees have a broad thorax and rounded abdomen, unlike the long
+    # waist and angular body of the terrestrial root creatures.
     x=85+(6 if strike else -3 if recover else -4 if hit else 0)
-    y=61+round(math.sin(t*2))-(7 if floating else 0)+(3 if hit else 0)
-    if kind=="runner":y+=4
-    a=26 if kind=="queen" else 23 if kind in ("guard","sentinel","amber") else 15 if kind=="runner" else 19
-    h=15 if kind=="queen" else 14 if kind in ("guard","sentinel","amber") else 10 if kind=="runner" else 11
-    # Paint facing right initially, flip once at the end for enemies.
-    ax=x-a-11;hx=x+23+(4 if strike else 0)
+    y=(66 if bee else 65)-(12 if flying else 0)+round(math.sin(t*2))+(3 if hit else 0)
+    a=29 if kind=="queen" else 26 if armored else 21 if kind=="runner" else 25 if bee else 23
+    ar=20 if kind=="queen" else 16 if bee else 15
+    h=15 if armored else 12
+    ax=x-a-5 if bee else x-a-12;hx=x+19 if bee else x+25
+    if strike:hx+=5
+    gold=(206,151,82)
     if bee:
-        wing(s,x-5,y-10,t,True,shell)
-    # Six separate legs and a genuine alternating tripod cycle.
+        membrane(s,x-2,y-9,t,True,shell,kind=="queen")
+        membrane(s,x+2,y-11,t+.5,True,shell,kind=="queen")
     def legs(far):
         for j in range(3):
-            swing=math.sin(t+j*math.pi+(math.pi if far else 0))*(.20 if idle else .35 if hit else 1.)
-            root=(x-10+j*10,y+4)
-            knee=(root[0]+(-17,0,17)[j]+round(4*swing),y+11)
-            fx=x+(-31,0,29)[j]+round(8*swing)+(4 if far else -3)
-            fy=94-(6 if far else 0)-max(0,round(swing*7))-(6 if floating else 0)
-            if floating:knee=(knee[0]-5,y+13);fx-=8
-            joint(s,[root,knee,(fx-3,fy-7),(fx,fy),(fx+3,fy)],tone(body,.66 if far else 1.13),3 if far else 4)
+            swing=math.sin(t+j*math.pi+(math.pi if far else 0))*(.16 if idle else .35 if hit else 1)
+            root=(x-10+j*10,y+3)
+            knee=(root[0]+(-20,0,18)[j]+round(4*swing),y+9)
+            fx=x+(-31,-1,30)[j]+round(8*swing)+(4 if far else -3)
+            fy=96-(6 if far else 0)-max(0,round(swing*7))
+            if flying:
+                fy=y+23+round(3*swing);fx-=10;knee=(knee[0]-3,y+10)
+            sculpted_leg(s,root,knee,(fx-3,fy-7),(fx+2,fy),tone(shell,.57 if far else .96),far,armored)
     legs(True)
-    joint(s,[(ax+a-2,y+3),(x-8,y+2)],body,6)
-    oval(s,ax,y,a,round(a*.73),body,-.2)
+    if not bee:joint(s,[(ax+a-3,y+2),(x-10,y+2)],body,6)
+    carapace(s,ax,y-2,a,ar,body,-.17)
     if bee:
-        # Broad curved abdominal bands follow the shell, not a global recolor.
-        for k in (-.43,.17):
-            xx=ax+round(a*k);hh=round(a*.51)
-            pts=[(xx-4,y-hh),(xx+4,y-hh+1),(xx+8,y-2),(xx+5,y+hh),(xx-2,y+hh+2),(xx+1,y)]
-            polygon(s,tone(shell,.77),pts)
-            line(s,tone(shell,1.36),pts[:3],2)
-        polygon(s,INK,[(ax-a+2,y+2),(ax-a-12,y+7),(ax-a+3,y+10)])
-        polygon(s,tone(shell,1.1),[(ax-a+1,y+3),(ax-a-9,y+7),(ax-a+2,y+8)])
+        # Curved amber bands and a tapered abdomen; the violet glow is a
+        # secondary detail rather than obscuring the recognizable bee colors.
+        for j in (-.43,.22):
+            xx=ax+round(a*j);rr=ar-2
+            pts=[(xx-5,y-rr),(xx+4,y-rr),(xx+9,y-5),(xx+10,y+2),(xx+6,y+rr-3),(xx-3,y+rr),(xx+1,y+1),(xx,y-6)]
+            polygon(s,tone(shell,.88),pts)
+            curved(s,tone(shell,1.48),pts[:4],2)
+            curved(s,tone(shell,.54),pts[3:6],2)
+        pts=[(ax-a+1,y-3),(ax-a-14,y+3),(ax-a+1,y+7)]
+        polygon(s,INK,pts);polygon(s,tone(gold,.85),[(ax-a,y-1),(ax-a-10,y+3),(ax-a,y+5)])
     else:
-        for j in range(3):
-            xx=ax-a//2+j*a//2
-            line(s,tone(shell,.65),[(xx-4,y-11),(xx+3,y-5),(xx-2,y+3),(xx+4,y+11)],2)
-    oval(s,x,y-2,12 if kind!="sentinel" else 15,12,body,-.26)
-    oval(s,hx,y-7+(2 if hit else -2 if strike else 0),h,round(h*.85),body,.23+(.24 if hit else -.15 if strike else 0))
+        for j in (-.42,.23):
+            xx=ax+round(a*j);curved(s,tone(body,.51),[(xx-4,y-ar+2),(xx+4,y-4),(xx+5,y+5),(xx-1,y+ar-4)],2)
+            curved(s,tone(shell,1.23),[(xx-2,y-ar+2),(xx+5,y-4),(xx+6,y+4)],1)
+    carapace(s,x,y-3,16 if bee else 13,15 if bee else 13,body,-.2)
+    carapace(s,hx,y-8+(2 if hit else 0),h,12,body,.18)
     legs(False)
-    # Two distinct antennae and small readable eye.
+    if bee:membrane(s,x+2,y-12,t,False,shell,kind=="queen")
+    # Swept, segmented antennae.
     for j in range(2):
-        dy=round(math.sin(t+j)*3);xx=hx-4+j*7
-        joint(s,[(xx,y-15),(xx+4,y-26+dy),(xx+15,y-30+dy),(xx+20,y-25+dy)],shell,2)
-    oval(s,hx+4,y-11,4,4,(43,29,47),0)
-    line(s,accent,[(hx+3,y-12),(hx+6,y-13)],2)
-    if not floating:
-        for j in (-1,1):
-            yy=y-4+j*3
-            pts=[(hx+h-2,yy-2),(hx+h+8+(4 if strike else 0),yy+j*4),(hx+h+4,yy+j*8),(hx+h,yy+j*3)]
-            polygon(s,INK,pts);line(s,tone(shell,1.4),pts[:2],2)
-    if bee:wing(s,x-8,y-13,t,False,shell)
-    if kind in ("guard","sentinel","amber","queen"):
+        dy=round(math.sin(t+j)*3);xx=hx-4+j*9
+        pts=[(xx,y-17),(xx+1,y-27+dy),(xx+9,y-35+dy),(xx+19,y-34+dy),(xx+25,y-29+dy)]
+        curved(s,INK,pts,4);curved(s,tone(body,1.35),pts,2)
+        for k in (1,3):s.set_at((pts[k][0],pts[k][1]-1),tone(shell,1.48))
+    # Angular brow and bright amethyst eye, proportionate to the head.
+    ex=hx+5;ey=y-11
+    polygon(s,INK,[(ex-5,ey-4),(ex+6,ey-2),(ex+4,ey+4),(ex-2,ey+3)])
+    polygon(s,tone(accent,.70),[(ex-2,ey-2),(ex+4,ey-1),(ex+2,ey+2)])
+    line(s,tone(accent,1.45),[(ex-2,ey-2),(ex+2,ey-1)],2)
+    for j in (-1,1):
+        yy=y-4+j*3;reach=12 if armored else 8
+        pts=[(hx+h-2,yy-3),(hx+h+reach-2,yy+j*2),(hx+h+reach,yy+j*5),(hx+h+reach-5,yy+j*9),(hx+h+reach-6,yy+j*4),(hx+h-1,yy+3)]
+        polygon(s,INK,pts);polygon(s,tone(gold,.95),pts[:3]+[pts[-1]])
+        line(s,tone(gold,1.4),pts[:3],1)
+    if armored:
+        # Large swept plates with curved brass edges; one continuous shell
+        # silhouette instead of separate polygon blocks.
+        carapace(s,ax-6,y-9,a-4,ar-4,shell,-.27,gold)
+        carapace(s,x-2,y-11,13,9,shell,-.23,gold)
+        carapace(s,hx-3,y-17,h-2,5,shell,-.14,gold)
+        curved(s,tone(gold,1.4),[(ax-9,y-ar-2),(ax-3,y-10),(ax+3,y-2)],2)
+    if kind=="sentinel":
+        # Root sentinel: broad mossy carapace and asymmetric bark fins.
         for j in range(3):
-            xx=ax-a//2+j*a//2
-            plate(s,xx,y-8,8,7,shell)
-        plate(s,x,y-10,12,7,shell)
-        plate(s,hx-3,y-16,9,5,shell)
-    if kind in ("sentinel","amber"):
-        for j in range(2):
-            shard(s,ax-11+j*16,y-12,7,12+j*4,accent)
+            xx=ax-15+j*13;yy=y-14
+            pts=[(xx-6,yy),(xx-8,yy-16-j%2*4),(xx+1,yy-23),(xx+8,yy-10),(xx+6,yy)]
+            polygon(s,INK,pts);polygon(s,tone(shell,1.08),pts[1:]);line(s,tone(accent,1.20),pts[1:3],2)
+    elif kind=="amber":
+        gem(s,ax-7,y-10,10,14,accent);gem(s,ax+7,y-9,6,9,accent)
     elif kind=="root":
         for j in range(2):
-            xx=ax-8+j*12
-            polygon(s,tone(accent,.68),[(xx,y-7),(xx-11,y-26),(xx+7,y-23),(xx+7,y-12)])
-            line(s,tone(accent,1.17),[(xx,y-8),(xx-5,y-22)])
+            xx=ax-9+j*14;yy=y-12
+            pts=[(xx,yy+4),(xx-15,yy-12),(xx-10,yy-24),(xx+6,yy-17),(xx+8,yy-7)]
+            polygon(s,INK,pts);polygon(s,(90,132,65),pts[1:]);curved(s,(171,197,100),[pts[0],(xx-4,yy-7),pts[2]],2)
     elif kind in ("shooter","mystic"):
-        shard(s,ax,y-7,9,19,accent)
+        gem(s,ax-6,y-11,10,17,accent)
         if kind=="mystic":
-            for j in range(2):shard(s,ax-13+j*23,y-8,5,11,accent)
+            gem(s,ax+8,y-9,6,12,accent);gem(s,x-4,y-15,5,8,accent)
     elif kind=="mender":
-        oval(s,ax,y-4,14,9,shell,-.15)
-        line(s,accent,[(ax-5,y-4),(ax+5,y-4)],2);line(s,accent,[(ax,y-9),(ax,y+1)],2)
-        for j in range(2):shard(s,x-10+j*11,y-10,4,11,accent)
+        carapace(s,ax,y-7,17,10,(134,161,146),-.16,gold)
+        line(s,(236,248,203),[(ax-5,y-7),(ax+5,y-7)],3);line(s,(236,248,203),[(ax,y-12),(ax,y-2)],3)
+        gem(s,x,y-14,6,9,accent)
     elif kind=="queen":
-        pts=[(hx-10,y-17),(hx-12,y-31),(hx-4,y-26),(hx,y-39),(hx+5,y-26),(hx+12,y-32),(hx+10,y-17)]
-        polygon(s,INK,pts);line(s,tone(accent,1.26),pts,3);shard(s,hx,y-21,4,8,(223,120,240))
-    if kind in ("bee","runner","guard","shooter","mystic","queen"):
-        # Corruption is visible in the shell rather than replacing every color.
-        line(s,accent,[(ax-8,y-5),(ax-2,y),(ax-5,y+5),(ax+3,y+8)])
+        pts=[(hx-12,y-19),(hx-15,y-32),(hx-5,y-27),(hx,y-43),(hx+5,y-27),(hx+14,y-34),(hx+11,y-19)]
+        polygon(s,INK,pts);polygon(s,tone(gold,.75),pts[1:]);line(s,tone(gold,1.48),pts,3);gem(s,hx,y-29,5,8,(231,126,240))
+    if bee:
+        xx=ax-7;yy=y+3
+        curved(s,tone(accent,.50),[(xx-12,yy-2),(xx-3,yy-3),(xx+2,yy+3),(xx-2,yy+8),(xx+8,yy+12)],3)
+        curved(s,accent,[(xx-12,yy-2),(xx-3,yy-3),(xx+2,yy+3),(xx-2,yy+8),(xx+8,yy+12)],1)
     return s
 
 def spirit(key,i,phase):
     body,shell,accent,kind,sx,sy=DESIGNS[key]
     s=pygame.Surface((176,108),pygame.SRCALPHA)
-    t=i*math.tau/6 if i<6 else (i-8)*math.tau/4 if 8<=i<=11 else (i-12)*math.pi/2 if i>=12 else math.pi/2 if i==6 else math.pi
-    cx,cy=88+(5 if i==6 else -3 if i==7 or i>=12 else 0),52+round(2*math.sin(t))
-    small=kind=="wisp";rad=14 if small else 24
-    # Distinct floating crystal beings: curved tendrils, articulated orbiting plates.
-    n=3 if small else 6
-    for j in range(n):
-        angle=j*math.tau/n+t*.24
-        r=rad+10+(8 if i==6 else -4 if i>=12 else 0)
-        x=cx+math.cos(angle)*r;y=cy+math.sin(angle)*r*.72
-        xx=cx+math.cos(angle+.20*math.sin(t+j))*(r+14);yy=cy+math.sin(angle+.20*math.sin(t+j))*(r+14)*.72
-        joint(s,[(cx,cy),(x,y),(xx,yy)],shell,4 if small else 6)
-        shard(s,round(xx),round(yy),5 if small else 7,9 if small else 13,accent)
-    oval(s,cx,cy,rad+4,rad,body,.18)
-    for j in range(3 if small else 5):
-        a=j*math.tau/(3 if small else 5)+t*.15
-        xx=cx+round(math.cos(a)*(rad-4));yy=cy+round(math.sin(a)*(rad-6))
-        plate(s,xx,yy,7 if small else 11,6 if small else 9,shell)
-    shard(s,cx,cy+rad//2,rad//2,rad+phase,accent)
-    if kind=="seal":
+    t=pose(i);strike=i==6;hit=i>=12
+    cx,cy=88+(5 if strike else -3 if hit else 0),55+round(2*math.sin(t))
+    # Every ancient creature gets a distinct body, not the same radial crystal.
+    if kind=="wisp":
+        # Wisplike, tapered crystal moth with flowing tendrils.
+        for j in range(3):
+            dy=j*9-9
+            pts=[(cx+7,cy+dy),(cx-8,cy+dy+math.sin(t+j)*4),(cx-26,cy+dy+math.sin(t+j+1)*7),(cx-41,cy+dy+math.sin(t+j+2)*8)]
+            curved(s,tone(shell,.55),pts,5);curved(s,accent,pts,2)
+        for j in (-1,1):
+            yy=cy+j*7;h=19+6*math.sin(t+j)
+            pts=[(cx-5,yy),(cx-22,yy+j*h),(cx-34,yy+j*(h-5)),(cx-19,yy+j*3)]
+            polygon(s,INK,pts);polygon(s,tone(shell,1.25),pts[1:]);line(s,accent,pts[1:3],1)
+        carapace(s,cx,cy,20,13,body,-.15)
+        gem(s,cx+8,cy,9,14,accent)
+    elif kind=="seal":
+        # Monumental stone scarab, bronze seal on its shell and plated legs.
+        for j in range(3):
+            y=cy+8;xx=cx-22+j*20;sw=math.sin(t+j*math.pi)*6
+            sculpted_leg(s,(xx,y),(xx-15+j*12,y+13),(xx-20+j*20+sw,92),(xx-15+j*20+sw,96),shell,False,True)
+        carapace(s,cx-15,cy,38,25,(83,79,79),-.05,(192,159,86))
+        carapace(s,cx+22,cy-3,21,21,shell,.18,(204,171,101))
+        for j in (-1,1):
+            pts=[(cx+33,cy+j*7),(cx+56,cy+j*17),(cx+65,cy+j*12),(cx+54,cy+j*2)]
+            polygon(s,INK,pts);polygon(s,tone(shell,1.17),pts[1:]);line(s,accent,pts[1:3],2)
+        gem(s,cx-15,cy-8,15,19,accent)
+        for j in range(3):
+            xx=cx-36+j*15;curved(s,tone(accent,.64),[(xx,cy-20),(xx+5,cy-8),(xx+4,cy+12)],2)
+    elif kind=="origin":
+        # Floating organic heart with articulated roots, ribbed shell and
+        # a luminous core. The branches curl individually during the attack.
+        for j in range(5):
+            angle=(j-2)*.55
+            xx=cx+math.sin(angle)*29;yy=cy+14+math.cos(angle)*9
+            endx=cx+math.sin(angle)*65+5*math.sin(t+j)
+            endy=cy+34+math.cos(angle)*9-7*math.sin(t+j)-(9 if strike else 0)
+            pts=[(xx,yy),(xx+math.sin(angle)*13,yy+8),(endx,endy),(endx+4,endy-9)]
+            curved(s,INK,pts,10);curved(s,tone(shell,.62),pts,7);curved(s,tone(shell,1.3),pts,2)
+        carapace(s,cx,cy-5,32,29,body,.0)
+        for j in (-1,1):
+            carapace(s,cx+j*19,cy-13,15,20,shell,j*.35,(155,93,181))
+        gem(s,cx,cy-5,14+(2 if strike else 0),21+phase,accent)
+        for j in (-1,1):curved(s,accent,[(cx+j*21,cy-20),(cx+j*14,cy-9),(cx+j*22,cy+6)],2)
+    else:
+        # Eternal Core: a regal levitating relic with independent crescent
+        # shell segments, faceted central crystal and a gold diadem.
+        pulse=math.sin(t)
         for j in range(4):
-            a=j*math.pi/2
-            x=cx+round(math.cos(a)*31);y=cy+round(math.sin(a)*23)
-            plate(s,x,y,10,7,(174,145,82))
-    if kind=="eternal":
-        for j in range(4):
-            a=j*math.pi/2+t*.18
-            x=cx+round(math.cos(a)*34);y=cy+round(math.sin(a)*25)
-            shard(s,x,y,6,12,(252,196,105))
+            a=j*math.tau/4+t*.12
+            xx=cx+round(math.cos(a)*(39+phase));yy=cy+round(math.sin(a)*27)
+            gem(s,xx,yy,7,10,(247,192,109))
+        for sign in (-1,1):
+            dx=sign*(26+round(4*pulse)+(5 if strike else 0))
+            pts=[(cx+dx-sign*5,cy-30),(cx+dx+sign*17,cy-19),(cx+dx+sign*20,cy+5),(cx+dx+sign*7,cy+28),(cx+dx-sign*6,cy+20),(cx+dx+sign*6,cy),(cx+dx-sign*3,cy-17)]
+            polygon(s,INK,pts);polygon(s,tone(shell,.65),pts[1:]);polygon(s,tone(shell,1.15),[pts[0],pts[1],pts[2],pts[-1]])
+            curved(s,(211,161,91),pts[:4],3)
+        gem(s,cx,cy,23,32+phase,accent)
+        gem(s,cx,cy,10,17,(255,228,179))
+        pts=[(cx-18,cy-32),(cx-23,cy-44),(cx-7,cy-39),(cx,cy-51),(cx+7,cy-39),(cx+23,cy-44),(cx+18,cy-32)]
+        polygon(s,INK,pts);line(s,(238,187,101),pts,3);gem(s,cx,cy-40,4,7,(248,194,249))
     return s
-
 @lru_cache(maxsize=256)
 def frame(key,i,phase=1):
     i=int(i)%15;phase=max(1,min(5,int(phase)))
