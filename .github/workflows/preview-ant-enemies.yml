@@ -25,15 +25,18 @@ jobs:
           from PIL import Image,ImageDraw
           pygame.init()
           assert set(art.DESIGNS)==set(A.ENEMIES)
+          assert art.approved is not None, "Approved ant_enemy_approved.py resource bundle must be uploaded before release"
+          assert set(art.approved.ASSETS)==set(art.DESIGNS)
+          assert sum(len(v) for v in art.approved.ASSETS.values())==42
           out=Path("enemy-preview");out.mkdir()
           keys=list(art.DESIGNS)
           for page in range(2):
               sheet=Image.new("RGB",(960,440),(39,34,32))
               d=ImageDraw.Draw(sheet)
               for i,key in enumerate(keys[page*8:page*8+8]):
-                  fs=[art.frame(key,k) for k in range(15)]
+                  fs=[art.frame(key,k) for k in range(16)]
                   assert all(f.get_bounding_rect().width>0 for f in fs)
-                  assert len({pygame.image.tobytes(f,"RGBA") for f in fs})>=8
+                  assert len({pygame.image.tobytes(f,"RGBA") for f in fs})==len(art.approved.ASSETS[key])
                   assert A.surface({"IMG":{}},key,0) is fs[0]
                   assert art.boss_frame(key,6,3).get_width()==230
                   im=Image.frombytes("RGBA",fs[0].get_size(),pygame.image.tobytes(fs[0],"RGBA"))
@@ -46,7 +49,7 @@ jobs:
                   frames=[Image.frombytes("RGBA",f.get_size(),pygame.image.tobytes(f,"RGBA")) for f in fs]
                   frames[0].save(out/(key+".gif"),save_all=True,append_images=frames[1:6],duration=115,loop=0,disposal=2)
               sheet.save(out/f"enemies-{page+1}.png")
-          print("14 isolated enemy designs and 210 poses validated.")
+          print("14 approved enemy designs, 42 unique drawings: four animated sequences and ten static designs.")
           PY
       - uses: actions/upload-artifact@v4
         with:
