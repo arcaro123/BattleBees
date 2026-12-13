@@ -128,6 +128,15 @@ for lv in (51,52,53,54,55):
 b=A.Battle(q,53,E.ANTS);b.time=36;b.update_objective(.01)
 assert b.boss and b.boss.key=="seal_guardian"
 b.boss.hp=b.boss.maxhp*.4;b.update_objective(.01);assert b.boss_phase==2
+# The final guardian has four distinct phase thresholds and cannot be bypassed.
+b=A.Battle(q,55,E.ANTS);b.time=43;b.update_objective(.01)
+assert b.boss and b.boss.key=="eternal_core" and b.boss_phase==1
+for phase in (2,3,4):
+    b.boss.hp=b.boss.maxhp*(1-(phase-1)/4-.01);b.update_objective(.01)
+    assert b.boss_phase==phase
+b.enemy_hp=1;u=A.Unit("worker",0,900,100,100,500,40,20,1,15);b.attack(u,None)
+assert b.enemy_hp==1
+b.boss.hp=0;b.attack(u,None);assert b.enemy_hp==0
 q["progress"]=15;q["stars"]["55"]=3;q["seen_enemies"]=["eternal_core"]
 saved_extension=copy.deepcopy(g.sv);saved_extension["empire"]["ants"]=q;E.normalize(saved_extension)
 assert saved_extension["empire"]["ants"]["progress"]==15
