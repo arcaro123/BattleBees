@@ -82,9 +82,9 @@ class Battle:
             if level in (43,44,46):self.spec["enemy_hp"]*=1.08
         if level==45:
             self.enemy_scale*=.96;self.enemy_attack*=.94
-        if level in (50,53):
+        if level in (50,53,55):
             # Final boss is the main obstacle; normal waves must not overwhelm the army.
-            self.enemy_scale=1.15 if level==50 else 1.65;self.enemy_attack=1.10 if level==50 else 1.45
+            self.enemy_scale={50:1.15,53:1.65,55:1.80}[level];self.enemy_attack={50:1.10,53:1.45,55:1.55}[level]
             self.spec["spawns"]=tuple((k,t,max(4,interval*.95)) for k,t,interval in MISSIONS[level]["spawns"])
             self.spec["enemy_hp"]=MISSIONS[level]["enemy_hp"]*1.12
         if challenge:
@@ -281,7 +281,13 @@ class Battle:
         if self.windup>0:
             self.windup=max(0.,self.windup-dt)
             if self.windup>0:return
-            if self.level==53 and phase==2:
+            if self.level==55 and phase in (2,4):
+                for ally in self.units:
+                    if ally.side==1 and ally is not b and ally.hp>0:ally.buff=max(ally.buff,5.)
+                if phase==4:
+                    for u in sorted((a for a in self.units if a.side==0 and a.hp>0 and abs(a.x-b.x)<=150),key=lambda a:abs(a.x-b.x))[:4]:
+                        self.hit(b,u,b.atk*.85);u.slow=max(u.slow,2.)
+            elif self.level==53 and phase==2:
                 for ally in self.units:
                     if ally.side==1 and ally is not b and ally.hp>0:ally.buff=max(ally.buff,5.)
             elif self.level==45 and phase%2==1 or self.level==50 and phase in (2,4):

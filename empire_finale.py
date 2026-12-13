@@ -16,6 +16,8 @@ ROWS={
 51:(6500,5300,320,1350,20,(("amber_sentry",9,18),("root_worker",16,13),("root_wisp",35,24)),"nodes",4),
 52:(6900,1,330,1600,25,(("amber_sentry",6,22),("cave_mender",19,28),("root_worker",32,14)),"defend",175),
 53:(7300,4500,350,2400,40,(("amber_sentry",13,25),("cave_mender",32,32),("root_wisp",43,28)),"boss",3),
+54:(7800,5800,360,2800,45,(("amber_sentry",8,22),("cave_mender",26,34),("root_sentinel",40,28)),"roots",0),
+55:(8300,5500,380,3600,55,(("amber_sentry",12,27),("root_wisp",28,30),("cave_mender",46,42)),"boss",4),
 }
 NAMES={
 42:("La rebel·lió de les obreres","The workers' rebellion"),
@@ -30,6 +32,8 @@ NAMES={
 51:("Les galeries oblidades","The forgotten galleries"),
 52:("El refugi de cristall","The crystal refuge"),
 53:("El Guardià del Segell","The Seal Guardian"),
+54:("Les arrels del silenci","The roots of silence"),
+55:("El Nucli Etern","The Eternal Core"),
 }
 def missions():
     return {lv:dict(hp=hp,enemy_hp=ehp,food=food,reward=reward,crystals=crystals,
@@ -46,8 +50,9 @@ ENEMIES={
 "amber_sentry":("guard",510,24,39,24,1.4,25),
 "cave_mender":("honey",240,15,37,110,1.6,18),
 "seal_guardian":("obsidian",7200,48,20,60,1.7,51),
+"eternal_core":("obsidian",9200,54,18,70,1.85,58),
 }
-BOSSES={45:("corrupt_queen",3,24),50:("origin",5,30),53:("seal_guardian",3,35)}
+BOSSES={45:("corrupt_queen",3,24),50:("origin",5,30),53:("seal_guardian",3,35),55:("eternal_core",4,42)}
 PALETTES={
 41:((48,69,87),(111,137,86),(211,180,92)),
 42:((61,67,81),(105,112,65),(225,170,76)),
@@ -62,6 +67,8 @@ PALETTES={
 51:((41,35,28),(107,76,45),(225,170,75)),
 52:((23,47,63),(55,91,112),(130,218,228)),
 53:((31,37,48),(72,76,89),(217,187,115)),
+54:((23,38,33),(61,91,67),(159,219,132)),
+55:((24,23,43),(83,58,102),(237,178,132)),
 }
 _CACHE={}
 def scenery(level):
@@ -129,10 +136,18 @@ def scenery(level):
             column(x,42+(x%3)*7,24,148-(x%3)*7)
             if level==51:hexagon(x+12,101,28,shade(light,.65),2)
             elif level==52:crystal(x+37,186,45+x%60)
+            elif level==54:
+                pygame.draw.lines(s,shade(light,.65),False,[(x,0),(x+18,57),(x-12,112),(x+30,192)],5)
+            elif level==55:
+                hexagon(x+12,100,34,shade(light,.6),2);crystal(x+37,186,60+x%50)
             else:pygame.draw.arc(s,light,(x-15,44,86,120),0,math.pi,3)
         for x in (100,270,440):crystal(x,185,46 if level==51 else 74)
-        if level==53:
+        if level in (53,55):
             for r in (35,50,68):hexagon(270,105,r,shade(light,.8),2)
+            if level==55:
+                for j in range(8):
+                    angle=j*math.tau/8
+                    pygame.draw.line(s,light,(270,105),(270+int(math.cos(angle)*80),105+int(math.sin(angle)*80)),2)
     else:
         for x in range(25,W,88):column(x,36,23,158)
         for x in (110,270,430):
@@ -177,7 +192,7 @@ def citadel(level):
 
 def music(level,phase=0):
     if level==45:return "empire_queen_final" if phase>=3 else "empire_queen"
-    if level==53:return "empire_origin_final" if phase>=3 else "empire_origin"
+    if level in (53,55):return "empire_origin_final" if phase>=3 else "empire_origin"
     if level==50:return "empire_origin_final" if phase>=4 else "empire_origin"
     return "empire_rebellion" if level<=45 else "empire_alliance"
 
@@ -192,7 +207,14 @@ def boss_frame(key,index,phase,original):
     pulse=math.sin(index*math.tau/6)
     col=(205+phase*8,105+phase*12,230)
     dark=(46,23,56);edge=(104,56,132)
-    if key=="seal_guardian":
+    if key=="eternal_core":
+        im=pygame.transform.scale(original,(100,72));s.blit(im,im.get_rect(center=(cx,cy)))
+        for j in range(8):
+            a=j*math.tau/8+index*.08
+            x=cx+int(math.cos(a)*(34+phase*2));y=cy+int(math.sin(a)*31)
+            pygame.draw.polygon(s,(237,178,132),[(x,y-6),(x+5,y),(x,y+6),(x-5,y)],2)
+        pygame.draw.circle(s,(247,222,174),(cx,cy),9+phase*2,3)
+    elif key=="seal_guardian":
         im=pygame.transform.scale(original,(100,72));s.blit(im,im.get_rect(center=(cx,cy)))
         for j in range(6):
             angle=j*math.tau/6+index*.06
