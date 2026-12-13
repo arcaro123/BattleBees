@@ -1,0 +1,64 @@
+name: BattleAnts fifteen landscape validation
+on:
+  push:
+    branches: [battleants-scenery-15-20261213]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow pygame-ce
+      - name: Render and verify all campaign backgrounds
+        run: |
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          from pathlib import Path
+          import hashlib
+          from ant_landscape_art import render,THEMES
+          import ant_battle as A
+          assert set(THEMES)==set(A.MISSIONS)==set(range(41,56))
+          out=Path("battleants-maps");out.mkdir()
+          hashes=set()
+          for lv in sorted(THEMES):
+              im=render(lv)
+              assert im.size==(1080,540) and im.mode=="RGB"
+              assert len(im.getcolors(1080*540))>100
+              hashes.add(hashlib.sha256(im.tobytes()).hexdigest())
+              im.save(out/f"map-{lv-40:02}.png")
+          assert len(hashes)==15
+          for j in range(3):
+              sheet=Image.new("RGB",(1080,900),(28,26,32))
+              d=ImageDraw.Draw(sheet)
+              for i,lv in enumerate(range(41+j*5,46+j*5)):
+                  x=i%2*540;y=i//2*300
+                  sheet.paste(render(lv).resize((540,270),Image.Resampling.NEAREST),(x,y))
+                  d.text((x+10,y+277),str(lv-40)+" — "+A.MISSIONS[lv]["name"][0],fill=(248,221,176))
+              sheet.save(out/f"overview-{j+1}.png")
+          print("15 unique 1080x540 landscape assets validated")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: battleants-landscapes
+          path: battleants-maps/
+  in-game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pygame-ce pillow
+      - run: python .github/bake_evolutions.py
+      - run: python .github/install_approved_bosses.py
+      - run: python .github/test_formicaria_complete.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: battleants-landscapes-engine
+          path: /tmp/formicaria-complete/*.png
