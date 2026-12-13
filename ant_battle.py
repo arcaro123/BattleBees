@@ -662,6 +662,10 @@ def draw(g,n,empire):
     for u in sorted(b.units,key=lambda a:a.lane):
         i=int(g.anim*10)%6 if u.moving else 7 if u.cd>u.interval*.90 else 6 if u.cd>u.interval*.75 else 0
         im=empire_world.menu_ant(u.key,b.evo.get(u.key,False),b.mut.get(u.key))[i] if u.side==0 and u.key in SPECS else surface(n,u.key,i)
+        if u.side==1 and u.key in ant_enemy_art.DESIGNS:
+            if u.flash>0:i=12+int(g.anim*22)%3
+            elif not u.moving and i not in (6,7):i=8+int(g.anim*5)%4
+            im=ant_enemy_art.frame(u.key,i,b.boss_phase if u is b.boss else 1)
         if u is b.boss:
             if u.key in ant_enemy_art.DESIGNS:im=ant_enemy_art.boss_frame(u.key,i,b.boss_phase)
             else:im=finale.boss_frame(u.key,i,b.boss_phase,im)
