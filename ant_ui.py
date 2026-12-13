@@ -152,10 +152,11 @@ def draw(g,n,E):
                  (lambda x,y:n["draw_gear"](x,y,14,n["C_DARK"]),go("ant_options"),0))
         for i,(fn,act,bd) in enumerate(entries):g.icon_button(pygame.Rect(98+i*88,495,80,42),fn,act,bd)
         button((630,500,200,32),"Veure la història","Watch the story",lambda:ant_battle.begin_replay(g,E),font=S)
-        card((394,326,152,146))
-        fitcenter(L("L’IMPERI","THE EMPIRE"),470,348,142,F,gold)
-        button((400,374,140,48),"Entra","Enter",lambda:civilization.open_mode(g,E),p["progress"]>=5,True,F)
-        fitcenter(L("Construeix i evoluciona","Build and evolve") if p["progress"]>=5 else L("Supera el nivell 5","Clear level 5"),470,445,144,S)
+        if civilization.unlocked(p):
+            card((394,326,152,146))
+            fitcenter(L("L’IMPERI","THE EMPIRE"),470,348,142,F,gold)
+            button((400,374,140,48),"Entra","Enter",lambda:civilization.open_mode(g,E),True,True,F)
+            fitcenter(L("Construeix i evoluciona","Build and evolve"),470,445,144,S)
         return True
     if state=="ant_news":
         notes=(
