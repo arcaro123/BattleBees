@@ -43,14 +43,18 @@ def bg(tier):
             q=(y-CH*3)/(CH*6);col=(int(78-39*q),int(57-26*q),int(43-14*q))
         pygame.draw.line(s,col,(0,y),(s.get_width(),y))
     for j in range(7):
-        x=j*121-15;pygame.draw.polygon(s,(105,136,111),[(x,CH*2),(x+50,30+j%3*9),(x+117,CH*2)])
+        x=j*121-15;pygame.draw.polygon(s,(115,148,133),[(x,CH*2),(x+50,20+j%3*9),(x+117,CH*2)])
+        pygame.draw.polygon(s,(87,119,98),[(x-24,CH*2),(x+30,42+j%3*6),(x+89,CH*2)])
     for j in range(5):
         x=30+j*165;y=14+j%2*13
         for dx,dy,w in ((0,6,36),(9,0,45),(34,8,31)):
             pygame.draw.rect(s,(206,222,210),(x+dx,y+dy,w,8),border_radius=3)
-    for j in range(900):
+    for j in range(1900):
         x=r.randrange(s.get_width());y=r.randrange(CH*2,s.get_height());v=r.choice((-12,9,16))
         col=s.get_at((x,y));pygame.draw.rect(s,tuple(max(0,min(255,col[i]+v)) for i in range(3)),(x,y,r.choice((2,3,5)),2))
+    for j in range(35):
+        x=r.randrange(8,s.get_width()-8);y=r.randrange(CH*3+5,s.get_height()-5)
+        pygame.draw.ellipse(s,(66,54,46),(x,y,9,5));pygame.draw.line(s,(114,91,67),(x+2,y),(x+6,y),1))
     for x in range(0,s.get_width(),7):
         pygame.draw.line(s,(128,151,87),(x,CH*2+2),(x+r.randrange(-2,3),CH*2-r.randrange(3,10)),2)
     for y in range(3,C.H):
@@ -62,11 +66,29 @@ def draw_building(s,r,kind):
     c=COLORS[kind];x,y=r.center
     if kind=="tunnel":return
     if r.y==Y+2*CH and kind!="entrance":
-        pygame.draw.rect(s,(79,59,44),(x-17,y-5,34,18))
-        pygame.draw.rect(s,c,(x-15,y-4,30,15),1)
-        pygame.draw.polygon(s,(43,47,37),[(x-21,y-4),(x,y-16),(x+21,y-4)])
-        pygame.draw.line(s,c,(x-20,y-5),(x,y-15),2)
-        pygame.draw.rect(s,(235,204,136),(x-4,y+2,8,10))
+        if kind in ("farm","garden"):
+            pygame.draw.ellipse(s,(53,63,38),(x-20,y+4,40,12))
+            for dx in (-13,0,13):
+                pygame.draw.line(s,(163,128,82),(x+dx,y+9),(x+dx,y-9),3)
+                pygame.draw.ellipse(s,c,(x+dx-7,y-12,14,9))
+                pygame.draw.line(s,(188,209,132),(x+dx-4,y-8),(x+dx+2,y-9),1)
+        elif kind=="watch":
+            pygame.draw.rect(s,(49,63,61),(x-12,y-11,24,27))
+            pygame.draw.rect(s,c,(x-11,y-10,22,25),1)
+            for dx in (-11,-1,9):pygame.draw.rect(s,c,(x+dx-2,y-16,6,6))
+            pygame.draw.rect(s,(29,35,34),(x-3,y-5,6,11))
+        elif kind=="embassy":
+            pygame.draw.polygon(s,(67,53,35),[(x-22,y-5),(x,y-18),(x+22,y-5)])
+            pygame.draw.line(s,GOLD,(x-21,y-5),(x+21,y-5),2)
+            for dx in (-12,0,12):pygame.draw.rect(s,c,(x+dx-2,y-3,5,17))
+            pygame.draw.rect(s,(94,70,43),(x-20,y+14,40,3))
+        else:
+            pygame.draw.rect(s,(79,59,44),(x-17,y-5,34,18))
+            pygame.draw.rect(s,c,(x-15,y-4,30,15),1)
+            pygame.draw.polygon(s,(43,47,37),[(x-21,y-4),(x,y-16),(x+21,y-4)])
+            pygame.draw.line(s,c,(x-20,y-5),(x,y-15),2)
+            for dx in (-9,6):pygame.draw.rect(s,c,(x+dx,y+1,7,10))
+            if kind=="workshop":pygame.draw.rect(s,(94,89,72),(x+10,y-18,6,12))
         return
     if kind=="entrance":
         pygame.draw.ellipse(s,(135,94,58),(x-18,y-10,36,24))
@@ -138,7 +160,7 @@ def threat_sprite(kind,frame,images):
 def ant_icon(s,g,a,x,y):
     role=a["role"];k={"gather":"worker","builder":"carpenter","scholar":"medic","guard":"guard"}[role]
     fr=empire_world.menu_ant(k)[int(g.anim*8)%6]
-    size=(25,16);cache=("ant",id(fr))
+    size=(32,21);cache=("ant",id(fr))
     if cache not in CACHE:CACHE[cache]=(fr,pygame.transform.scale(fr,size))
     im=CACHE[cache][1]
     if "wings" in a.get("traits",[]):
@@ -190,7 +212,7 @@ def draw(g,n,E):
                 draw_building(s,r,kind)
                 if getattr(g,"civil_tab","build")=="build" and getattr(g,"civil_selected","farm")=="embassy" and C.can_build(d,x,y,"embassy"):pygame.draw.rect(s,GOLD,r.inflate(-2,-2),2)
             else:
-                pygame.draw.rect(s,(92,108,87) if y<3 else (98,76,57) if y<=4+d["tier"] else (36,40,39),r,1)
+                pygame.draw.rect(s,(92,108,87) if y<3 else (76,63,51) if y<=4+d["tier"] else (36,40,39),r,1)
                 chosen=getattr(g,"civil_selected","farm")
                 if getattr(g,"civil_tab","build")=="build" and C.can_build(d,x,y,chosen):pygame.draw.rect(s,(112,150,103),r.inflate(-4,-4),1)
             if getattr(g,"civil_tab","build")=="build":g.btn(r,lambda x=x,y=y:cell(x,y))
@@ -210,6 +232,7 @@ def draw(g,n,E):
         py=Y+CH*2-5-(8+int(math.sin(g.anim*4)*4) if a["kind"]=="bird" else 0)
         s.blit(im,im.get_rect(midbottom=(px,py)))
     # Live threat card is separate from buildable terrain.
+    pygame.draw.rect(s,EDGE,(X-1,Y-1,CW*C.W+2,CH*C.H+2),1)
     panel(pygame.Rect(12,435,752,50))
     raid=d["raid"]
     if raid:
@@ -222,7 +245,7 @@ def draw(g,n,E):
     label(l("Defensa","Defense")+f" {C.defense(d):.0f}",22,464,230,S,MUTED)
     if d["log"]:label(l(*EVENTS[d["log"][-1]]),310,464,280,S,MUTED)
     panel(pygame.Rect(774,96,294,389))
-    tabs=(("build","Construir","Build"),("people","Població","People"),("genes","Genètica","Genetics"),("era","Història","Story"))
+    tabs=(("build","Obres","Build"),("people","Feina","Jobs"),("genes","Gens","Genes"),("era","Eres","Eras"))
     for j,(k,ca,en) in enumerate(tabs):btn((780+j*71,102,69,30),ca,en,lambda k=k:tab(k),True,getattr(g,"civil_tab","build")==k)
     mode=getattr(g,"civil_tab","build");pg=getattr(g,"civil_page",0)
     if mode=="build":
@@ -249,17 +272,18 @@ def draw(g,n,E):
         label(l("Híbrides amb rol propi","Hybrids have individual roles"),789,449,267,S,MUTED)
     elif mode=="genes":
         label(l("Mostres úniques","Unique samples")+f" · {len(d['samples'])}",788,143,270,F,GOLD)
-        items=d["samples"]+d["hybrids"];pages=max(1,(len(items)+3)//4);pg=max(0,min(pages-1,pg));g.civil_page=pg
-        for i,a in enumerate(items[pg*4:pg*4+4]):
-            y=177+i*63;source=l(*C.ANIMALS[a["source"]][:2])
+        items=d["samples"]+d["hybrids"];pages=max(1,(len(items)+2)//3);pg=max(0,min(pages-1,pg));g.civil_page=pg
+        for i,a in enumerate(items[pg*3:pg*3+3]):
+            y=175+i*86;source=l(*C.ANIMALS[a["source"]][:2])
+            panel(pygame.Rect(784,y-3,273,79))
             if "traits" not in a:
                 label(source+f" · #{a['id']}",790,y,160,F)
                 btn((960,y,94,30),"Incuba","Hatch",lambda sid=a["id"]:act(C.hatch,sid),d["tier"]>=2 and C.count(d,"genetics")>0)
-                label(" · ".join(l(*C.TRAITS[t][:2]) for t in C.ANIMALS[a["source"]][3]),790,y+32,263,S,MUTED)
+                for j,t in enumerate(C.ANIMALS[a["source"]][3]):label("· "+l(*C.TRAITS[t][:2]),792,y+25+j*15,250,S,MUTED)
             else:
                 ant_icon(s,g,a,800,y+12);label(source+f" · F{a['id']:03}",821,y,230,F)
-                label(" · ".join(l(*C.TRAITS[t][:2]) for t in a["traits"]),790,y+23,263,S,MUTED)
-                btn((790,y+42,265,20),l(*ROLE_NAMES[a["role"]]),l(*ROLE_NAMES[a["role"]]),lambda aid=a["id"],role=a["role"]:act(C.assign_hybrid,aid,C.ROLES[(C.ROLES.index(role)+1)%4]))
+                for j,t in enumerate(a["traits"]):label("· "+l(*C.TRAITS[t][:2]),792,y+22+j*15,166,S,MUTED)
+                btn((957,y+42,95,24),l(*ROLE_NAMES[a["role"]]),l(*ROLE_NAMES[a["role"]]),lambda aid=a["id"],role=a["role"]:act(C.assign_hybrid,aid,C.ROLES[(C.ROLES.index(role)+1)%4]))
         if not items:label(l("Les victòries aporten una mostra.","Victories grant one sample."),790,186,265,S,MUTED)
         btn((785,442,56,31),"<","<",lambda:setattr(g,"civil_page",pg-1),pg>0)
         label(f"{pg+1}/{pages}",895,451,70)
