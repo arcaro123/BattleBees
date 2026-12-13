@@ -458,8 +458,8 @@ def replay_sequence(p):
     if progress<len(MISSIONS) and p.get("story_seen_before",0)>=progress+1:
         scenes.append((41+progress,"before"))
     colony=p.get("civilization")
-    if progress>=5 and isinstance(colony,dict):
-        scenes.extend((45,"civil:"+str(i)) for i in colony.get("milestones",[]) if isinstance(i,int) and 0<=i<len(civilization.MILESTONES))
+    if civilization.unlocked(p) and isinstance(colony,dict):
+        scenes.extend((55,"civil:"+str(i)) for i in colony.get("milestones",[]) if isinstance(i,int) and 0<=i<len(civilization.MILESTONES))
     return scenes
 
 def begin_replay(g,empire):
@@ -528,7 +528,7 @@ def finish(g,empire):
     P.record_battle(p,b)
     if first:
         p["progress"]=min(max(MISSIONS)-40,p["progress"]+1)
-        if p["progress"]>=5 and not isinstance(p.get("civilization"),dict):p["civilization"]=civilization.defaults()
+        if civilization.unlocked(p) and not isinstance(p.get("civilization"),dict):p["civilization"]=civilization.defaults()
     b.reward=reward;b.crystals=crystals;b.first=first
     g.save();g._go("ant_result")
 def tick(g,dt,empire):

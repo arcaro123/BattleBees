@@ -3,6 +3,9 @@ import math
 
 W,H=16,9
 MAX_POP=180
+CAMPAIGN_REQUIRED=15
+
+def unlocked(profile):return profile.get("progress",0)>=CAMPAIGN_REQUIRED
 ROLES=("gather","builder","scholar","guard")
 TRAITS={
  "wings":("Ales","Wings","gather",.55),"vision":("Visió","Vision","scholar",.35),"agility":("Agilitat","Agility","guard",.35),
@@ -70,7 +73,7 @@ TECHS=(
  (400,28,"Civilització intel·ligent","Intelligent civilization"),
 )
 MILESTONES=(
- ("Els primers túnels","First tunnels","Meruem","Després de derrotar el rusc, reconstruirem Formicària pedra a pedra.","After defeating the hive, we will rebuild Formicaria stone by stone."),
+ ("Els primers túnels","First tunnels","Meruem","Després de derrotar el Nucli Etern, reconstruirem Formicària pedra a pedra.","After defeating the Eternal Core, we will rebuild Formicaria stone by stone."),
  ("Una nova societat","A new society","Ariadna","Les formigues han après a repartir les tasques. Podem construir una societat.","The ants have learned to share tasks. We can build a society."),
  ("L'herència de la natura","Nature's inheritance","Arxivera","Cada criatura ens deixa una herència única. Només una nova formiga la podrà portar.","Each creature leaves a unique inheritance. Only one new ant can carry it."),
  ("Més enllà de les galeries","Beyond the galleries","Meruem","El nostre poble ha après a crear, no només a sobreviure.","Our people have learned to create, not merely survive."),
