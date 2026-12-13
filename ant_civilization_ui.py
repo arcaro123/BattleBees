@@ -16,7 +16,7 @@ def open_mode(g,E):
     p=E.profile(g)
     if p["progress"]<5:return False
     if not isinstance(p.get("civilization"),dict):p["civilization"]=C.defaults();g.save()
-    g.civil_tab="build";g.civil_page=0;g.civil_selected="farm";g.civil_notice=0.;g.civil_save=0.;g._go("ant_civilization")
+    g.civil_tab="build";g.civil_page=0;g.civil_selected="farm";g.civil_notice=0.;g.civil_save=0.;g.civil_paused=False;g._go("ant_civilization")
     return True
 def tick(g,dt,E):
     p=E.profile(g)
@@ -87,10 +87,53 @@ def draw_building(s,r,kind):
     else:
         for dx in (-9,2):pygame.draw.rect(s,c,(x+dx,y-7,9,14),border_radius=2)
         pygame.draw.line(s,(236,220,174),(x-9,y),(x+11,y),1)
+def threat_sprite(kind,frame,images):
+    # Existing game sprites where available; compact pixel silhouettes for the new fauna.
+    asset={"beetle":"stag","spider":"spider","frog":"frog"}.get(kind)
+    if asset and images.get("enemy_"+asset):
+        frames=images["enemy_"+asset];im=frames[frame%len(frames)]
+        w,h=im.get_size();ratio=min(82/w,53/h)
+        return pygame.transform.scale(im,(max(1,int(w*ratio)),max(1,int(h*ratio))))
+    key=("threat",kind,frame%4)
+    if key in CACHE:return CACHE[key]
+    p=pygame.Surface((48,28),pygame.SRCALPHA)
+    dark=(45,41,38);brown=(135,104,75);light=(203,170,113);green=(98,143,98)
+    if kind=="bird":
+        pygame.draw.ellipse(p,dark,(16,11,22,12));pygame.draw.ellipse(p,brown,(17,11,20,10))
+        pygame.draw.polygon(p,light,[(22,17),(5,5+frame%4*3),(17,8),(31,17)])
+        pygame.draw.ellipse(p,brown,(31,6,11,10));pygame.draw.polygon(p,light,[(40,9),(47,11),(40,13)]);pygame.draw.rect(p,dark,(37,8,2,2))
+    elif kind=="human":
+        # Distant observer silhouette, no weapon/equipment depiction.
+        pygame.draw.circle(p,(176,151,122),(25,5),4)
+        pygame.draw.rect(p,(96,117,127),(20,9,10,10))
+        pygame.draw.line(p,dark,(23,18),(20,26),3);pygame.draw.line(p,dark,(27,18),(29,26),3)
+        pygame.draw.line(p,(96,117,127),(20,10),(15,17),3);pygame.draw.line(p,(96,117,127),(30,10),(35,15),3)
+    elif kind=="turtle":
+        pygame.draw.ellipse(p,dark,(8,6,29,18));pygame.draw.ellipse(p,green,(10,7,25,15))
+        for x in (15,23,29):pygame.draw.line(p,dark,(x,9),(x-3,20),1)
+        pygame.draw.ellipse(p,green,(32,14,12,8));pygame.draw.rect(p,dark,(39,16,2,2))
+        for x in (12,29):pygame.draw.rect(p,green,(x,21,5,4))
+    elif kind=="lizard":
+        pygame.draw.lines(p,green,False,[(0,20),(11,13),(23,16),(34,15),(42,12)],5)
+        pygame.draw.ellipse(p,green,(34,9,11,8));pygame.draw.rect(p,dark,(40,11,2,2))
+        for x in (16,29):pygame.draw.line(p,green,(x,16),(x-3,23),2)
+    else:
+        pygame.draw.ellipse(p,dark,(12,10,25,13));pygame.draw.ellipse(p,brown,(13,10,23,11))
+        pygame.draw.ellipse(p,brown,(31,8,13,12));pygame.draw.circle(p,light,(33,8),4);pygame.draw.rect(p,dark,(39,12,2,2))
+        if kind=="deer":
+            for x in (17,30):pygame.draw.line(p,brown,(x,18),(x+frame%2,27),3)
+            for x in (34,39):pygame.draw.lines(p,light,False,[(x,9),(x-2,3),(x+2,0)],2)
+        else:
+            pygame.draw.lines(p,light,False,[(13,17),(5,20),(1,17)],2)
+            for x in (18,29):pygame.draw.rect(p,brown,(x,20,5,4))
+    CACHE[key]=pygame.transform.scale(p,(86,50));return CACHE[key]
+
 def ant_icon(s,g,a,x,y):
     role=a["role"];k={"gather":"worker","builder":"carpenter","scholar":"medic","guard":"guard"}[role]
     fr=empire_world.menu_ant(k)[int(g.anim*8)%6]
-    size=(25,16);im=pygame.transform.scale(fr,size)
+    size=(25,16);cache=("ant",id(fr))
+    if cache not in CACHE:CACHE[cache]=(fr,pygame.transform.scale(fr,size))
+    im=CACHE[cache][1]
     if "wings" in a.get("traits",[]):
         rise=int(math.sin(g.anim*8)*3);y-=5+rise
         pygame.draw.ellipse(s,(193,221,214),(x-7,y-10,12,8));pygame.draw.ellipse(s,(193,221,214),(x+1,y-9,13,8))
@@ -144,6 +187,11 @@ def draw(g,n,E):
         pos=tiles[(i*3+int(g.anim*.6+i*.25))%len(tiles)];x,y=C.coords(pos)
         cx=X+x*CW+CW//2+int(math.sin(g.anim*2+i)*11);cy=Y+y*CH+CH//2+8
         ant_icon(s,g,a,cx,cy)
+    if d["raid"]:
+        a=d["raid"];im=threat_sprite(a["kind"],int(g.anim*5)%4,n["IMG"])
+        px=X+CW*C.W-52-int(min(1.,a["elapsed"]/20)*200)
+        py=Y+CH*2-5-(8+int(math.sin(g.anim*4)*4) if a["kind"]=="bird" else 0)
+        s.blit(im,im.get_rect(midbottom=(px,py)))
     # Live threat card is separate from buildable terrain.
     panel(pygame.Rect(12,435,752,50))
     raid=d["raid"]
@@ -210,7 +258,8 @@ def draw(g,n,E):
             btn((785,347,270,38),"Estableix contacte","Establish contact",lambda:act(C.contact),not d["ending"] and C.count(d,"embassy")>0 and d["science"]>=70 and d["defended"]>d["trust"],True)
             label(l("Acords","Agreements")+f" {d['trust']}/3",790,392,265,F,GREEN)
         idx=d["milestones"][-1];label(l(*C.MILESTONES[idx][:2]),790,425,265,F,GOLD)
-        label(l("Història disponible al menú","Story available in menu"),790,453,265,S,MUTED)
+        import ant_battle
+        btn((785,449,270,28),"Veure història","Watch story",lambda:ant_battle.begin_replay(g,E))
     btn((12,497,100,35),"Torna","Back",lambda:close(g))
     btn((124,497,110,35),"Repara","Repair",lambda:act(C.repair),d["integrity"]<100 and d["stone"]>=18)
     btn((246,497,108,35),"Reprèn" if getattr(g,"civil_paused",False) else "Pausa","Resume" if getattr(g,"civil_paused",False) else "Pause",lambda:setattr(g,"civil_paused",not getattr(g,"civil_paused",False)))
