@@ -1,6 +1,7 @@
 """Formicaria progression. Never mutates the bee profile or currencies."""
 import datetime, math, random, time
 import ant_roster
+import ant_civilization
 
 PRODUCTION_HOURS=48.
 FOOD_CAP=4800.
@@ -77,7 +78,7 @@ def defaults():
     return dict(evo={},mut={},pity={k:0 for k in CAPSULES},fragments=0,
                 living=dict(rooms={k:0 for k in CHAMBERS},food=0.,crystals=0.,last=0.),
                 daily={"date":"","wins":0,"kills":0,"claimed":[],"gift":""},weekly={"date":"","wins":0,"kills":0,"claimed":[]},presets=[[],[],[]],exchange={"date":"","used":[0,0,0]},stars={},
-                best_times={},story_seen_before=0,eggs_opened=0,mythics={},gene_levels={},genes={},relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
+                best_times={},civilization=None,story_seen_before=0,eggs_opened=0,mythics={},gene_levels={},genes={},relics=[],relic_equipped=[],skin="earth",seen_enemies=[],slot6=False,items={k:0 for k in ITEMS},armed={k:False for k in ITEMS},survival={"best":0.,"bosses":0,"runs":0})
 def normalize(p,old=None):
     raw=old if isinstance(old,dict) else p
     d=defaults()
@@ -159,6 +160,7 @@ def normalize(p,old=None):
             if isinstance(v,dict) and k in d["evo"] and isinstance(v.get("level"),int):
                 lv=max(1,min(3,v["level"]));choice=v.get("path","")
                 d["mythics"][k]={"level":lv,"path":choice if lv>=3 and choice in ("a","b") else ""}
+    if p["progress"]>=5 and isinstance(raw.get("civilization"),dict):d["civilization"]=ant_civilization.normalize(raw["civilization"])
     p.update(d)
     p["deck"]=valid_deck(p,p["deck"]) or ["worker"]
     p["presets"]=[valid_deck(p,deck) for deck in p["presets"]]

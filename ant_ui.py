@@ -6,10 +6,11 @@ import empire_world
 import ant_battle
 import ant_environment
 import campaign_bridge as bridge
+import ant_civilization_ui as civilization
 
 _ANT_FIT={}
 
-STATES=("ant_mythics","ant_detail","ant_title","ant_news","ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
+STATES=("ant_civilization","ant_mythics","ant_detail","ant_title","ant_news","ant_base","ant_upgrade","ant_equip","ant_colony","ant_lab","ant_shop","ant_codex","ant_stats","ant_options","ant_eggs","ant_egg_open","ant_egg_result","ant_living","ant_daily","ant_campaign","ant_missions","ant_challenges","ant_items","ant_relics","ant_skins","ant_enemy_codex","ant_help")
 TITLES={"ant_mythics":("Formigues mítiques — ascensió i mestratge","Mythic ants — ascension and mastery"),"ant_detail":("Fitxa de la formiga","Ant entry"),
 "ant_base":("Base del formiguer","Anthill base"),"ant_news":("Notícies de BattleAnts","BattleAnts news"),"ant_upgrade":("Taller: millora les formigues","Workshop: upgrade ants"),
 "ant_equip":("Equipa l'exèrcit","Equip your army"),"ant_colony":("Millores del Formiguer","Anthill upgrades"),
@@ -72,6 +73,7 @@ def frame(g,n,E,title=None):
 def draw(g,n,E):
     if g.state not in STATES:return False
     if g.state=="ant_title":bridge.draw_ant_title(g,n,E);return True
+    if g.state=="ant_civilization":return civilization.draw(g,n,E)
     s=n["screen"];txt=n["txt"];tf=n["txt_fit"];F=n["FONT"];M=n["FONT_M"];S=n["FONT_S"];B=n["FONT_B"]
     fg=n["C_TXT"];gold=n["C_GOLD"];L,p=frame(g,n,E);state=g.state
     def button(r,ca,en,fn,ok=True,primary=False,font=S):
@@ -150,6 +152,10 @@ def draw(g,n,E):
                  (lambda x,y:n["draw_gear"](x,y,14,n["C_DARK"]),go("ant_options"),0))
         for i,(fn,act,bd) in enumerate(entries):g.icon_button(pygame.Rect(98+i*88,495,80,42),fn,act,bd)
         button((630,500,200,32),"Veure la història","Watch the story",lambda:ant_battle.begin_replay(g,E),font=S)
+        card((394,326,152,146))
+        fitcenter(L("L’IMPERI","THE EMPIRE"),470,348,142,F,gold)
+        button((400,374,140,48),"Entra","Enter",lambda:civilization.open_mode(g,E),p["progress"]>=5,True,F)
+        fitcenter(L("Construeix i evoluciona","Build and evolve") if p["progress"]>=5 else L("Supera el nivell 5","Clear level 5"),470,445,144,S)
         return True
     if state=="ant_news":
         notes=(
