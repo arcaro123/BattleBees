@@ -9,6 +9,7 @@ import empire_world
 import empire_story
 import ant_progression as P
 import ant_roster
+import ant_civilization as civilization
 import empire_finale as finale
 
 STATES=("ant_story","ant_battle","ant_result")
@@ -456,10 +457,13 @@ def replay_sequence(p):
         if level-40<=progress:scenes.extend(((level,"before"),(level,"after")))
     if progress<len(MISSIONS) and p.get("story_seen_before",0)>=progress+1:
         scenes.append((41+progress,"before"))
+    colony=p.get("civilization")
+    if progress>=5 and isinstance(colony,dict):
+        scenes.extend((55,"civil:"+str(i)) for i in colony.get("milestones",[]) if isinstance(i,int) and 0<=i<len(civilization.MILESTONES))
     return scenes
 
 def begin_replay(g,empire):
-    if g.state not in ("ant_base","ant_title"):return False
+    if g.state not in ("ant_base","ant_title","ant_civilization"):return False
     g.ant_replay_return=g.state
     g.ant_replay_queue=replay_sequence(empire.profile(g))
     replay_scene(g,0);return True
@@ -477,6 +481,8 @@ def replay_scene(g,position):
         import campaign_bridge as bridge
         lines=[row[3 if english else 2] for row in bridge.PROLOGUE]
         speakers=["Narrator" if english else "Narrador","Scarlet Queen" if english else "Reina Escarlata","Narrator" if english else "Narrador","Meruem","Meruem"]
+    elif phase.startswith("civil:"):
+        m=civilization.MILESTONES[int(phase.split(":")[1])];lines=[m[4 if english else 3]];speakers=[m[2]]
     else:lines,speakers=empire_story.scene(level,phase,english)
     g.ant_story=dict(lines=lines,speakers=speakers,index=0,t=0.,level=level,
         after=lambda:replay_scene(g,position+1),replay=True,position=position,paused=False,phase=phase)
@@ -520,7 +526,9 @@ def finish(g,empire):
     if b.outcome:reward=int(reward*(1+.05*(b.rooms.get("victory",1)-1)))
     p["food"]+=reward;p["crystals"]+=crystals
     P.record_battle(p,b)
-    if first:p["progress"]=min(max(MISSIONS)-40,p["progress"]+1)
+    if first:
+        p["progress"]=min(max(MISSIONS)-40,p["progress"]+1)
+        if p["progress"]>=5 and not isinstance(p.get("civilization"),dict):p["civilization"]=civilization.defaults()
     b.reward=reward;b.crystals=crystals;b.first=first
     g.save();g._go("ant_result")
 def tick(g,dt,empire):
@@ -612,6 +620,8 @@ def draw(g,n,empire):
         screen.blit(finale.scenery(d["level"]),(0,0))
         import campaign_bridge as bridge
         chapter=L("Pròleg","Prologue") if d.get("phase")=="prologue" else f"{d['level']-40}. "+L(*MISSIONS[d["level"]]["name"])
+        if d.get("phase","").startswith("civil:"):
+            chapter=L(*civilization.MILESTONES[int(d["phase"].split(":")[1])][:2])
         if d.get("replay"):
             chapter=L("Història","Story")+f" · {d['position']+1}/{len(g.ant_replay_queue)} · "+chapter
         bridge.dialogue_cinema(g,n,d["lines"],d["speakers"],d["index"],d["t"],False,chapter,lambda:next_line(g),lambda:next_line(g,True),True)
