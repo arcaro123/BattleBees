@@ -7,7 +7,7 @@ import pygame, main as B, empire_expansion as E, ant_battle as A, empire_finale 
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 g=B.Game(headless=True);g.sv["progress"]=40;g._go("base");assert E.enter(g)
 p=E.profile(g)
-assert set(A.MISSIONS)==set(range(41,54))
+assert set(A.MISSIONS)==set(range(41,56))
 assert not A.start(g,42,E)
 # Test a developed colony through all levels, using legal deployment, commands and upgrades.
 p["owned"].update({k:15 for k in E.ANTS});p["deck"]=["guard","scout","acid","medic","royal"]
