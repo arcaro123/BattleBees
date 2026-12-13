@@ -107,7 +107,7 @@ def run(i):
     earned=dict(progress=p["progress"],food=p["food"],crystals=p["crystals"],owned=dict(p["owned"]),research=dict(p["research"]),rooms=dict(p["rooms"]))
     # Explicit synthetic endgame control: equal max levels and research for all strategies.
     # This profile is separate from the fresh campaign, with no claimed natural progression.
-    h=Game();q=E.profile(h);q["progress"]=13;q["slot6"]=True
+    h=Game();q=E.profile(h);q["progress"]=len(A.MISSIONS);q["slot6"]=True
     q["owned"]={k:15 for k in E.ANTS};q["research"]={k:3 for k in E.TECH};q["rooms"]={k:10 for k in E.ROOMS}
     q["evo"]={k:True for k in E.ANTS};q["living"]["rooms"]={k:5 for k in P.CHAMBERS}
     q["deck"]=P.valid_deck(q,bot[1])
