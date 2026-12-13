@@ -29,16 +29,39 @@ BUILDINGS={
  "tunnel":(0,14,0,"under",0,"Túnel","Tunnel"),
  "farm":(32,18,0,"both",1,"Jardí de fongs","Fungus garden"),
  "store":(20,30,0,"both",1,"Magatzem","Storage"),
- "nursery":(50,35,0,"under",1,"Incubadora","Nursery"),
+ "nursery":(50,35,0,"both",1,"Incubadora","Nursery"),
  "workshop":(40,40,0,"both",1,"Taller","Workshop"),
  "watch":(35,45,0,"both",1,"Refugi defensiu","Defense shelter"),
- "lab":(65,45,1,"under",1,"Laboratori","Laboratory"),
+ "lab":(65,45,1,"both",1,"Laboratori","Laboratory"),
  "archive":(70,65,2,"both",1,"Arxiu","Archive"),
  "garden":(80,40,2,"surface",1,"Jardí exterior","Surface garden"),
- "genetics":(95,75,2,"under",1,"Cambra genètica","Genetics chamber"),
+ "genetics":(95,75,2,"both",1,"Cambra genètica","Genetics chamber"),
  "school":(100,75,3,"both",1,"Escola","School"),
  "embassy":(150,120,4,"surface",1,"Pavelló de contacte","Contact pavilion"),
+ "quarry":(65,55,1,"surface",1,"Pedrera","Quarry"),
+ "residence":(85,75,2,"surface",1,"Habitatge","Residence"),
 }
+# Descriptions match the actual simulation rates and unlock rules.
+BUILDING_INFO={
+ "entrance":("Connecta la superfície i les galeries.","Connects surface and tunnels."),
+ "core":("Cambra de Meruem. +10 defensa.","Meruem's chamber. +10 defense."),
+ "tunnel":("Espai excavat per construir una sala.","Excavated space for a room."),
+ "farm":("+1,35 aliment/s.","+1.35 food/s."),
+ "store":("+200 capacitat d'aliment i +220 de materials.","+200 food and +220 material capacity."),
+ "nursery":("+8 població; redueix l'interval de naixement fins al mínim de 8 s.","+8 population; reduces birth interval down to 8 s."),
+ "workshop":("+0,8 materials/s.","+0.8 materials/s."),
+ "watch":("+12 defensa de la colònia.","+12 colony defense."),
+ "lab":("+0,75 coneixement/s.","+0.75 knowledge/s."),
+ "archive":("+0,65 coneixement/s.","+0.65 knowledge/s."),
+ "garden":("+2,7 aliment/s.","+2.7 food/s."),
+ "genetics":("Permet incubar una híbrida per mostra única.","Hatch one hybrid per unique sample."),
+ "school":("+5 població i +0,8 coneixement/s.","+5 population and +0.8 knowledge/s."),
+ "embassy":("Permet establir acords en l'última era.","Enables agreements in the final era."),
+ "quarry":("+1,1 materials/s.","+1.1 materials/s."),
+ "residence":("+6 capacitat de població.","+6 population capacity."),
+}
+def building_catalog(layer="all"):
+    return [k for k,v in BUILDINGS.items() if k!="tunnel" and (layer=="all" or v[3] in ("both",layer))]
 TECHS=(
  (0,0,"Colònia primitiva","Primitive colony"),
  (45,8,"Colònia organitzada","Organized colony"),
@@ -124,7 +147,7 @@ def normalize(raw):
     fix_roles(d);return d
 
 def count(d,kind):return sum(v==kind for v in d["tiles"].values())
-def capacity(d):return min(MAX_POP,14+count(d,"nursery")*8+count(d,"school")*5)
+def capacity(d):return min(MAX_POP,14+count(d,"nursery")*8+count(d,"school")*5+count(d,"residence")*6)
 def limits(d):return 240+count(d,"store")*200,200+count(d,"store")*220
 def fix_roles(d):
     available=max(0,d["population"]-len(d["hybrids"]))
@@ -201,7 +224,7 @@ def workers(d,role):
     return d["roles"][role]+sum(1+sum(TRAITS[t][3] for t in a["traits"] if TRAITS[t][2]==role) for a in d["hybrids"] if a["role"]==role)
 def rates(d):
     return (workers(d,"gather")*.32+count(d,"farm")*1.35+count(d,"garden")*2.7-d["population"]*.065,
-            workers(d,"builder")*.40+count(d,"workshop")*.8,
+            workers(d,"builder")*.40+count(d,"workshop")*.8+count(d,"quarry")*1.1,
             workers(d,"scholar")*.20+count(d,"lab")*.75+count(d,"archive")*.65+count(d,"school")*.8)
 def defense(d):
     return workers(d,"guard")*4.5+count(d,"watch")*12+count(d,"core")*10+d["tier"]*7
