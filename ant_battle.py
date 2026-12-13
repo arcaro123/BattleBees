@@ -45,14 +45,14 @@ STEP=1/30
 CAMPAIGN_BALANCE=(
  (1.12,1.10,.78,12.5,1.08), (1.20,1.15,.85,12.,1.05),
  (1.28,1.22,.75,12.,1.12), (1.28,1.20,.80,12.,1.12),
- (1.08,1.05,.94,12.8,1.04), (1.22,1.18,.88,12.5,1.08),
- (1.24,1.20,.86,12.5,1.09), (1.25,1.22,.85,12.5,1.10),
- (1.27,1.23,.84,12.5,1.), (1.12,1.10,.91,12.5,1.12),
+ (1.08,1.05,.94,12.8,1.04), (1.17,1.14,.91,12.6,1.08),
+ (1.19,1.15,.90,12.6,1.09), (1.12,1.12,.94,12.8,1.10),
+ (1.20,1.17,.90,12.6,1.), (1.12,1.10,.91,12.5,1.12),
  (1.30,1.25,.84,12.5,1.12), (1.32,1.26,.83,12.5,1.),
- (1.18,1.15,.90,12.5,1.14), (1.34,1.28,.82,12.5,1.12),
+ (1.18,1.15,.90,12.5,1.14), (1.24,1.20,.90,12.6,1.12),
  (1.22,1.18,.88,12.5,1.18),
 )
-CAMPAIGN_BOSS_BONUS={45:(1.02,1.00),50:(1.08,1.04),53:(1.05,1.02),55:(1.12,1.08)}
+CAMPAIGN_BOSS_BONUS={45:(1.02,1.00),50:(1.08,1.04),53:(1.05,1.02),55:(1.22,1.12)}
 SURVIVAL_GUARDIANS=("root_sentinel","corrupt_queen","seal_guardian","origin")
 SURVIVAL_POOLS=(("corrupt_worker","corrupt_runner","corrupt_guard"),("root_worker","root_wisp","root_sentinel","corrupt_runner"),("amber_sentry","root_worker","root_wisp","cave_mender"),("root_sentinel","amber_sentry","cave_mender","corrupt_mystic","root_wisp"))
 
@@ -391,7 +391,7 @@ class Battle:
                 # Nearby allies receive a short, limited formation bonus.
                 nearby=sorted((a for a in self.units if a.side==1 and a is not u and a.hp>0 and abs(a.x-u.x)<105 and a.buff<=0),key=lambda a:abs(a.x-u.x))[:2]
                 for a in nearby:a.buff=3.
-                if nearby:u.skill_cd=10.
+                if nearby:u.skill_cd=14.
             if u.side==1 and u.key=="cave_mender" and u.skill_cd<=0:
                 wounded=sorted((a for a in self.units if a.side==1 and a is not u and 0<a.hp<a.maxhp and abs(a.x-u.x)<=140),key=lambda a:a.hp/a.maxhp)[:2]
                 for a in wounded:a.hp=min(a.maxhp,a.hp+a.maxhp*(.025 if a is self.boss else .045))
