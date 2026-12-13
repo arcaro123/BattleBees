@@ -1,0 +1,66 @@
+name: BattleAnts native sprite preview
+on:
+  push:
+    branches: [battleants-native-ant-art-20261213]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow pygame-ce
+      - name: Bake real ant atlases
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageDraw,ImageFont
+          import ant_visual_bake as A
+          root=Path(".")
+          A.bake(dict(F=1,PIX=1,DITH=.2,RAMP_N=9),root)
+          out=Path("ant-preview");out.mkdir(exist_ok=True)
+          keys=list(A.SPECS)
+          for page in range(3):
+              sheet=Image.new("RGB",(960,440),(39,34,32));d=ImageDraw.Draw(sheet)
+              for i,k in enumerate(keys[page*8:page*8+8]):
+                  x=(i%4)*240;y=(i//4)*220
+                  atlas=Image.open(root/"assets/ant_visuals"/(k+"__base.png"));w=atlas.width//8;h=atlas.height
+                  fr=atlas.crop((0,0,w,h));fr=fr.resize((w*2,h*2),Image.Resampling.NEAREST)
+                  if fr.width>230 or fr.height>180:
+                      ratio=min(230/fr.width,180/fr.height);fr=fr.resize((int(fr.width*ratio),int(fr.height*ratio)),Image.Resampling.NEAREST)
+                  sheet.paste(fr,(x+(240-fr.width)//2,y+180-fr.height),fr)
+                  d.text((x+12,y+193),k,fill=(238,218,175),font=ImageFont.load_default(size=17))
+              sheet.save(out/f"sprites-{page+1}.png")
+          # Actual eight-cell atlases, at native resolution, plus a six-frame walk loop.
+          for k in keys:
+              atlas=Image.open(root/"assets/ant_visuals"/(k+"__base.png"));w=atlas.width//8;h=atlas.height
+              atlas.save(out/(k+"-atlas.png"))
+              fr=[atlas.crop((i*w,0,(i+1)*w,h)).resize((w*3,h*3),Image.Resampling.NEAREST) for i in range(6)]
+              fr[0].save(out/(k+"-walk.gif"),save_all=True,append_images=fr[1:],duration=95,loop=0,disposal=2)
+              assert len({atlas.crop((i*w,0,(i+1)*w,h)).tobytes() for i in range(8)})>=4
+          print("21 native ant designs, 105 atlases, 840 frames generated.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-ant-sprite-preview
+          path: ant-preview/
+  in-game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pygame-ce pillow
+      - run: python .github/bake_evolutions.py
+      - run: python .github/install_approved_bosses.py
+      - run: python .github/test_formicaria_complete.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-ant-game-captures
+          path: /tmp/formicaria-complete/*.png
