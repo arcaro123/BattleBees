@@ -25,137 +25,169 @@ SHAPES={
  "crystal":(23,13,11,19),"obsidian":(27,17,14,16),"queen":(29,15,13,18),
  "mason":(24,15,13,15),"amber":(24,11,9,18),"hunter":(18,13,9,22),
 }
+# Art direction: warm, jewel-toned fantasy insects, readable at battle scale.
+PALETTES={
+ "worker":((137,72,48),(190,108,66),(246,179,105)),
+ "guard":((107,51,43),(155,71,51),(172,190,195)),
+ "scout":((79,61,105),(120,87,145),(132,223,218)),
+ "fire":((139,46,36),(191,63,38),(255,169,63)),
+ "acid":((63,97,48),(104,146,64),(198,241,99)),
+ "shield":((53,86,111),(85,128,154),(157,215,223)),
+ "medic":((124,103,75),(181,148,101),(242,224,166)),
+ "royal":((100,55,61),(153,76,77),(238,191,85)),
+ "harvester":((136,85,41),(181,120,56),(244,207,110)),
+ "carpenter":((108,66,43),(164,98,57),(202,145,78)),
+ "weaver":((116,70,90),(160,100,121),(229,216,190)),
+ "trapjaw":((125,61,36),(198,101,43),(245,173,85)),
+ "leafcutter":((110,83,44),(167,115,56),(159,205,98)),
+ "fungus":((81,108,78),(125,148,91),(213,215,131)),
+ "legionary":((112,48,48),(171,69,57),(227,174,94)),
+ "crystal":((45,83,115),(69,138,169),(133,233,248)),
+ "obsidian":((55,40,75),(86,62,116),(177,137,231)),
+ "queen":((90,41,95),(145,66,142),(249,202,99)),
+ "mason":((114,94,77),(154,122,93),(204,182,144)),
+ "amber":((133,76,39),(184,108,43),(255,199,82)),
+ "hunter":((40,75,78),(65,119,124),(151,228,198)),
+}
 def sprite(key,index):
     import math
-    body,head,_=SPECS[key];a,h,t,leg=SHAPES[key]
-    # Slightly foreshortened side view, low abdomen and narrow articulated waist.
-    im=Image.new("RGBA",(152,96));d=ImageDraw.Draw(im)
-    dark=(25,18,22,255)
-    def shade(c,f):return tuple(max(0,min(255,round(v*f))) for v in c[:3])+(255,)
+    body,head,accent=PALETTES[key];a,h,t,leg=SHAPES[key]
+    im=Image.new("RGBA",(176,108));d=ImageDraw.Draw(im)
+    ink=(32,23,31,255)
+    def tone(c,k):return tuple(max(0,min(255,round(v*k))) for v in c[:3])+(255,)
     def poly(pts,c):d.polygon(pts,fill=c)
     def line(pts,c,w=1):d.line(pts,fill=c,width=w)
-    def ellipse(x,y,rx,ry,c):d.ellipse((x-rx,y-ry,x+rx,y+ry),fill=c)
-    def shell(x,y,rx,ry,c,form="thorax"):
-        # Hand-shaped angular chitin volumes, textured with small highlight clusters.
-        shapes={
-          "abdomen":[(-1,-.12),(-.85,-.65),(-.36,-.96),(.22,-.91),(.72,-.61),(1,-.12),(.85,.55),(.39,.92),(-.32,1),(-.83,.56)],
-          "thorax":[(-1,-.19),(-.65,-.79),(-.12,-1),(.48,-.85),(1,-.32),(.91,.42),(.38,.86),(-.44,.85),(-.91,.39)],
-          "head":[(-1,-.2),(-.65,-.82),(-.03,-1),(.60,-.78),(1,-.25),(.86,.43),(.52,.92),(-.23,.86),(-.76,.49)],
-        }
-        def pts(coords,scale=1,dx=0,dy=0):
-            return [(round(x+u*rx*scale+dx),round(y+v*ry*scale+dy)) for u,v in coords]
-        outline=shapes[form]
-        poly(pts(outline,1.08),dark);poly(pts(outline),shade(c,.54))
-        poly(pts(outline,.87,-1,-1),shade(c,.84))
-        poly(pts([(-.85,-.27),(-.57,-.72),(-.05,-.88),(.53,-.63),(.76,-.22),(.25,.11),(-.34,.13)]),shade(c,1.10))
-        poly(pts([(-.70,-.32),(-.44,-.68),(-.08,-.78),(.22,-.70),(-.15,-.48)]),shade(c,1.38))
-        line(pts([(-.60,-.65),(-.28,-.85),(.08,-.82)]),shade(c,1.62))
-        poly(pts([(-.83,.40),(-.30,.72),(.39,.72),(.82,.36),(.44,.90),(-.35,.96)]),shade(c,.40))
-        # Fine dithering and irregular chitin streaks, no smooth cartoon highlights.
-        for j in range(10):
-            xx=x+round(rx*((j*37%83)/52-.78));yy=y+round(ry*((j*19%59)/42-.62))
-            if ((xx-x)/max(1,rx))**2+((yy-y)/max(1,ry))**2<.52:
-                d.point((xx,yy),fill=shade(c,.73 if j%3 else 1.24))
-        if form=="abdomen":
-            for j in (-.43,.05,.48):
-                line(pts([(j-.10,-.78),(j+.08,-.42),(j+.15,.04),(j+.07,.56),(j-.12,.82)]),shade(c,.43))
-                line(pts([(j+.02,-.70),(j+.19,-.32),(j+.21,.06)]),shade(c,1.17))
-    attack=index==6;recover=index==7;phase=index*math.tau/6 if index<6 else 0
-    bob=round(math.sin(phase*2)) if index<6 else (2 if attack else -2)
-    cy=50+bob;tx=69+(4 if attack else -2 if recover else 0)
-    hx=tx+t+11+(5 if attack else 0);ax=tx-t-a+3
-    # True six-legged gait: far feet splay in the opposite direction, near
-    # feet form angular, outward-reaching silhouettes. All planted feet align.
+    def oval(x,y,rx,ry,c,angle=0,shine=.30,shape=0):
+        # Quantized lighting on an organic volume, with a warm top edge and cool shadow.
+        ca=math.cos(angle);sa=math.sin(angle);radius=int(max(rx,ry))+3
+        px=im.load()
+        for yy in range(max(0,y-radius),min(im.height,y+radius+1)):
+            for xx in range(max(0,x-radius),min(im.width,x+radius+1)):
+                u=((xx-x)*ca+(yy-y)*sa)/rx;v=(-(xx-x)*sa+(yy-y)*ca)/ry
+                q=u*u+v*v
+                if q>1.10:continue
+                if q> .94:px[xx,yy]=ink;continue
+                z=math.sqrt(max(0,1-q))
+                light=max(0,-.42*u-.54*v+.72*z)
+                spec=max(0,-.28*u-.45*v+.85*z)**22
+                value=.37+.79*light+shine*spec
+                value=round(value*10)/10
+                rgb=tuple(max(0,min(255,round(c[i]*value+(7 if i==2 and value<.7 else 0)+spec*13))) for i in range(3))
+                px[xx,yy]=rgb+(255,)
+    def limb(pts,col,width):
+        for j in range(len(pts)-1):
+            p,q=pts[j:j+2];w=max(1,width-j)
+            line([p,q],ink,w+2);line([p,q],tone(col,.81),w)
+            line([(p[0],p[1]-1),(q[0],q[1]-1)],tone(col,1.22),1)
+    def jewel(x,y,w,h,col):
+        pts=[(x-w,y),(x-w+2,y-h+3),(x+1,y-h),(x+w,y-2),(x+w-3,y+3),(x-2,y+5)]
+        poly(pts,ink)
+        poly(pts[1:5],tone(col,.69))
+        poly([pts[1],pts[2],pts[3],(x,y-3)],tone(col,1.22))
+        line([pts[1],pts[2]],tone(col,1.65),1)
+    attack=index==6;recover=index==7
+    phase=index*math.tau/6 if index<6 else 0.
+    bounce=round(math.sin(phase*2)) if index<6 else (2 if attack else -1)
+    # A compact forward-leaning silhouette: low rear, proud head, visible waist.
+    cy=61+bounce;tx=83+(5 if attack else -2 if recover else 0)
+    ax=tx-t-a-2;hx=tx+t+h-2+(5 if attack else 0)
+    hy=cy-8;ay=cy+1
+    if key in ("queen","royal"):ay-=5
     def legs(far):
         for j in range(3):
-            start=(tx-9+j*9,cy+3-(2 if far else 0))
             swing=math.sin(phase+j*math.pi+(math.pi if far else 0))
-            spread=(-29,0,29)[j]
-            footx=tx+spread+round(7*swing)+(5 if attack and j==2 else 0)+(5 if far else -3)
-            footy=82-(6 if far else 0)-max(0,round(swing*6))
-            knee=(start[0]+(-20,1,18)[j],cy+leg//2+(0 if far else 2))
-            ankle=(footx-(4 if j==2 else -3),footy-9)
-            pts=[start,knee,ankle,(footx,footy),(footx+4,footy)]
-            line(pts,dark,5 if not far else 4)
-            line(pts,shade(body,.48 if far else .77),3)
-            line([start,knee],shade(head,.78 if far else 1.25),2)
-            line([knee,ankle],shade(body,.65 if far else 1.05),1)
-            ellipse(knee[0],knee[1],2,2,shade(body,.85 if far else 1.35))
+            root=(tx-10+j*10,cy+3-(3 if far else 0))
+            knee=(root[0]+(-20,0,19)[j]+round(4*swing),cy+leg//2+(0 if far else 3))
+            fx=tx+(-34,-2,32)[j]+round(swing*7)+(5 if far else -3)+(5 if attack and j==2 else 0)
+            fy=96-(7 if far else 0)-max(0,round(swing*6))
+            foot=(fx,fy);ankle=(fx+(-5,3,-4)[j],fy-9)
+            col=tone(body,.70 if far else 1.06)
+            limb([root,knee,ankle,foot,(fx+4,fy)],col,4 if key not in ("scout","hunter") else 3)
     legs(True)
-    # Thin petiole and distinct, non-spherical anatomical sections.
-    line([(ax+a-2,cy+1),(tx-10,cy+2)],dark,9)
-    line([(ax+a-2,cy),(tx-10,cy+1)],shade(body,.9),5)
-    shell(tx-t-4,cy+2,5,4,body)
-    shell(ax,cy+2,a,round(a*.58),body,"abdomen")
-    shell(tx,cy-1,t,round(t*.84),body)
-    shell(hx,cy-4,h,round(h*.80),head,"head")
+    # Petiole and exoskeleton; all sections have independent volume.
+    limb([(ax+a-3,ay+3),(tx-t,cy+3)],body,6)
+    oval(tx-t-4,cy+3,6,5,body)
+    oval(ax,ay,a,round(a*.70),body,-.12)
+    oval(tx,cy-2,t,round(t*.95),body,-.28)
+    oval(hx,hy,h,round(h*.88),head,.28)
+    # Highlighted abdominal sutures follow the curved surface.
+    for j in (-.38,.22):
+        x=ax+round(a*j);rr=round(a*.54)
+        pts=[(x-3,ay-rr),(x+2,ay-rr//2),(x+4,ay),(x+2,ay+rr//2),(x-2,ay+rr)]
+        line(pts,tone(body,.54));line([(xx+1,yy-1) for xx,yy in pts[:3]],tone(body,1.32))
     legs(False)
-    # Curved, hooked mandibles. Compact dark eyes rather than a round white eye.
-    for sign in (-1,1):
-        yy=cy+sign*3
-        reach=10 if key not in ("trapjaw","hunter","guard") else 17
-        pts=[(hx+h-3,yy-3),(hx+h+reach-4,yy-3+sign*4),(hx+h+reach,yy+sign*6),(hx+h+reach-4,yy+sign*9),(hx+h+reach-7,yy+sign*4),(hx+h-2,yy+3)]
-        poly(pts,dark);line(pts[:3],shade(head,1.45),2);line(pts[3:5],shade(head,.78))
+    # Sculpted curved jaws, clearly connected to the face.
+    reach=17 if key in ("guard","trapjaw","hunter","obsidian") else 11
+    jawx=hx+h-3
+    for side in (-1,1):
+        yy=hy+4+side*3
+        pts=[(jawx,yy-3),(jawx+reach-5,yy+side*4-2),(jawx+reach,yy+side*7),(jawx+reach-4,yy+side*9),(jawx+reach-7,yy+side*4),(jawx-2,yy+3)]
+        poly(pts,ink);poly(pts[:3]+[pts[-1]],tone(head,.85));line(pts[:3],tone(head,1.43),2)
     for j in range(2):
-        x=hx-4+j*9;dy=round(math.sin(phase+j)*2)
-        pts=[(x,cy-12),(x+3,cy-24+dy),(x+14,cy-31+dy),(x+23,cy-29+dy),(x+29,cy-23+dy)]
-        line(pts,dark,3);line(pts,shade(head,1.12),1)
-    eye={"acid":(143,205,83),"crystal":(100,207,230),"obsidian":(176,115,223),"queen":(232,176,77),"scout":(91,175,195),"hunter":(96,196,180)}.get(key,(118,65,41))
-    poly([(hx+2,cy-10),(hx+8,cy-12),(hx+11,cy-9),(hx+8,cy-5),(hx+3,cy-6)],dark)
-    line([(hx+5,cy-9),(hx+9,cy-10)],eye+(255,),2)
-    d.point((hx+7,cy-10),fill=shade(eye,1.5))
-    # Role-specific silhouettes rather than palette swaps.
-    def plate(x,y,w,hh,c):
-        # Curved overlapping exoskeleton plates, not flat rectangular armor.
-        pts=[(x-w,y+2),(x-w+3,y-hh+1),(x-3,y-hh-3),(x+w-4,y-hh),(x+w,y-2),(x+w-3,y+hh-3),(x+2,y+hh),(x-w+5,y+hh-2)]
-        poly(pts,dark);poly([(xx+(1 if xx<x else -1),yy+(1 if yy<y else -1)) for xx,yy in pts],shade(c,.70))
-        poly([(x-w+4,y-hh+2),(x-2,y-hh-1),(x+w-5,y-hh+1),(x+w-4,y-2),(x-4,y+1),(x-w+4,y-1)],shade(c,1.13))
-        line(pts[1:4],shade(c,1.48),1);line(pts[4:7],shade(c,.45),2)
-        for j in range(2):
-            xx=x-w//2+j*w//2
-            line([(xx-2,y-hh+3),(xx+2,y-2),(xx+1,y+hh-3)],shade(c,.48))
-            d.point((xx-1,y-hh+4),fill=shade(c,1.48))
+        x=hx-4+j*9;dy=round(math.sin(phase+j)*3)
+        pts=[(x,hy-8),(x+4,hy-20+dy),(x+14,hy-26+dy),(x+23,hy-22+dy),(x+27,hy-15+dy)]
+        limb(pts,head,3 if j==0 else 2)
+    # Distinct but restrained eyes, dark with a jewel-like highlight.
+    ex=hx+round(h*.39);ey=hy-4
+    oval(ex,ey,4 if h<14 else 5,4, (45,30,39),.28,.6)
+    line([(ex-1,ey-1),(ex+2,ey-2)],tone(accent,1.12),2)
+    d.point((ex,ey-2),fill=(255,238,202,255))
+    # Each role has a single signature silhouette, with integrated decoration.
     if key in ("guard","shield","obsidian","mason","legionary","royal","queen","carpenter"):
-        metal={"guard":(110,115,117),"shield":(93,126,139),"obsidian":(76,60,101),"mason":(154,125,94),"legionary":(174,100,61),"royal":(157,112,49),"queen":(182,130,54),"carpenter":(133,89,52)}[key]
-        plate(ax,cy-6,a-3,8,metal);plate(tx,cy-8,t-1,7,metal)
-        if key in ("guard","shield","obsidian","mason"):plate(hx-3,cy-13,h-4,4,metal)
-        if key in ("royal","queen"):
-            pts=[(hx-10,cy-16),(hx-12,cy-27),(hx-4,cy-22),(hx,cy-34),(hx+5,cy-22),(hx+12,cy-28),(hx+10,cy-15)]
-            poly(pts,dark);line(pts,shade(metal,1.45),3);ellipse(hx,cy-22,3,4,(174,73,125,255))
+        metal={"guard":(115,132,142),"shield":(96,148,168),"obsidian":(91,70,129),"mason":(163,143,119),"legionary":(172,106,65),"royal":(196,148,63),"queen":(220,162,63),"carpenter":(146,98,55)}[key]
+        # Overlapping organic armor lobes, shaded rather than flat blocks.
+        for j in range(3):
+            xx=ax-round(a*.54)+j*round(a*.48);yy=ay-round(a*.38)-j%2
+            oval(xx,yy,max(5,round(a*.39)),max(4,round(a*.36)),metal,-.32,.48)
+            line([(xx-3,yy-3),(xx,yy-5)],tone(metal,1.58))
+        oval(tx-1,cy-9,max(5,t-2),7,metal,-.3,.5)
+        if key in ("guard","shield","obsidian","mason"):
+            oval(hx-4,hy-9,max(5,h-4),5,metal,-.18,.5)
         if key in ("shield","obsidian","mason"):
-            for j in range(3):
-                x=ax-a//2+j*a//2;poly([(x-5,cy-12),(x,cy-24-j%2*4),(x+5,cy-12)],shade(metal,1.25));line([(x-5,cy-12),(x,cy-24-j%2*4)],shade(metal,1.6))
-        if key=="carpenter":
-            # Broad wooden load-bearing harness, not a generic armor recolor.
-            line([(ax-10,cy-10),(ax+10,cy+8)],(78,47,29,255),5)
-            line([(ax-11,cy-11),(ax+9,cy+7)],(210,160,91,255),2)
-    if key in ("acid","fire","amber","crystal","fungus","harvester","medic","weaver","leafcutter","scout","hunter"):
-        if key in ("acid","amber","fire"):
-            col={"acid":(132,191,65),"amber":(231,162,53),"fire":(234,97,46)}[key]
-            for j in range(3):
-                x=ax-a//2+j*a//2;ellipse(x,cy-8-j%2*4,7,8,dark);ellipse(x,cy-9-j%2*4,5,6,shade(col,1.0));ellipse(x-2,cy-12-j%2*4,2,2,shade(col,1.5))
-        elif key=="crystal":
-            for j in range(3):
-                x=ax-a//2+j*a//2;yy=cy-8;pts=[(x-6,yy),(x-3,yy-13-j%2*4),(x+3,yy-18-j%2*4),(x+7,yy-7),(x+4,yy+3)]
-                poly(pts,dark);poly(pts[1:],(88,163,187,255));line(pts[1:3],(191,245,249,255),2)
-        elif key=="leafcutter":
-            pts=[(ax-12,cy-9),(ax-19,cy-29),(ax+9,cy-34),(ax+17,cy-21),(ax+8,cy-10)]
-            poly(pts,dark);poly([(x+1,y+1) for x,y in pts],(87,135,58,255));line([(ax-10,cy-10),(ax+7,cy-31)],(183,204,107,255),2)
-        elif key=="fungus":
-            for j in range(3):
-                x=ax-10+j*10;line([(x,cy-7),(x,cy-18-j%2*3)],(221,196,147,255),3);ellipse(x,cy-19-j%2*3,6,4,(156,177,99,255));line([(x-3,cy-21-j%2*3),(x+1,cy-22-j%2*3)],(218,228,154,255),1)
-        elif key in ("harvester","medic"):
-            plate(ax,cy-7,a-4,8,(175,130,68) if key=="harvester" else (160,151,119))
-            if key=="medic":
-                line([(ax-5,cy-7),(ax+5,cy-7)],(245,233,193,255),2);line([(ax,cy-12),(ax,cy-2)],(245,233,193,255),2)
-            else:
-                for j in range(3):ellipse(ax-8+j*7,cy-14-j%2*2,4,4,(230,187,79,255))
-        elif key=="weaver":
-            for j in range(3):line([(ax-10,cy-11+j*4),(ax+12,cy-4+j*3)],(224,211,187,255),2)
+            for j in range(2):
+                xx=ax-a//3+j*a//2;yy=ay-a//2
+                jewel(xx,yy,7,12+j*3,metal)
+        if key in ("queen","royal"):
+            # A sweeping gold diadem and small central gemstone.
+            pts=[(hx-9,hy-9),(hx-12,hy-23),(hx-4,hy-18),(hx,hy-30),(hx+5,hy-18),(hx+13,hy-25),(hx+10,hy-9)]
+            poly(pts,ink);line(pts,tone(metal,1.48),3)
+            jewel(hx,hy-14,4,7,(177,83,150))
+            line([(ax-a+5,ay-1),(ax-2,ay+a//2),(ax+a-5,ay+1)],tone(metal,1.30),2)
+        elif key=="carpenter":
+            limb([(ax-10,ay-12),(ax+9,ay+8)],(185,126,69),5)
+            oval(ax-3,ay-11,7,5,(111,143,142),-.45)
+    elif key in ("acid","fire","amber"):
+        # One luminous abdominal gland in the shell, not balls stacked on top.
+        col={"acid":(130,192,60),"fire":(231,104,42),"amber":(241,172,54)}[key]
+        oval(ax-3,ay-5,round(a*.76),round(a*.47),col,-.16,.65)
+        for j in (-1,1):
+            line([(ax+j*7-3,ay-12),(ax+j*7+1,ay-3),(ax+j*7,ay+3)],tone(col,.62),2)
+        line([(ax-12,ay-9),(ax-6,ay-13),(ax+1,ay-12)],tone(col,1.5),2)
+    elif key=="crystal":
+        for j in range(3):
+            jewel(ax-a//2+j*a//2,ay-a//3,6,12+(j==1)*7,accent)
+    elif key=="leafcutter":
+        # Leaf held forward above the body, with softly stepped serrations.
+        pts=[(hx-5,hy-7),(hx-18,hy-15),(hx-28,hy-27),(hx-24,hy-31),(hx-37,hy-43),(hx-20,hy-43),(hx-14,hy-39),(hx-4,hy-40),(hx+1,hy-32),(hx+8,hy-29),(hx+3,hy-18)]
+        poly(pts,ink);poly(pts[1:-1],(82,137,65,255));line([(hx-5,hy-9),(hx-15,hy-26),(hx-30,hy-40)],(180,216,107,255),2)
+        for j in range(3):line([(hx-13-j*5,hy-25-j*5),(hx-24-j*4,hy-22-j*5)],(134,177,81,255),1)
+    elif key in ("harvester","medic"):
+        oval(ax,ay-6,round(a*.72),round(a*.43),(151,112,65) if key=="harvester" else (170,155,112),-.12)
+        if key=="harvester":
+            for j in range(4):oval(ax-10+j*6,ay-15-j%2*4,4,4,(224,180,69),0,.45)
         else:
-            col=(116,78,174,255) if key=="scout" else (72,144,141,255)
-            poly([(tx-4,cy-10),(tx-13,cy-7),(ax-16,cy-12+round(3*math.sin(phase))),(ax-9,cy-3),(tx-3,cy+1)],dark)
-            poly([(tx-5,cy-9),(tx-13,cy-6),(ax-14,cy-10+round(3*math.sin(phase))),(ax-8,cy-2),(tx-4,cy)],col)
+            line([(ax-5,ay-6),(ax+5,ay-6)],(246,233,192,255),2);line([(ax,ay-11),(ax,ay-1)],(246,233,192,255),2)
+    elif key=="fungus":
+        for j in range(3):
+            xx=ax-12+j*10;yy=ay-16-j%2*5
+            line([(xx,ay-4),(xx,yy)],(198,180,135,255),3)
+            oval(xx,yy,7,4,(171,188,109),0,.4)
+    elif key=="weaver":
+        for j in range(3):line([(ax-12,ay-9+j*5),(ax-2,ay-12+j*5),(ax+10,ay-6+j*5)],tone(accent,.90),2)
+    elif key in ("scout","hunter"):
+        # Elegant band of colored chitin, rather than a dangling cape.
+        oval(tx-2,cy-8,t-1,6,(103,72,153) if key=="scout" else (55,136,127),-.27)
+        line([(ax-10,ay-6),(ax-3,ay-11),(ax+8,ay-9)],tone(accent,.85),2)
     return im
 
 def frames(n,key):
