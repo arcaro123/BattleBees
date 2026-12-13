@@ -8,6 +8,20 @@ pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_
 g=B.Game(headless=True);g.sv["progress"]=40;g._go("base");assert E.enter(g)
 p=E.profile(g);bee=copy.deepcopy({k:v for k,v in g.sv.items() if k!="empire"})
 out=Path("/tmp/formicaria-complete");out.mkdir(exist_ok=True)
+# Cinematic replay is read-only and cannot reveal the next mission's story.
+assert A.replay_sequence({"progress":0})==[(41,"prologue")]
+queue=A.replay_sequence({"progress":6,"story_seen_before":7})
+assert queue[-2:]==[(46,"after"),(47,"before")]
+assert (47,"after") not in queue and all(lv<=47 for lv,_ in queue)
+assert len(A.replay_sequence({"progress":15}))==31
+snapshot=copy.deepcopy(g.sv)
+assert A.begin_replay(g,E)
+assert g.ant_story["replay"] and g.ant_story["phase"]=="prologue"
+A.toggle_replay(g);t=g.ant_story["t"];A.tick(g,1.,E);assert g.ant_story["t"]==t
+g.draw();pygame.image.save(B.screen,str(out/"story-replay.png"))
+A.toggle_replay(g);A.tick(g,100.,E);assert g.ant_story["index"]==1
+A.replay_previous(g);assert g.ant_story["index"]==0
+A.key(g,pygame.K_ESCAPE,E);assert g.state=="ant_base" and g.sv==snapshot
 # Visual scale changes must not affect unit physics or combat reach.
 for key,side,radius,factor in (("worker",0,15,1.35),("leafcutter",0,20,1.30),("guard",0,21,1.25),("queen",0,30,1.25),("corrupt_worker",1,16,1.35)):
     u=A.Unit(key,side,300,100,100,10,40,20,1,radius)

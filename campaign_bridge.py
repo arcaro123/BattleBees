@@ -226,7 +226,8 @@ def draw_ant_title(g,n,E):
         g.ui_button(pygame.Rect(*r),L(g,ca,en),fn,True,font or n["FONT_M"],"primary" if primary else "normal")
     btn((390,262,300,66),"JUGAR","PLAY",lambda:g._go("ant_base"),True,n["FONT_B"])
     btn((390,344,300,54),"SORTIR","EXIT",g.quit_game)
-    btn((390,407,146,40),"La història","Story",lambda:begin_prologue(g,E,True),font=n["FONT_S"])
+    import ant_battle
+    btn((390,407,146,40),"Veure història","Watch story",lambda:ant_battle.begin_replay(g,E),font=n["FONT_S"])
     btn((544,407,146,40),"El tutorial","Tutorial",lambda:g._go("ant_help"),font=n["FONT_S"])
     btn((850,14,216,42),"Notícies","News",lambda:g._go("ant_news"),font=n["FONT"])
     key="queen"

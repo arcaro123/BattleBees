@@ -149,6 +149,7 @@ def draw(g,n,E):
                  (lambda x,y:n["draw_chart"](x,y,13,n["C_DARK"]),go("ant_stats"),0),
                  (lambda x,y:n["draw_gear"](x,y,14,n["C_DARK"]),go("ant_options"),0))
         for i,(fn,act,bd) in enumerate(entries):g.icon_button(pygame.Rect(98+i*88,495,80,42),fn,act,bd)
+        button((630,500,200,32),"Veure la història","Watch the story",lambda:ant_battle.begin_replay(g,E),font=S)
         return True
     if state=="ant_news":
         notes=(
