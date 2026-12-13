@@ -459,7 +459,7 @@ def replay_sequence(p):
         scenes.append((41+progress,"before"))
     colony=p.get("civilization")
     if progress>=5 and isinstance(colony,dict):
-        scenes.extend((55,"civil:"+str(i)) for i in colony.get("milestones",[]) if isinstance(i,int) and 0<=i<len(civilization.MILESTONES))
+        scenes.extend((45,"civil:"+str(i)) for i in colony.get("milestones",[]) if isinstance(i,int) and 0<=i<len(civilization.MILESTONES))
     return scenes
 
 def begin_replay(g,empire):
