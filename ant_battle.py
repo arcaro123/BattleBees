@@ -662,8 +662,14 @@ def draw(g,n,empire):
     for u in sorted(b.units,key=lambda a:a.lane):
         i=int(g.anim*10)%6 if u.moving else 7 if u.cd>u.interval*.90 else 6 if u.cd>u.interval*.75 else 0
         im=empire_world.menu_ant(u.key,b.evo.get(u.key,False),b.mut.get(u.key))[i] if u.side==0 and u.key in SPECS else surface(n,u.key,i)
+        approved_enemy=u.side==1 and ant_enemy_art.has_approved(u.key)
         if u.side==1 and u.key in ant_enemy_art.DESIGNS:
             if u.flash>0:i=12+int(g.anim*22)%3
+            elif approved_enemy and not u.moving:
+                if u.cd>u.interval*.90:i=6
+                elif u.cd>u.interval*.75:i=7
+                elif 0<u.cd<u.interval*.15:i=15
+                else:i=8
             elif not u.moving and i not in (6,7):i=8+int(g.anim*5)%4
             im=ant_enemy_art.frame(u.key,i,b.boss_phase if u is b.boss else 1)
         if u is b.boss:
@@ -672,8 +678,8 @@ def draw(g,n,empire):
         if u is not b.boss:
             # Start from the old presentation size; magnify only the sprite.
             size=max(40,min(112,int(u.radius*2.9)))
-            im=n["fit"](trim_sprite(im),size,int(size*.82))
-        im=magnify_sprite(trim_sprite(im),unit_visual_scale(u,u is b.boss))
+            im=n["fit"](im if approved_enemy else trim_sprite(im),size,int(size*.82))
+        im=magnify_sprite(im if approved_enemy else trim_sprite(im),unit_visual_scale(u,u is b.boss))
         y=FLOOR+u.lane*8
         if u.flash>0:
             im=im.copy();im.fill((65,45,65,0),special_flags=pygame.BLEND_RGBA_ADD)
