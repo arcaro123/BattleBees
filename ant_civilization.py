@@ -1,5 +1,5 @@
 """Independent Formicaria civilization simulation. No campaign or bee currency writes."""
-import math, random
+import math
 
 W,H=16,9
 MAX_POP=180
@@ -80,7 +80,9 @@ def normalize(raw):
             if not isinstance(k,str) or not isinstance(v,str) or v not in BUILDINGS:continue
             try:x,y=coords(k)
             except (ValueError,TypeError):continue
-            if 0<=x<W and 0<=y<H and k==key(x,y) and k not in t:t[k]=v
+            if 0<=x<W and 2<=y<H and k==key(x,y) and k not in t:
+                layer=BUILDINGS[v][3]
+                if (y==2 and layer!="under") or (y>=3 and layer!="surface"):t[k]=v
         # Drop disconnected imported tiles, keep the permanent entrance and core.
         connected={"7,2","7,3"}
         for _ in range(W*H):
@@ -93,7 +95,7 @@ def normalize(raw):
     if isinstance(raw.get("hybrids"),list):
         for a in raw["hybrids"][:MAX_POP]:
             if not isinstance(a,dict):continue
-            source=a.get("source");sid=integer(a.get("sample"),0,1,10**9);aid=integer(a.get("id"),0,1,10**9)
+            source=a.get("source");sid=integer(a.get("sample"),0,0,10**9);aid=integer(a.get("id"),0,0,10**9)
             if source not in ANIMALS or not ANIMALS[source][3] or not sid or not aid or sid in seen:continue
             if any(z["id"]==aid for z in d["hybrids"]):continue
             seen.add(sid)
@@ -102,7 +104,7 @@ def normalize(raw):
     if isinstance(raw.get("samples"),list):
         for a in raw["samples"][:10000]:
             if not isinstance(a,dict):continue
-            sid=integer(a.get("id"),0,1,10**9);source=a.get("source")
+            sid=integer(a.get("id"),0,0,10**9);source=a.get("source")
             if not sid or sid in seen or source not in ANIMALS or not ANIMALS[source][3]:continue
             seen.add(sid);d["samples"].append({"id":sid,"source":source})
     d["next_sample"]=max(d["next_sample"],max(seen,default=0)+1)
@@ -127,7 +129,7 @@ def fix_roles(d):
     d["roles"]["gather"]+=available
 def note(d,k):d["log"]=(d["log"]+[k])[-12:]
 def can_build(d,x,y,kind):
-    if kind not in BUILDINGS or not(0<=x<W and 0<=y<H) or key(x,y) in d["tiles"]:return False
+    if kind not in BUILDINGS or not(0<=x<W and 2<=y<H) or key(x,y) in d["tiles"]:return False
     f,s,t,layer,*_=BUILDINGS[kind]
     if d["tier"]<t or y>4+d["tier"] or (layer=="under" and y<3) or (layer=="surface" and y>=3):return False
     if d["food"]<f or d["stone"]<s:return False
