@@ -54,7 +54,7 @@ def bg(tier):
         col=s.get_at((x,y));pygame.draw.rect(s,tuple(max(0,min(255,col[i]+v)) for i in range(3)),(x,y,r.choice((2,3,5)),2))
     for j in range(35):
         x=r.randrange(8,s.get_width()-8);y=r.randrange(CH*3+5,s.get_height()-5)
-        pygame.draw.ellipse(s,(66,54,46),(x,y,9,5));pygame.draw.line(s,(114,91,67),(x+2,y),(x+6,y),1))
+        pygame.draw.ellipse(s,(66,54,46),(x,y,9,5));pygame.draw.line(s,(114,91,67),(x+2,y),(x+6,y),1)
     for x in range(0,s.get_width(),7):
         pygame.draw.line(s,(128,151,87),(x,CH*2+2),(x+r.randrange(-2,3),CH*2-r.randrange(3,10)),2)
     for y in range(3,C.H):
