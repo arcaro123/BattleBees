@@ -102,8 +102,19 @@ assert bot["ending"],bot
 import pygame, main as B, empire_expansion as E, ant_battle as A, ant_civilization_ui as UI
 pygame.init();B.init_display();B.make_fonts(False);B.HAS_PIL=False;B.IMG=B.load_images()
 g=B.Game(headless=True);g.sv["progress"]=40;g._go("base");assert E.enter(g)
-p=E.profile(g);assert not UI.open_mode(g,E);p["progress"]=5
-assert UI.open_mode(g,E)
+p=E.profile(g)
+for progress in range(15):
+    p["progress"]=progress
+    assert not C.unlocked(p) and not UI.open_mode(g,E)
+    assert not any(phase.startswith("civil:") for _,phase in A.replay_sequence(p))
+# An existing empire remains saved but inaccessible before completion.
+p["civilization"]=copy.deepcopy(bot);p["progress"]=14
+saved_locked=copy.deepcopy(g.sv);E.normalize(saved_locked)
+assert saved_locked["empire"]["ants"]["civilization"]==p["civilization"]
+assert not UI.open_mode(g,E)
+p["civilization"]=None
+p["progress"]=15
+assert C.unlocked(p) and UI.open_mode(g,E)
 assert g.state=="ant_civilization"
 out=Path("/tmp/formicaria-complete");out.mkdir(exist_ok=True)
 g.draw();pygame.image.save(B.screen,str(out/"civilization-start.png"))
@@ -124,7 +135,7 @@ g.draw();pygame.image.save(B.screen,str(out/"civilization-inspect.png"))
 p["civilization"]=original
 saved=copy.deepcopy(g.sv);E.normalize(saved)
 assert saved["empire"]["ants"]["civilization"]==p["civilization"]
-scenes=A.replay_sequence(p);assert (45,"civil:5") in scenes and all(lv<=45 for lv,_ in scenes)
+scenes=A.replay_sequence(p);assert (55,"civil:5") in scenes and all(lv<=55 for lv,_ in scenes)
 clock=p["civilization"]["clock"];UI.close(g);UI.tick(g,1,E);assert p["civilization"]["clock"]==clock
 pygame.quit()
 print("Civilization progression, genetic uniqueness, rendering, and save tests passed.",flush=True)
