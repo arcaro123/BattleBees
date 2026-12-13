@@ -163,6 +163,7 @@ def draw(g,n,E):
         kind=getattr(g,"civil_selected","farm")
         occupied=d["tiles"].get(C.key(x,y))
         if kind=="remove":act(C.remove,x,y)
+        elif occupied and kind=="embassy" and C.can_build(d,x,y,kind):act(C.build,x,y,kind)
         elif occupied:
             if occupied in C.BUILDINGS:g.say(l(*C.BUILDINGS[occupied][-2:]))
             else:g.say(l("Entrada del formiguer","Anthill entrance") if occupied=="entrance" else l("Cambra reial","Royal chamber"))
@@ -187,6 +188,7 @@ def draw(g,n,E):
                         if C.key(x+dx,y+dy) in d["tiles"]:
                             pygame.draw.line(s,(137,97,64),r.center,(r.centerx+dx*CW//2,r.centery+dy*CH//2),10)
                 draw_building(s,r,kind)
+                if getattr(g,"civil_tab","build")=="build" and getattr(g,"civil_selected","farm")=="embassy" and C.can_build(d,x,y,"embassy"):pygame.draw.rect(s,GOLD,r.inflate(-2,-2),2)
             else:
                 pygame.draw.rect(s,(92,108,87) if y<3 else (98,76,57) if y<=4+d["tier"] else (36,40,39),r,1)
                 chosen=getattr(g,"civil_selected","farm")
@@ -230,6 +232,7 @@ def draw(g,n,E):
             if k=="remove":ca,en="Retira estructura","Remove structure";sub=l("Només si manté la connexió","Only if still connected");ok=True
             else:
                 food,stone,tier,layer,_,ca,en=C.BUILDINGS[k];sub=f"{food} A · {stone} M";ok=d["tier"]>=tier
+                if k=="embassy" and ok:sub=l("Reforma exterior · ","Surface rebuild · ")+sub
                 if not ok:sub=l("Era","Era")+f" {tier+1}"
             btn((785,y,270,28),ca,en,lambda k=k:select(k),ok,active);label(sub,793,y+30,260,S,MUTED)
         btn((785,442,56,31),"<","<",lambda:setattr(g,"civil_page",pg-1),pg>0)
