@@ -26,68 +26,99 @@ SHAPES={
  "mason":(24,15,13,15),"amber":(24,11,9,18),"hunter":(18,13,9,22),
 }
 def sprite(key,index):
-    import math, random
+    import math
     body,head,_=SPECS[key];a,h,t,leg=SHAPES[key]
-    im=Image.new("RGBA",(132,90));d=ImageDraw.Draw(im)
-    dark=(28,20,23,255)
-    def shade(c,f):return tuple(max(0,min(255,round(v*f))) for v in c)+(255,)
+    # Slightly foreshortened side view, low abdomen and narrow articulated waist.
+    im=Image.new("RGBA",(152,96));d=ImageDraw.Draw(im)
+    dark=(25,18,22,255)
+    def shade(c,f):return tuple(max(0,min(255,round(v*f))) for v in c[:3])+(255,)
     def poly(pts,c):d.polygon(pts,fill=c)
     def line(pts,c,w=1):d.line(pts,fill=c,width=w)
     def ellipse(x,y,rx,ry,c):d.ellipse((x-rx,y-ry,x+rx,y+ry),fill=c)
-    def shell(x,y,rx,ry,c):
-        ellipse(x,y,rx+1,ry+1,dark);ellipse(x,y,rx,ry,shade(c,.52))
-        ellipse(x-1,y-2,rx-2,ry-3,shade(c,.91))
-        ellipse(x-3,y-4,max(2,rx-5),max(2,ry-6),shade(c,1.10))
-        line([(x-rx+5,y-ry+5),(x-2,y-ry+2),(x+rx-5,y-ry+5)],shade(c,1.43),2)
-        line([(x-rx+4,y+ry-3),(x+rx-4,y+ry-2)],shade(c,.39),2)
+    def shell(x,y,rx,ry,c,form="thorax"):
+        # Hand-shaped angular chitin volumes, textured with small highlight clusters.
+        shapes={
+          "abdomen":[(-1,-.12),(-.85,-.65),(-.36,-.96),(.22,-.91),(.72,-.61),(1,-.12),(.85,.55),(.39,.92),(-.32,1),(-.83,.56)],
+          "thorax":[(-1,-.19),(-.65,-.79),(-.12,-1),(.48,-.85),(1,-.32),(.91,.42),(.38,.86),(-.44,.85),(-.91,.39)],
+          "head":[(-1,-.2),(-.65,-.82),(-.03,-1),(.60,-.78),(1,-.25),(.86,.43),(.52,.92),(-.23,.86),(-.76,.49)],
+        }
+        def pts(coords,scale=1,dx=0,dy=0):
+            return [(round(x+u*rx*scale+dx),round(y+v*ry*scale+dy)) for u,v in coords]
+        outline=shapes[form]
+        poly(pts(outline,1.08),dark);poly(pts(outline),shade(c,.54))
+        poly(pts(outline,.87,-1,-1),shade(c,.84))
+        poly(pts([(-.85,-.27),(-.57,-.72),(-.05,-.88),(.53,-.63),(.76,-.22),(.25,.11),(-.34,.13)]),shade(c,1.10))
+        poly(pts([(-.70,-.32),(-.44,-.68),(-.08,-.78),(.22,-.70),(-.15,-.48)]),shade(c,1.38))
+        line(pts([(-.60,-.65),(-.28,-.85),(.08,-.82)]),shade(c,1.62))
+        poly(pts([(-.83,.40),(-.30,.72),(.39,.72),(.82,.36),(.44,.90),(-.35,.96)]),shade(c,.40))
+        # Fine dithering and irregular chitin streaks, no smooth cartoon highlights.
+        for j in range(10):
+            xx=x+round(rx*((j*37%83)/52-.78));yy=y+round(ry*((j*19%59)/42-.62))
+            if ((xx-x)/max(1,rx))**2+((yy-y)/max(1,ry))**2<.52:
+                d.point((xx,yy),fill=shade(c,.73 if j%3 else 1.24))
+        if form=="abdomen":
+            for j in (-.43,.05,.48):
+                line(pts([(j-.10,-.78),(j+.08,-.42),(j+.15,.04),(j+.07,.56),(j-.12,.82)]),shade(c,.43))
+                line(pts([(j+.02,-.70),(j+.19,-.32),(j+.21,.06)]),shade(c,1.17))
     attack=index==6;recover=index==7;phase=index*math.tau/6 if index<6 else 0
-    bob=round(math.sin(phase*2)) if index<6 else (2 if attack else -1)
-    cy=48+bob;tx=62+(3 if attack else -1 if recover else 0)
-    hx=tx+t+12+(4 if attack else 0);ax=tx-t-a+5
-    # Far-side articulated legs, then near legs, with fixed ground and tripod gait.
+    bob=round(math.sin(phase*2)) if index<6 else (2 if attack else -2)
+    cy=50+bob;tx=69+(4 if attack else -2 if recover else 0)
+    hx=tx+t+11+(5 if attack else 0);ax=tx-t-a+3
+    # True six-legged gait: far feet splay in the opposite direction, near
+    # feet form angular, outward-reaching silhouettes. All planted feet align.
     def legs(far):
         for j in range(3):
-            start=(tx-9+j*9,cy+4)
+            start=(tx-9+j*9,cy+3-(2 if far else 0))
             swing=math.sin(phase+j*math.pi+(math.pi if far else 0))
-            footx=tx-23+j*20+round(7*swing)+(5 if attack and j==2 else 0)
-            footy=78-(5 if far else 0)-max(0,round(swing*5))
-            knee=(start[0]+(-11+j*10),cy+leg//2+(0 if far else 2))
-            pts=[start,knee,(footx,footy-5),(footx+3,footy)]
-            line(pts,dark,5 if not far else 4);line(pts,shade(body,.65 if far else 1.0),3)
-            line([start,knee],shade(head,.83 if far else 1.2),1)
-            ellipse(knee[0],knee[1],2,2,shade(body,1.2 if not far else .75))
+            spread=(-29,0,29)[j]
+            footx=tx+spread+round(7*swing)+(5 if attack and j==2 else 0)+(5 if far else -3)
+            footy=82-(6 if far else 0)-max(0,round(swing*6))
+            knee=(start[0]+(-20,1,18)[j],cy+leg//2+(0 if far else 2))
+            ankle=(footx-(4 if j==2 else -3),footy-9)
+            pts=[start,knee,ankle,(footx,footy),(footx+4,footy)]
+            line(pts,dark,5 if not far else 4)
+            line(pts,shade(body,.48 if far else .77),3)
+            line([start,knee],shade(head,.78 if far else 1.25),2)
+            line([knee,ankle],shade(body,.65 if far else 1.05),1)
+            ellipse(knee[0],knee[1],2,2,shade(body,.85 if far else 1.35))
     legs(True)
-    # Narrow petiole and three separate body segments.
-    shell(tx-t-4,cy+2,7,5,body)
-    shell(ax,cy-2,a,round(a*.58),body)
-    for k in range(2):
-        xx=ax-a//2+k*a//2
-        line([(xx,cy-a//2+2),(xx+4,cy-2),(xx+2,cy+a//2-3)],shade(body,.66),1)
-    shell(tx,cy,t,round(t*.83),body)
-    shell(hx,cy-3,h,round(h*.80),head)
+    # Thin petiole and distinct, non-spherical anatomical sections.
+    line([(ax+a-2,cy+1),(tx-10,cy+2)],dark,9)
+    line([(ax+a-2,cy),(tx-10,cy+1)],shade(body,.9),5)
+    shell(tx-t-4,cy+2,5,4,body)
+    shell(ax,cy+2,a,round(a*.58),body,"abdomen")
+    shell(tx,cy-1,t,round(t*.84),body)
+    shell(hx,cy-4,h,round(h*.80),head,"head")
     legs(False)
-    # Mandibles and two segmented antennae.
+    # Curved, hooked mandibles. Compact dark eyes rather than a round white eye.
     for sign in (-1,1):
         yy=cy+sign*3
-        reach=8 if key not in ("trapjaw","hunter","guard") else 13
-        pts=[(hx+h-2,yy-3),(min(130,hx+h+reach),yy+sign*4),(min(129,hx+h+reach-3),yy+sign*7),(hx+h-1,yy+4)]
-        poly(pts,dark);line(pts[:3],shade(head,1.35),2)
+        reach=10 if key not in ("trapjaw","hunter","guard") else 17
+        pts=[(hx+h-3,yy-3),(hx+h+reach-4,yy-3+sign*4),(hx+h+reach,yy+sign*6),(hx+h+reach-4,yy+sign*9),(hx+h+reach-7,yy+sign*4),(hx+h-2,yy+3)]
+        poly(pts,dark);line(pts[:3],shade(head,1.45),2);line(pts[3:5],shade(head,.78))
     for j in range(2):
         x=hx-4+j*9;dy=round(math.sin(phase+j)*2)
-        pts=[(x,cy-11),(x+5,cy-23+dy),(x+15,cy-26+dy),(x+22,cy-19+dy)]
-        line(pts,dark,3);line(pts,shade(head,1.30),1)
-    ellipse(hx+h//2,cy-6,4,4,dark)
-    eye={"acid":(190,246,111),"crystal":(132,232,248),"obsidian":(214,157,249),"queen":(250,211,113),"scout":(124,211,229),"hunter":(127,232,217)}.get(key,(243,208,158))
-    ellipse(hx+h//2+1,cy-7,2,2,eye+(255,));d.point((hx+h//2+1,cy-8),fill=(255,250,231,255))
+        pts=[(x,cy-12),(x+3,cy-24+dy),(x+14,cy-31+dy),(x+23,cy-29+dy),(x+29,cy-23+dy)]
+        line(pts,dark,3);line(pts,shade(head,1.12),1)
+    eye={"acid":(143,205,83),"crystal":(100,207,230),"obsidian":(176,115,223),"queen":(232,176,77),"scout":(91,175,195),"hunter":(96,196,180)}.get(key,(118,65,41))
+    poly([(hx+2,cy-10),(hx+8,cy-12),(hx+11,cy-9),(hx+8,cy-5),(hx+3,cy-6)],dark)
+    line([(hx+5,cy-9),(hx+9,cy-10)],eye+(255,),2)
+    d.point((hx+7,cy-10),fill=shade(eye,1.5))
     # Role-specific silhouettes rather than palette swaps.
     def plate(x,y,w,hh,c):
-        pts=[(x-w,y+3),(x-w+4,y-hh),(x+w-5,y-hh-2),(x+w,y+1),(x+w-4,y+hh),(x-w+3,y+hh-2)]
-        poly(pts,dark);poly([(xx+(1 if xx<x else -1),yy+(1 if yy<y else -1)) for xx,yy in pts],shade(c,.9))
-        line(pts[:3],shade(c,1.55),2);line([pts[3],pts[4],pts[5]],shade(c,.52),2)
+        # Curved overlapping exoskeleton plates, not flat rectangular armor.
+        pts=[(x-w,y+2),(x-w+3,y-hh+1),(x-3,y-hh-3),(x+w-4,y-hh),(x+w,y-2),(x+w-3,y+hh-3),(x+2,y+hh),(x-w+5,y+hh-2)]
+        poly(pts,dark);poly([(xx+(1 if xx<x else -1),yy+(1 if yy<y else -1)) for xx,yy in pts],shade(c,.70))
+        poly([(x-w+4,y-hh+2),(x-2,y-hh-1),(x+w-5,y-hh+1),(x+w-4,y-2),(x-4,y+1),(x-w+4,y-1)],shade(c,1.13))
+        line(pts[1:4],shade(c,1.48),1);line(pts[4:7],shade(c,.45),2)
+        for j in range(2):
+            xx=x-w//2+j*w//2
+            line([(xx-2,y-hh+3),(xx+2,y-2),(xx+1,y+hh-3)],shade(c,.48))
+            d.point((xx-1,y-hh+4),fill=shade(c,1.48))
     if key in ("guard","shield","obsidian","mason","legionary","royal","queen","carpenter"):
-        metal={"guard":(138,143,145),"shield":(99,151,167),"obsidian":(95,75,126),"mason":(154,125,94),"legionary":(174,100,61),"royal":(196,149,63),"queen":(214,161,65),"carpenter":(133,89,52)}[key]
-        plate(ax,cy-9,a-3,8,metal);plate(tx,cy-8,t-1,7,metal)
-        if key in ("guard","shield","obsidian","mason"):plate(hx-2,cy-11,h-2,6,metal)
+        metal={"guard":(110,115,117),"shield":(93,126,139),"obsidian":(76,60,101),"mason":(154,125,94),"legionary":(174,100,61),"royal":(157,112,49),"queen":(182,130,54),"carpenter":(133,89,52)}[key]
+        plate(ax,cy-6,a-3,8,metal);plate(tx,cy-8,t-1,7,metal)
+        if key in ("guard","shield","obsidian","mason"):plate(hx-3,cy-13,h-4,4,metal)
         if key in ("royal","queen"):
             pts=[(hx-10,cy-16),(hx-12,cy-27),(hx-4,cy-22),(hx,cy-34),(hx+5,cy-22),(hx+12,cy-28),(hx+10,cy-15)]
             poly(pts,dark);line(pts,shade(metal,1.45),3);ellipse(hx,cy-22,3,4,(174,73,125,255))
