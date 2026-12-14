@@ -77,7 +77,8 @@ def _browser_render_status(g,error=""):
     if not __import__("sys").platform=="emscripten":return
     state=g.state
     if state=="ant_codex":state+=":"+getattr(g,"ant_codex_mode","ants")
-    status=(state,error)
+    page=(getattr(g,"ant_campaign_page",0) if g.state=="ant_campaign" else getattr(g,"page_codex_enemies",0) if state=="ant_codex:enemies" else getattr(g,"page_ant_enemy_codex",0) if g.state=="ant_enemy_codex" else 0)
+    status=(state,error,page)
     if getattr(g,"_ant_render_status",None)==status:return
     g._ant_render_status=status
     try:
@@ -85,6 +86,7 @@ def _browser_render_status(g,error=""):
         doc=platform.window.document.documentElement
         doc.setAttribute("data-ant-screen",state)
         doc.setAttribute("data-ant-error",error)
+        doc.setAttribute("data-ant-page",str(page))
     except Exception:pass
 
 def draw(g,n,E):
@@ -239,6 +241,7 @@ def _draw(g,n,E):
         levels=[(lv,*spec["name"]) for lv,spec in sorted(ant_battle.MISSIONS.items())]
         pages=(len(levels)+5)//6
         pg=max(0,min(pages-1,getattr(g,"ant_campaign_page",min(p["progress"],len(levels)-1)//6)))
+        g.ant_campaign_page=pg
         for j,(num,ca,en) in enumerate(levels[pg*6:(pg+1)*6]):
             r=pygame.Rect(20+(j%2)*490,56+(j//2)*100,470,92)
             ok=num<=41+p["progress"];done=num<41+p["progress"];spec=ant_battle.MISSIONS[num]
