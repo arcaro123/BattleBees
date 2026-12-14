@@ -4,6 +4,7 @@ Six distinct movement poses, a strike and a recovery pose; all artwork is
 rendered to transparent, cached pixel surfaces in an independent namespace.
 """
 import math
+import os
 import pygame
 from functools import lru_cache
 
@@ -373,10 +374,34 @@ def _articulated_approved(key,i):
         del dp;del sp
     return out
 
+@lru_cache(maxsize=14)
+def _atlas(key):
+    path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"assets","ant_enemies",key+".png")
+    if not os.path.isfile(path):return None
+    sheet=pygame.image.load(path)
+    if pygame.display.get_surface() is not None:sheet=sheet.convert_alpha()
+    w,h=sheet.get_size()
+    if w%16 or w<16:return None
+    return tuple(sheet.subsurface((j*w//16,0,w//16,h)).copy() for j in range(16))
+
+@lru_cache(maxsize=84)
+def portrait(key,w,h):
+    """Stable thumbnail; never generate animation frames in a menu."""
+    frames=_atlas(key)
+    src=frames[0] if frames else approved.original(key,0) if has_approved(key) else frame(key,0)
+    box=src.get_bounding_rect()
+    if box.width and box.height:src=src.subsurface(box)
+    ratio=min(w/src.get_width(),h/src.get_height())
+    return pygame.transform.scale(src,(max(1,int(src.get_width()*ratio)),max(1,int(src.get_height()*ratio))))
+
 @lru_cache(maxsize=256)
 def frame(key,i,phase=1):
+    frames=_atlas(key)
+    if frames:return frames[int(i)%16]
     if has_approved(key):
         if len(approved.ASSETS[key])>1:return approved.frame(key,i)
+        # Browser fallback remains safe even when an asset is missing.
+        if __import__("sys").platform=="emscripten":return approved.original(key,0)
         return _articulated_approved(key,int(i)%16)
     i=int(i)%15;phase=max(1,min(5,int(phase)))
     body,shell,accent,kind,sx,sy=DESIGNS[key]
