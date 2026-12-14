@@ -11,6 +11,7 @@ import ant_progression as P
 import ant_roster
 import ant_civilization as civilization
 import empire_finale as finale
+import ant_enemy_art
 
 STATES=("ant_story","ant_battle","ant_result")
 # cost, cooldown, speed, range, attack interval, radius, special
@@ -41,6 +42,18 @@ MISSIONS.update(finale.missions())
 LEFT,RIGHT=105,975
 FLOOR=388
 STEP=1/30
+# Campaign-only tuning: health, damage, wave interval, base income, fortress health.
+CAMPAIGN_BALANCE=(
+ (1.12,1.10,.78,12.5,1.08), (1.20,1.15,.85,12.,1.05),
+ (1.28,1.22,.75,12.,1.12), (1.28,1.20,.80,12.,1.12),
+ (1.08,1.05,.94,12.8,1.04), (1.17,1.14,.91,12.6,1.08),
+ (1.19,1.15,.90,12.6,1.09), (1.12,1.12,.94,12.8,1.10),
+ (1.20,1.17,.90,12.6,1.), (1.12,1.10,.91,12.5,1.12),
+ (1.30,1.25,.84,12.5,1.12), (1.32,1.26,.83,12.5,1.),
+ (1.18,1.15,.90,12.5,1.14), (1.24,1.20,.90,12.6,1.12),
+ (1.22,1.18,.88,12.5,1.18),
+)
+CAMPAIGN_BOSS_BONUS={45:(1.02,1.00),50:(1.08,1.04),53:(1.05,1.02),55:(1.22,1.12)}
 SURVIVAL_GUARDIANS=("root_sentinel","corrupt_queen","seal_guardian","origin")
 SURVIVAL_POOLS=(("corrupt_worker","corrupt_runner","corrupt_guard"),("root_worker","root_wisp","root_sentinel","corrupt_runner"),("amber_sentry","root_worker","root_wisp","cave_mender"),("root_sentinel","amber_sentry","cave_mender","corrupt_mystic","root_wisp"))
 
@@ -88,6 +101,14 @@ class Battle:
             self.enemy_scale={50:1.15,53:1.65,55:1.80}[level];self.enemy_attack={50:1.10,53:1.45,55:1.55}[level]
             self.spec["spawns"]=tuple((k,t,max(4,interval*.95)) for k,t,interval in MISSIONS[level]["spawns"])
             self.spec["enemy_hp"]=MISSIONS[level]["enemy_hp"]*1.12
+        self.base_income=13.
+        if not survival:
+            health,attack,wave,self.base_income,fort=CAMPAIGN_BALANCE[level-41]
+            self.enemy_scale*=health;self.enemy_attack*=attack
+            self.spec["spawns"]=tuple((k,max(1.5,t*.70),max(3.,interval*wave)) for k,t,interval in self.spec["spawns"])
+            if level==41:
+                self.spec["spawns"]=(("corrupt_worker",2.,5.8),("corrupt_guard",12.,15.),("corrupt_shooter",22.,19.))
+            if self.spec.get("objective")!="defend":self.spec["enemy_hp"]*=fort
         if challenge:
             self.spec["spawns"]=tuple((k,t,max(4,interval*.8)) for k,t,interval in self.spec["spawns"])
             self.spec["enemy_hp"]*=1.35
@@ -116,7 +137,7 @@ class Battle:
     @property
     def maxfood(self):return 300+90*(self.wallet-1)+35*(self.rooms["storage"]-1)
     @property
-    def income(self):return (13+4*(self.wallet-1)+.5*(self.rooms["storage"]-1)+.6*(self.rooms.get("logistics",1)-1))*(1+self.relics.get("income",0.))*(1+.05*self.research.get("economy",0))
+    def income(self):return (self.base_income+(4 if self.survival else 3.7)*(self.wallet-1)+.5*(self.rooms["storage"]-1)+.6*(self.rooms.get("logistics",1)-1))*(1+self.relics.get("income",0.))*(1+.05*self.research.get("economy",0))
     def deploy(self,index):
         if self.outcome is not None or self.pause or not 0<=index<len(self.deck):return False
         key=self.deck[index];cost,cd,speed,rng,interval,radius,skill=SPECS[key]
@@ -156,11 +177,13 @@ class Battle:
     def spawn_enemy(self,key):
         self.seen.add(key)
         _,hp,atk,speed,rng,interval,radius=ENEMIES[key]
-        if key=="origin" and not self.survival:hp*=1.18;atk*=1.05  # five-phase finale, separate from ordinary wave scaling
+        if key=="origin" and not self.survival:hp*=1.18*self.enemy_scale;atk*=1.05*self.enemy_attack
         else:
             hp*=self.enemy_scale;atk*=self.enemy_attack
             if key=="corrupt_queen":hp*=1.35
         if key=="corrupt_queen" and not self.survival and self.level==45:hp*=.95;atk*=.97
+        if not self.survival and self.level in CAMPAIGN_BOSS_BONUS and key==finale.BOSSES[self.level][0]:
+            h,a=CAMPAIGN_BOSS_BONUS[self.level];hp*=h;atk*=a
         if self.challenge:hp*=1.35;atk*=1.22
         u=Unit(key,1,RIGHT-65,hp,hp,atk,speed,rng,interval,radius,lane=len(self.units)%3)
         self.units.append(u);return u
@@ -188,7 +211,7 @@ class Battle:
         self.effects.append((t.x,t.lane,.22,u.side))
         if len(self.effects)>96:del self.effects[:-96]
         if t.hp<=0 and t.side==1:
-            self.kills+=1;self.food=min(self.maxfood,self.food+15*(1+.08*(self.rooms.get("loot",1)-1)))
+            self.kills+=1;self.food=min(self.maxfood,self.food+(15 if self.survival else 14)*(1+.08*(self.rooms.get("loot",1)-1)))
             if self.objective=="rescue" and t.key=="corrupt_worker":self.rescued+=1
     def visual(self,kind,x,y=0,target=None):
         self.visuals.append((kind,x,y,x if target is None else target,.40))
@@ -242,7 +265,7 @@ class Battle:
             stalled=max(0.,self.time-self.progress_time-80.)
             # Long sieges accelerate gradually, even if a small amount of damage was dealt recently.
             sustained=max(0.,self.time-180.)/420.
-            self.siege_bonus=min(1.10,stalled/130.+min(.60,sustained))
+            self.siege_bonus=min(.85,stalled/165.+min(.45,sustained))
             if self.siege_bonus>0 and self.time-self.progress_time-dt<=80.:self.announce("pressure")
         if self.objective=="roots":
             self.wave_timer-=dt
@@ -261,9 +284,9 @@ class Battle:
         if self.level>=46:
             self.alliance_timer-=dt
             if self.alliance_timer<=0:
-                self.alliance_timer=34.
+                self.alliance_timer=40.
                 if sum(u.side==0 and u.hp>0 for u in self.units)<self.cap:
-                    self.units.append(Unit("crystal",0,LEFT+65,280,280,30,78,105,1.3,18,lane=1))
+                    self.units.append(Unit("crystal",0,LEFT+65,270,270,28,78,105,1.3,18,lane=1))
                     self.announce("alliance")
         if self.level not in finale.BOSSES:return
         key,phases,arrival=finale.BOSSES[self.level]
@@ -365,6 +388,11 @@ class Battle:
             if u.summoned:
                 u.lifetime-=dt
                 if u.lifetime<=0:u.hp=0;continue
+            if not self.survival and self.level>=44 and u.side==1 and u.key in ("corrupt_mystic","root_sentinel","amber_sentry") and u.skill_cd<=0:
+                # Nearby allies receive a short, limited formation bonus.
+                nearby=sorted((a for a in self.units if a.side==1 and a is not u and a.hp>0 and abs(a.x-u.x)<105 and a.buff<=0),key=lambda a:abs(a.x-u.x))[:2]
+                for a in nearby:a.buff=3.
+                if nearby:u.skill_cd=14.
             if u.side==1 and u.key=="cave_mender" and u.skill_cd<=0:
                 wounded=sorted((a for a in self.units if a.side==1 and a is not u and 0<a.hp<a.maxhp and abs(a.x-u.x)<=140),key=lambda a:a.hp/a.maxhp)[:2]
                 for a in wounded:a.hp=min(a.maxhp,a.hp+a.maxhp*(.025 if a is self.boss else .045))
@@ -577,13 +605,7 @@ def surface(n,key,i):
     ix=i%8
     if key in SPECS:return empire_world.menu_ant(key)[ix]
     if key=="allied_bee":return n["IMG"]["ally_honey"][ix%len(n["IMG"]["ally_honey"])]
-    orig=ENEMIES[key][0];frames=n["IMG"]["ally_"+orig];ix%=len(frames)
-    cachekey=(key,ix,id(frames))
-    if cachekey not in _CACHE:
-        im=pygame.transform.flip(frames[ix],True,False).copy()
-        im.fill((153,111,208,255),special_flags=pygame.BLEND_RGBA_MULT)
-        _CACHE[cachekey]=im
-    return _CACHE[cachekey]
+    return ant_enemy_art.frame(key,ix)
 # Rendering-only magnification. Keep the physics radius, reach and speed unchanged.
 _VISUAL_SCALE_CACHE={}
 def unit_visual_scale(u,boss=False):
@@ -667,14 +689,24 @@ def draw(g,n,empire):
     for u in sorted(b.units,key=lambda a:a.lane):
         i=int(g.anim*10)%6 if u.moving else 7 if u.cd>u.interval*.90 else 6 if u.cd>u.interval*.75 else 0
         im=empire_world.menu_ant(u.key,b.evo.get(u.key,False),b.mut.get(u.key))[i] if u.side==0 and u.key in SPECS else surface(n,u.key,i)
+        approved_enemy=u.side==1 and ant_enemy_art.has_approved(u.key)
+        if u.side==1 and u.key in ant_enemy_art.DESIGNS:
+            if u.flash>0:i=12+int(g.anim*22)%3
+            elif approved_enemy and not u.moving:
+                if u.cd>u.interval*.90:i=6
+                elif u.cd>u.interval*.75:i=7
+                elif 0<u.cd<u.interval*.15:i=15
+                else:i=8
+            elif not u.moving and i not in (6,7):i=8+int(g.anim*5)%4
+            im=ant_enemy_art.frame(u.key,i,b.boss_phase if u is b.boss else 1)
         if u is b.boss:
-            if b.survival and u.key=="root_sentinel":im=n["fit"](im,125,110)
+            if u.key in ant_enemy_art.DESIGNS:im=ant_enemy_art.boss_frame(u.key,i,b.boss_phase)
             else:im=finale.boss_frame(u.key,i,b.boss_phase,im)
         if u is not b.boss:
             # Start from the old presentation size; magnify only the sprite.
             size=max(40,min(112,int(u.radius*2.9)))
-            im=n["fit"](trim_sprite(im),size,int(size*.82))
-        im=magnify_sprite(trim_sprite(im),unit_visual_scale(u,u is b.boss))
+            im=n["fit"](im if approved_enemy else trim_sprite(im),size,int(size*.82))
+        im=magnify_sprite(im if approved_enemy else trim_sprite(im),unit_visual_scale(u,u is b.boss))
         y=FLOOR+u.lane*8
         if u.flash>0:
             im=im.copy();im.fill((65,45,65,0),special_flags=pygame.BLEND_RGBA_ADD)
