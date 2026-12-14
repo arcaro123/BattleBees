@@ -25,6 +25,18 @@ async def run():
                 if any("sprites carregats" in s for s in logs) and any("so carregat" in s for s in logs):break
                 await page.wait_for_timeout(1000)
             await page.wait_for_timeout(5000)
+            marked=bool(os.environ.get("TEST_URL"))
+            async def expect(state,pg=None):
+                if not marked:return
+                await page.wait_for_function("""([state,pg]) => {
+                    const d=document.documentElement;
+                    return d.getAttribute('data-ant-screen')===state &&
+                        (pg===null || d.getAttribute('data-ant-page')===String(pg));
+                }""",arg=[state,pg],timeout=15000)
+                error=await page.locator("html").get_attribute("data-ant-error")
+                assert not error,(state,error)
+                print("Verified rendered screen",state,pg,flush=True)
+            if marked:await expect("ant_title")
             canvas=page.locator("#canvas");box=await canvas.bounding_box()
             assert box, "canvas missing"
             async def click(x,y):
@@ -32,17 +44,32 @@ async def run():
                 await page.wait_for_timeout(1600)
             await page.screenshot(path=str(OUT/"01-title.png"))
             await click(540,295)
+            await expect("ant_base")
             await page.screenshot(path=str(OUT/"02-base.png"))
             await click(180,79)
+            await expect("ant_campaign",1)
             await page.screenshot(path=str(OUT/"03-campaign.png"))
+            await click(128,516)
+            await expect("ant_campaign",0)
+            await click(234,516)
+            await expect("ant_campaign",1)
+            await click(234,516)
+            await expect("ant_campaign",2)
+            await page.screenshot(path=str(OUT/"03-campaign-page3.png"))
             await click(48,516)
+            await expect("ant_base")
             await page.screenshot(path=str(OUT/"04-base-return.png"))
             await click(138,516)
+            await expect("ant_codex:ants")
             await page.screenshot(path=str(OUT/"05-codex.png"))
             await click(260,73)
+            await expect("ant_codex:enemies",0)
             await page.screenshot(path=str(OUT/"06-enemies.png"))
             await click(234,516)
+            await expect("ant_codex:enemies",1)
             await page.screenshot(path=str(OUT/"07-enemies-page2.png"))
+            await click(48,516)
+            await expect("ant_base")
             print("BROWSER_SEQUENCE_COMPLETE",flush=True)
         finally:
             (OUT/"browser.log").write_text("\n".join(logs))
