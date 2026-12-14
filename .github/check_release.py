@@ -21,7 +21,7 @@ with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None
     modules=("main.py","bee_catalog.py","battle_clock.py","evolution.py",
              "evolution_catalog.py","evolution_art.py","evolution_ui.py",
-             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","relics.py","survival_bosses.py","guardian_art.py","hive_expansion.py","localization.py","legend_art.py","hive_ui.py","empire_expansion.py","empire_story.py","empire_bees.py","empire_world.py","great_hive.py","ant_battle.py","ant_enemy_art.py","ant_enemy_approved.py","empire_finale.py","empire_fx.py","ant_roster.py","ant_ui.py","ant_progression.py","ant_environment.py","campaign_bridge.py","campaign_balance.py")
+             "codex_ui.py","hive_evolution.py","render_cache.py","titan_art.py","natural_bee_art.py","relics.py","survival_bosses.py","guardian_art.py","hive_expansion.py","localization.py","legend_art.py","hive_ui.py","empire_expansion.py","empire_story.py","empire_bees.py","empire_world.py","great_hive.py","ant_battle.py","ant_enemy_art.py","ant_enemy_approved.py","ant_menu_art.py","empire_finale.py","empire_fx.py","ant_roster.py","ant_ui.py","ant_progression.py","ant_environment.py","campaign_bridge.py","campaign_balance.py")
     assert not any(n=="admin_lab.py" or n.endswith("/admin_lab.py") for n in names),"Admin module must not ship"
     for f in modules:
         assert any(n==f or n.endswith("/"+f) for n in names),f
@@ -66,6 +66,11 @@ with zipfile.ZipFile(apk) as z:
     assert len(ant_env)==48 and len(set(ant_env))==48,len(ant_env)
     for n in ant_forms:assert z.read(n)==(Path("assets/ant_visuals")/Path(n).name).read_bytes(),n
     for n in ant_env:assert z.read(n)==(Path("assets/ant_environment")/Path(n).name).read_bytes(),n
+    for folder,count in (("ant_enemies",14),("ant_menu",len(expected_ant))):
+        entries=[n for n in names if "/"+folder+"/" in n and n.endswith(".png")]
+        expected={p.name for p in (Path("assets")/folder).glob("*.png")}
+        assert len(entries)==count and {Path(n).name for n in entries}==expected,(folder,len(entries))
+        for n in entries:assert z.read(n)==(Path("assets")/folder/Path(n).name).read_bytes(),n
     assert any(n.endswith("/assets/titan_atlas.png") or n=="assets/titan_atlas.png" for n in names), "Titan atlas missing"
     for k in ("obsidian","void","forest","dragon"):
         assert any(n.endswith("/assets/guardian_"+k+".png") or n=="assets/guardian_"+k+".png" for n in names),k
