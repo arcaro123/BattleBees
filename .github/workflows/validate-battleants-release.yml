@@ -1,0 +1,65 @@
+name: BattleAnts unified release validation
+on:
+  push:
+    branches: [battleants-release-20261214]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pygame-ce pillow
+      - name: Validate approved ally and enemy sprite data
+        run: |
+          python - <<'PY'
+          import pygame,hashlib
+          import ant_battle as A,ant_enemy_art as E,ant_approved_rig as R
+          from ant_approved_assets import ASSETS
+          from ant_landscape_art import THEMES,render
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          pygame.init()
+          assert len(ASSETS)==12 and len(R.ADAPT)==9
+          assert set(ASSETS)|set(R.ADAPT)==set(A.SPECS)
+          assert E.approved is not None
+          assert set(E.approved.ASSETS)==set(A.ENEMIES)
+          assert sum(len(v) for v in E.approved.ASSETS.values())==42
+          out=Path("release-preview");out.mkdir()
+          atlas=Image.new("RGB",(900,7*145),(42,34,41));draw=ImageDraw.Draw(atlas)
+          for i,key in enumerate(A.SPECS):
+              fs=R.frames(key)
+              assert len(fs)==8 and all(f.getbbox() for f in fs)
+              assert len({f.tobytes() for f in fs})>=4,key
+              x=i%3*300;y=i//3*145
+              im=fs[0].copy();im.thumbnail((270,110))
+              atlas.paste(im,(x+(300-im.width)//2,y+5),im)
+              draw.text((x+10,y+122),key,fill=(245,223,183))
+              fs[0].save(out/(key+".gif"),save_all=True,append_images=fs[1:6],duration=105,loop=0,disposal=2)
+          atlas.save(out/"allies.png")
+          for key in E.approved.ASSETS:
+              for i in range(16):
+                  assert E.frame(key,i).get_bounding_rect().width>0,key
+          assert set(THEMES)==set(A.MISSIONS)
+          assert len({hashlib.sha256(render(k).tobytes()).hexdigest() for k in THEMES})==15
+          print("12 approved ally sources, 9 adapted species, 14 approved enemies, 15 maps validated",flush=True)
+          PY
+      - run: python .github/bake_evolutions.py
+      - run: python .github/install_approved_bosses.py
+      - run: python .github/test_formicaria_complete.py
+      - run: python -u .github/audit_battleants_10bots.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: battleants-release-captures
+          path: |
+            release-preview/
+            /tmp/formicaria-complete/*.png
+            battleants-audit/results.json
