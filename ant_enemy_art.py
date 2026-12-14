@@ -404,9 +404,13 @@ def _portrait_source(key):
 @lru_cache(maxsize=84)
 def portrait(key,w,h):
     """Stable thumbnail; never generate animation frames in a menu."""
+    # The source was already cropped at build time. Avoid the SDL alpha
+    # bounding-rectangle routine and rescaling entirely for known menu sizes.
+    path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"assets","ant_portraits",key+"-"+str(w)+"x"+str(h)+".png")
+    try:
+        if os.path.isfile(path):return pygame.image.load(path)
+    except Exception:pass
     src=_portrait_source(key)
-    box=src.get_bounding_rect()
-    if box.width and box.height:src=src.subsurface(box)
     ratio=min(w/src.get_width(),h/src.get_height())
     return pygame.transform.scale(src,(max(1,int(src.get_width()*ratio)),max(1,int(src.get_height()*ratio))))
 
