@@ -1,0 +1,36 @@
+name: BattleAnts animation repair validation
+on:
+  push:
+    branches: [battleants-boss-animation-fix-20261214]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pygame-ce pillow
+      - name: Check approved enemy frames
+        run: |
+          python - <<'PY'
+          import pygame, ant_enemy_art as A
+          pygame.init()
+          for key in A.DESIGNS:
+              frames=[A.frame(key,i) for i in range(16)]
+              assert all(f.get_bounding_rect().width>0 for f in frames),key
+              count=len({pygame.image.tobytes(f,"RGBA") for f in frames[:8]})
+              assert count>=4,(key,count)
+              print(key,count,"unique battle frames")
+          PY
+      - run: python .github/bake_evolutions.py
+      - run: python .github/install_approved_bosses.py
+      - run: python .github/test_empire_finale.py
+      - run: python .github/test_formicaria_complete.py
+      - run: python .github/test_ant_civilization.py
