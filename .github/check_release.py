@@ -66,7 +66,7 @@ with zipfile.ZipFile(apk) as z:
     assert len(ant_env)==48 and len(set(ant_env))==48,len(ant_env)
     for n in ant_forms:assert z.read(n)==(Path("assets/ant_visuals")/Path(n).name).read_bytes(),n
     for n in ant_env:assert z.read(n)==(Path("assets/ant_environment")/Path(n).name).read_bytes(),n
-    for folder,count in (("ant_enemies",14),("ant_portraits",14),("ant_menu",len(expected_ant))):
+    for folder,count in (("ant_enemies",14),("ant_portraits",56),("ant_menu",len(expected_ant))):
         entries=[n for n in names if "/"+folder+"/" in n and n.endswith(".png")]
         expected={p.name for p in (Path("assets")/folder).glob("*.png")}
         assert len(entries)==count and {Path(n).name for n in entries}==expected,(folder,len(entries))
