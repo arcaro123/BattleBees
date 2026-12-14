@@ -270,6 +270,34 @@ for lang in ("ca","en"):
         g._go(state)
         for page in (1,2):
             setattr(g,"page_"+state,page);g.draw();pygame.image.save(B.screen,str(out/(lang+"-"+state+f"-{page+1}.png")))
+# A late-campaign save has every enemy discovered; exercise both real entry
+# points, every page and several animation ticks in both languages.
+import ant_enemy_art as enemy_art
+import ant_menu_art as menu_art
+assert set(P.ENEMY_NAMES)==set(A.ENEMIES)==set(enemy_art.DESIGNS)
+old_seen=p["seen_enemies"][:]
+p["seen_enemies"]=list(P.ENEMY_NAMES)
+for key in P.ENEMY_NAMES:
+    assert len(enemy_art._atlas(key))==16,key
+    assert enemy_art.portrait(key,150,105).get_bounding_rect().width>0,key
+for key in E.ANTS:
+    assert len(menu_art.idle_frames(key,"base"))==6,key
+for lang in ("ca","en"):
+    B.loc.set_language(lang);g.sv["opts"]["language"]=lang
+    g._go("ant_base");g.draw()
+    pygame.image.save(B.screen,str(out/(lang+"-new-menu.png")))
+    g._go("ant_codex");g.ant_codex_mode="ants";g.page_codex_enemies=0;g.draw()
+    assert g.click((260,73));assert g.ant_codex_mode=="enemies"
+    for state,attr in (("ant_codex","page_codex_enemies"),("ant_enemy_codex","page_ant_enemy_codex")):
+        g._go(state)
+        for pg in (0,1):
+            setattr(g,attr,pg)
+            for tick in range(6):
+                g.anim=tick/6.;g.draw()
+            pygame.image.save(B.screen,str(out/(lang+"-"+state+"-all-"+str(pg+1)+".png")))
+        g.draw();assert g.click((48,516))
+p["seen_enemies"]=old_seen
+g.ant_codex_mode="ants"
 B.loc.set_language(bee["opts"]["language"]);g.sv["opts"]["language"]=bee["opts"]["language"]
 assert {k:v for k,v in g.sv.items() if k!="empire"}==bee
 saved=json.loads(json.dumps(g.sv));E.normalize(saved);assert saved["empire"]==g.sv["empire"]
