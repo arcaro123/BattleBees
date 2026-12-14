@@ -275,6 +275,12 @@ for lang in ("ca","en"):
 import ant_enemy_art as enemy_art
 import ant_menu_art as menu_art
 assert set(P.ENEMY_NAMES)==set(A.ENEMIES)==set(enemy_art.DESIGNS)
+# Simulate a browser where embedded sprite decoding is unavailable.
+original_decoder=enemy_art.approved.original
+def forbidden_decoder(*args,**kwargs):
+    raise AssertionError("UI attempted embedded image decoding")
+enemy_art.approved.original=forbidden_decoder
+enemy_art._portrait_source.cache_clear();enemy_art.portrait.cache_clear()
 old_seen=p["seen_enemies"][:]
 p["seen_enemies"]=list(P.ENEMY_NAMES)
 for key in P.ENEMY_NAMES:
@@ -296,6 +302,12 @@ for lang in ("ca","en"):
                 g.anim=tick/6.;g.draw()
             pygame.image.save(B.screen,str(out/(lang+"-"+state+"-all-"+str(pg+1)+".png")))
         g.draw();assert g.click((48,516))
+# Exercise the exact Jugar callback from a late-campaign save on all pages.
+g._go("ant_base");g.draw();assert g.click((120,80)) and g.state=="ant_campaign"
+for pg in range(3):
+    g.ant_campaign_page=pg;g.draw()
+    pygame.image.save(B.screen,str(out/("campaign-page-"+str(pg+1)+".png")))
+enemy_art.approved.original=original_decoder
 p["seen_enemies"]=old_seen
 g.ant_codex_mode="ants"
 B.loc.set_language(bee["opts"]["language"]);g.sv["opts"]["language"]=bee["opts"]["language"]
