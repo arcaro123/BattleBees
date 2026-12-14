@@ -9,7 +9,9 @@ def bake(root):
     root=Path(root)
     enemies=root/"assets/ant_enemies";enemies.mkdir(parents=True,exist_ok=True)
     idle=root/"assets/ant_menu";idle.mkdir(parents=True,exist_ok=True)
-    for folder in (enemies,idle):
+    portraits=root/"assets/ant_portraits";portraits.mkdir(parents=True,exist_ok=True)
+    art._atlas.cache_clear();art.frame.cache_clear()
+    for folder in (enemies,idle,portraits):
         for old in folder.glob("*.png"):old.unlink()
     for key in art.DESIGNS:
         frames=[art.frame(key,i) for i in range(16)]
@@ -20,6 +22,11 @@ def bake(root):
             atlas.blit(fr,(i*w,0))
         assert len({pygame.image.tobytes(f,"RGBA") for f in frames[:8]})>=4,key
         pygame.image.save(atlas,str(enemies/(key+".png")))
+        src=frames[0];box=src.get_bounding_rect();assert box.width and box.height,key
+        src=src.subsurface(box)
+        ratio=min(150/src.get_width(),105/src.get_height())
+        thumb=pygame.transform.scale(src,(max(1,int(src.get_width()*ratio)),max(1,int(src.get_height()*ratio))))
+        pygame.image.save(thumb,str(portraits/(key+".png")))
     # Idle: keep legs planted and body still, flex only the upper antenna tips.
     # Work in the painted native pixel grid, with no interpolation or whole-image bob.
     for path in sorted((root/"assets/ant_visuals").glob("*.png")):
@@ -43,6 +50,8 @@ def bake(root):
                         if 0<=sx<w and 0<=sy<h:out[x,y]=pixels[sx,sy]
             atlas.paste(fr,(i*w,0))
         atlas.save(idle/path.name,optimize=True)
+    art._atlas.cache_clear();art.frame.cache_clear();art.portrait.cache_clear();art._portrait_source.cache_clear()
+    assert len(list(portraits.glob("*.png")))==14
     assert len(list(enemies.glob("*.png")))==14
     assert len(list(idle.glob("*.png")))==len(list((root/"assets/ant_visuals").glob("*.png")))
     print("Baked BattleAnts enemy animations and grounded menu idle atlases.",flush=True)
