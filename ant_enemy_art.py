@@ -307,9 +307,77 @@ def spirit(key,i,phase):
         pts=[(cx-18,cy-32),(cx-23,cy-44),(cx-7,cy-39),(cx,cy-51),(cx+7,cy-39),(cx+23,cy-44),(cx+18,cy-32)]
         polygon(s,INK,pts);line(s,(238,187,101),pts,3);gem(s,cx,cy-40,4,7,(248,194,249))
     return s
+def _smooth(v):
+    v=max(0.,min(1.,v))
+    return v*v*(3.-2.*v)
+
+@lru_cache(maxsize=180)
+def _articulated_approved(key,i):
+    """Animate only appendages of the approved drawing using a local pixel rig.
+
+    The body and its color palette are retained. The upper appendages bend
+    from their attachments and lower legs/roots alternate their swing.
+    Authored multi-frame art never goes through this fallback.
+    """
+    src=approved.original(key,0)
+    if i in (0,8):return src
+    w,h=src.get_size()
+    out=src.copy()
+    # Inverse mapping preserves the original pixel colors and alpha and
+    # avoids gaps from forward scattering. The central shell never moves.
+    out.fill((0,0,0,0))
+    sp=pygame.PixelArray(src);dp=pygame.PixelArray(out)
+    try:
+        if i<6:t=i*math.tau/6;strength=1.
+        elif i==6:t=math.pi/2;strength=1.30
+        elif i==7:t=math.pi*1.35;strength=.85
+        elif i<12:t=(i-8)*math.tau/4;strength=.36
+        elif i<15:t=(i-12)*math.tau/3+math.pi/3;strength=.65
+        else:t=math.pi*1.65;strength=.52
+        floating=key in ("origin","root_wisp")
+        winged=key in ("corrupt_queen","corrupt_runner","corrupt_shooter","corrupt_mystic")
+        planted=key in ("seal_guardian","amber_sentry","cave_mender","root_worker")
+        for y in range(h):
+            ny=y/max(1,h-1)
+            top=_smooth((.48-ny)/.26)
+            lower=_smooth((ny-.63)/.32)
+            for x in range(w):
+                nx=x/max(1,w-1)
+                # Independent motion for each leg group; the foot moves
+                # farther than the joint. The abdomen remains anchored.
+                leg_phase=t+math.floor(nx*6)*math.pi
+                dx=lower*strength*4.5*math.sin(leg_phase)
+                dy=lower*strength*3.2*max(0.,math.cos(leg_phase))
+                # Antennae bend at their tips, not at their base.
+                antenna=top*_smooth((.48-nx)/.30)
+                dx+=antenna*strength*3.8*math.sin(t+.5)
+                dy+=antenna*strength*2.7*math.cos(t+.7)
+                if winged:
+                    wing=top*_smooth((nx-.43)/.23)
+                    # Wing tip folds toward the attachment, changing the
+                    # actual shape and inclination of the membrane.
+                    dx+=wing*strength*4.0*math.cos(t)
+                    dy+=wing*strength*8.0*math.sin(t)
+                elif floating:
+                    # Root/wisp appendages curl around a fixed crystalline core.
+                    side=_smooth(abs(nx-.5)/.43)
+                    dx+=lower*side*strength*5.0*math.sin(t+nx*5)
+                    dy+=side*top*strength*3.0*math.cos(t+nx*4)
+                    dx+=top*strength*2.5*math.sin(t)
+                elif planted:
+                    leaf=top*_smooth((nx-.42)/.24)
+                    dy+=leaf*strength*3.5*math.sin(t+.9)
+                sx=round(x-dx*w/176.);sy=round(y-dy*h/108.)
+                if 0<=sx<w and 0<=sy<h:dp[x,y]=sp[sx,sy]
+    finally:
+        del dp;del sp
+    return out
+
 @lru_cache(maxsize=256)
 def frame(key,i,phase=1):
-    if has_approved(key):return approved.frame(key,i)
+    if has_approved(key):
+        if len(approved.ASSETS[key])>1:return approved.frame(key,i)
+        return _articulated_approved(key,int(i)%16)
     i=int(i)%15;phase=max(1,min(5,int(phase)))
     body,shell,accent,kind,sx,sy=DESIGNS[key]
     s=spirit(key,i,phase) if kind in ("wisp","origin","seal","eternal") else insect(key,i,phase)

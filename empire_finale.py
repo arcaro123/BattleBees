@@ -198,7 +198,10 @@ def music(level,phase=0):
 
 _BOSS_ART={}
 def boss_frame(key,index,phase,original):
-    """Native boss art: animated royal crown and the Origin's own organic core."""
+    """Use the same approved boss renderer in all BattleAnts screens."""
+    import ant_enemy_art
+    if ant_enemy_art.has_approved(key):
+        return ant_enemy_art.boss_frame(key,index,phase)
     index%=8;phase=max(1,min(5,phase));cache=(key,index,phase)
     if cache in _BOSS_ART:return _BOSS_ART[cache]
     w,h=(220,155) if key=="corrupt_queen" else (250,185)
