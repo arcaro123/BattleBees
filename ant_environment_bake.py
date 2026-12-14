@@ -24,97 +24,12 @@ MAPS={
 }
 ROOMS=("fungus","mine","armory","training")
 def map_art(n,lv):
-    family,base,col,weight=MAPS[lv];orig=source();rng=random.Random(9200+lv)
-    canvas=Image.new("RGBA",(1080,540),(36,28,27,255))
-    def add(im):canvas.alpha_composite(im.resize((1080,440),Image.Resampling.NEAREST))
-    def layer(suffix):
-        key="bg_"+family+"_"+suffix
-        if key in orig:add(tint(unpack(orig[key]),col,weight))
-    layer("sky");layer("mid")
-    C=n["Canvas"];pp=n["pp"];ep=n["ep"];crystal=n["crystal"]
-    c=C(1000,440)
-    def arch(x,y,w,h,ornate=False):
-        pts=[(x,y+h),(x,y+40),(x+w*.15,y+12),(x+w*.5,y),(x+w*.85,y+12),(x+w,y+40),(x+w,y+h)]
-        pp(c,pts,(119,86,62),fur=.45,seed=int(x))
-        pp(c,[(x+w*.2,y+h),(x+w*.2,y+49),(x+w*.5,y+22),(x+w*.8,y+49),(x+w*.8,y+h)],(42,27,35),ol=False)
-        for k in range(1,6):
-            yy=y+40+k*(h-40)/6
-            c.line([(x+2,yy),(x+w*.19,yy)],(67,50,37),1)
-            c.line([(x+w*.81,yy),(x+w-2,yy)],(67,50,37),1)
-        if ornate:crystal(c,x+w*.5,y+18,18,8,0,col,int(x))
-    if lv<=42:
-        for i,x in enumerate((180,460,765)):
-            h=65+i*20;ep(c,x,335,54,h,(138,101,49),fur=.45,seed=i,rim=.15)
-            ep(c,x,355,12,17,(60,35,23),seed=i)
-            c.line([(x-26,305),(x+18,300)],(194,145,67),2)
-        if lv==42:
-            for x in (100,360,660,890):c.line([(x,230),(x,320)],(102,74,45),5);ep(c,x,226,6,9,(224,152,69),gloss=True,seed=x)
-    elif lv<=45:
-        if lv==43:
-            for x in (40,420,800):arch(x,110,155,230,True)
-        elif lv==44:
-            for x in (100,700):arch(x,90,200,262,True)
-            for x in (235,830):n["column"](c,x,350,185,20,False,x)
-        else:
-            arch(300,30,400,340,True)
-            for x in (140,840):n["column"](c,x,373,255,28,False,x);crystal(c,x,170,58,18,0,(196,88,162),x)
-            pp(c,[(455,112),(449,76),(480,94),(500,55),(520,94),(551,76),(545,112)],(182,108,156),fur=.3,seed=8)
-    else:
-        for i in range(10):
-            x=rng.randint(0,1000);end=max(0,min(1000,x+rng.randint(-140,140)))
-            points=[(x,0),(x+rng.randint(-45,45),38),(x+rng.randint(-60,60),85),(end+rng.randint(-45,45),140),(end+rng.randint(-28,28),202),(end,270)]
-            widths=(15,13,10,7,4,1)
-            pp(c,[(xx-w,yy) for (xx,yy),w in zip(points,widths)]+[(xx+w,yy) for (xx,yy),w in reversed(list(zip(points,widths)))],(68,43,51),fur=.5,seed=i+20)
-            c.line([(xx-2,yy) for xx,yy in points],tuple(int(v*.65) for v in col),2)
-            for j in (2,3,4):
-                xx,yy=points[j];dx=rng.choice((-1,1))*rng.randint(15,48)
-                c.line([(xx,yy),(xx+dx*.6,yy+22),(xx+dx,yy+48)],(79,48,57),3)
-                c.line([(xx,yy),(xx+dx*.6,yy+22),(xx+dx,yy+48)],tuple(int(v*.5) for v in col),1)
-        if lv in (48,49,50,53,55):
-            arch(365,70,270,290,True)
-            for x in (150,830):
-                n["column"](c,x,350,200,20,False,x);crystal(c,x,285,65,18,0,col,x)
-        else:
-            for x in (115,365,635,895):
-                crystal(c,x,292,70+rng.randrange(35),20,0,col,x)
-        if lv in (50,55):
-            ep(c,500,164,35,48,(79,35,100),gloss=True,seed=lv)
-            for j in range(3):c.line([(481+j*13,132),(494+j*5,156),(480+j*15,195)],(225,123,218),2)
-    add(n["up"](c.result()))
-    if lv>=43:
-        # Distinct underground cross-section: layered rock, recessed cave mouth,
-        # organic ceiling and a continuous solid floor at the combat baseline.
-        overlay=Image.new("RGBA",(540,270),(0,0,0,0));d=ImageDraw.Draw(overlay)
-        basec=tuple(int(v*.28) for v in col);rim=tuple(int(v*.48) for v in col)
-        ceiling=[(0,0),(540,0),(540,33)]
-        ceiling.extend((x,18+rng.randrange(5,25)+int(6*math.sin(x/35))) for x in range(540,-1,-12))
-        ceiling.append((0,0));d.polygon(ceiling,fill=basec+(255,))
-        for x in range(4,540,37):
-            h=rng.randrange(10,31);d.polygon([(x-8,20),(x+9,20),(x+2,20+h)],fill=rim+(255,))
-        for i in range(240):
-            x=rng.randrange(540);y=rng.randrange(0,23)
-            d.line((x,y,x+rng.randrange(1,5),y),fill=rim+(255,))
-        # Side walls frame the scene without covering the army lanes.
-        for x in (0,540):
-            inward=1 if x==0 else -1
-            d.polygon([(x,0),(x+inward*24,0),(x+inward*13,60),(x+inward*25,113),(x+inward*12,194),(x,194)],fill=basec+(255,))
-        floor=194
-        d.rectangle((0,floor,540,270),fill=basec+(255,))
-        d.rectangle((0,floor,540,floor+3),fill=rim+(255,))
-        for y in range(floor+12,270,13):
-            pts=[(x,y+int(2*math.sin(x/24+y))) for x in range(0,550,9)]
-            d.line(pts,fill=rim+(255,),width=1)
-        for i in range(340):
-            x=rng.randrange(540);y=rng.randrange(floor+5,270)
-            d.line((x,y,x+rng.randrange(1,5),y),fill=tuple(min(255,v+rng.randrange(7,22)) for v in basec)+(255,))
-        for i in range(25):
-            x=rng.randrange(10,530);y=rng.randrange(floor+13,250);w=rng.randrange(3,10)
-            d.polygon([(x-w,y),(x-w//2,y-3),(x+w//2,y-3),(x+w,y),(x+w//2,y+2),(x-w//2,y+2)],fill=rim+(255,))
-        canvas.alpha_composite(overlay.resize((1080,540),Image.Resampling.NEAREST))
-    else:
-        layer("ground");layer("fg")
+    from ant_landscape_art import render
+    family,base,col,weight=MAPS[lv]
+    orig=source()
     basekey=base if base in orig else "base_anthill"
-    return canvas.convert("RGB"),fit(tint(unpack(orig[basekey]),col,.3),(170,213))
+    # All fifteen maps are baked independently; no changes to shared bee assets.
+    return render(lv),fit(tint(unpack(orig[basekey]),col,.3),(170,213))
 
 def chamber(n,key,lv):
     C=n["Canvas"];pp=n["pp"];ep=n["ep"];c=C(192,134)
