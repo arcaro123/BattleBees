@@ -56,6 +56,16 @@ for lv,phases in ((45,3),(50,5)):
     g.ant_battle=b;g._go("ant_battle");assert B.music_for_game(g)==F.music(lv,phases)
     frames=[F.boss_frame(F.BOSSES[lv][0],i,phases,A.surface(vars(B),F.BOSSES[lv][0],i)) for i in range(8)]
     assert len({hashlib.sha256(pygame.image.tobytes(f,"RGBA")).digest() for f in frames})>=4
+# Verify the actual runtime renderer for every approved enemy and boss.
+import ant_enemy_art as art
+for key in art.DESIGNS:
+    assert art.has_approved(key),key
+    frames=[art.frame(key,i) for i in range(8)]
+    assert len({hashlib.sha256(pygame.image.tobytes(f,"RGBA")).digest() for f in frames})>=4,key
+    assert all(f.get_bounding_rect().width>0 for f in frames),key
+for key,phases,_ in F.BOSSES.values():
+    frames=[art.boss_frame(key,i,phases) for i in range(8)]
+    assert len({hashlib.sha256(pygame.image.tobytes(f,"RGBA")).digest() for f in frames})>=4,key
 # Original music files are non-silent, distinct, and valid PCM.
 names=("empire_rebellion","empire_alliance","empire_queen","empire_queen_final","empire_origin","empire_origin_final")
 music=set()
