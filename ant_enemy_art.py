@@ -386,16 +386,25 @@ def _atlas(key):
     if w%16 or w<16:return None
     return tuple(sheet.subsurface((j*w//16,0,w//16,h)).copy() for j in range(16))
 
-@lru_cache(maxsize=84)
-def portrait(key,w,h):
-    """Stable thumbnail; never generate animation frames in a menu."""
-    # Do not load sixteen full-sized frames for each bestiary card.
+@lru_cache(maxsize=14)
+def _portrait_source(key):
+    path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"assets","ant_portraits",key+".png")
     try:
-        src=approved.original(key,0) if has_approved(key) else frame(key,0)
-    except (OSError,ValueError,pygame.error,KeyError):
+        # Filesystem PNG only: no BytesIO, base64, or PixelArray in either menu.
+        src=pygame.image.load(path)
+        if pygame.display.get_surface() is not None:src=src.convert_alpha()
+        return src
+    except Exception as exc:
+        print("BattleAnts portrait unavailable:",key,type(exc).__name__,flush=True)
         src=pygame.Surface((48,36),pygame.SRCALPHA)
         pygame.draw.ellipse(src,(154,107,74),(4,6,40,25),2)
         pygame.draw.line(src,(214,176,112),(16,18),(32,18),2)
+        return src
+
+@lru_cache(maxsize=84)
+def portrait(key,w,h):
+    """Stable thumbnail; never generate animation frames in a menu."""
+    src=_portrait_source(key)
     box=src.get_bounding_rect()
     if box.width and box.height:src=src.subsurface(box)
     ratio=min(w/src.get_width(),h/src.get_height())
@@ -405,10 +414,9 @@ def portrait(key,w,h):
 def frame(key,i,phase=1):
     frames=_atlas(key)
     if frames:return frames[int(i)%16]
+    if __import__("sys").platform=="emscripten":return _portrait_source(key)
     if has_approved(key):
         if len(approved.ASSETS[key])>1:return approved.frame(key,i)
-        # Browser fallback remains safe even when an asset is missing.
-        if __import__("sys").platform=="emscripten":return approved.original(key,0)
         return _articulated_approved(key,int(i)%16)
     i=int(i)%15;phase=max(1,min(5,int(phase)))
     body,shell,accent,kind,sx,sy=DESIGNS[key]
