@@ -182,7 +182,7 @@ def draw(g,n,E):
             g.ui_button(r,"",lambda num=num:ant_battle.begin(g,num,E),ok)
             fc=n["C_DARK"] if ok else (126,114,100)
             if ok:
-                im=n["fit"](ant_battle.finale.citadel(num),100,70);s.blit(im,im.get_rect(center=(r.x+56,r.centery)))
+                im=ant_menu_art.campaign_citadel(num);s.blit(im,im.get_rect(center=(r.x+56,r.centery)))
                 lab=L("SUPERAT","CLEARED") if done else L("NOU!","NEW!")
                 tw=S.size(lab)[0]+16;tag=pygame.Rect(r.right-tw-6,r.y+6,tw,18)
                 pygame.draw.rect(s,(70,128,62) if done else (196,64,52),tag,border_radius=8)
