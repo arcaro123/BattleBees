@@ -378,8 +378,10 @@ def _articulated_approved(key,i):
 def _atlas(key):
     path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"assets","ant_enemies",key+".png")
     if not os.path.isfile(path):return None
-    sheet=pygame.image.load(path)
-    if pygame.display.get_surface() is not None:sheet=sheet.convert_alpha()
+    try:
+        sheet=pygame.image.load(path)
+        if pygame.display.get_surface() is not None:sheet=sheet.convert_alpha()
+    except (OSError,pygame.error):return None
     w,h=sheet.get_size()
     if w%16 or w<16:return None
     return tuple(sheet.subsurface((j*w//16,0,w//16,h)).copy() for j in range(16))
@@ -387,8 +389,13 @@ def _atlas(key):
 @lru_cache(maxsize=84)
 def portrait(key,w,h):
     """Stable thumbnail; never generate animation frames in a menu."""
-    frames=_atlas(key)
-    src=frames[0] if frames else approved.original(key,0) if has_approved(key) else frame(key,0)
+    # Do not load sixteen full-sized frames for each bestiary card.
+    try:
+        src=approved.original(key,0) if has_approved(key) else frame(key,0)
+    except (OSError,ValueError,pygame.error,KeyError):
+        src=pygame.Surface((48,36),pygame.SRCALPHA)
+        pygame.draw.ellipse(src,(154,107,74),(4,6,40,25),2)
+        pygame.draw.line(src,(214,176,112),(16,18),(32,18),2)
     box=src.get_bounding_rect()
     if box.width and box.height:src=src.subsurface(box)
     ratio=min(w/src.get_width(),h/src.get_height())
