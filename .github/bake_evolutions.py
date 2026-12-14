@@ -63,3 +63,6 @@ bake_ant_visuals(vars(B),root)
 
 from ant_environment_bake import bake as bake_ant_environment
 bake_ant_environment(vars(B),root)
+
+from ant_menu_bake import bake as bake_ant_menus
+bake_ant_menus(root)
