@@ -32,6 +32,16 @@ def background(level):
     bg.blit(veil,(0,0))
     return bg
 
+@lru_cache(maxsize=15)
+def campaign_citadel(level):
+    # Match the working menu sprite path: nearest-neighbor only, no SDL smoothscale.
+    im=ant_environment.image("base-"+str(level),True)
+    if im is None:
+        im=pygame.Surface((48,64),pygame.SRCALPHA)
+        pygame.draw.polygon(im,(154,116,76),[(4,60),(4,24),(24,4),(44,24),(44,60)])
+    ratio=min(100/im.get_width(),70/im.get_height())
+    return pygame.transform.scale(im,(max(1,int(im.get_width()*ratio)),max(1,int(im.get_height()*ratio))))
+
 def draw_background(screen,state):
     level={"ant_base":47,"ant_title":47,"ant_upgrade":48,"ant_equip":43,"ant_shop":44,
            "ant_colony":46,"ant_lab":52,"ant_codex":51,"ant_enemy_codex":51,
