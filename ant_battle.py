@@ -696,7 +696,7 @@ def draw(g,n,empire):
                 if u.cd>u.interval*.90:i=6
                 elif u.cd>u.interval*.75:i=7
                 elif 0<u.cd<u.interval*.15:i=15
-                else:i=8
+                else:i=8+int(g.anim*5)%4
             elif not u.moving and i not in (6,7):i=8+int(g.anim*5)%4
             im=ant_enemy_art.frame(u.key,i,b.boss_phase if u is b.boss else 1)
         if u is b.boss:
