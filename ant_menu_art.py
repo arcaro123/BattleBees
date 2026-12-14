@@ -42,16 +42,26 @@ def draw_background(screen,state):
     screen.blit(bg,(0,0))
     return True
 
+@lru_cache(maxsize=3)
+def showcase_panel(w,h):
+    art=ant_environment.image("map-47")
+    if art is None:return None
+    panel=pygame.transform.scale(art,(w,h+34)).subsurface((0,0,w,h)).copy()
+    veil=pygame.Surface((w,h),pygame.SRCALPHA);veil.fill((12,17,22,82))
+    panel.blit(veil,(0,0))
+    return panel
+
+@lru_cache(maxsize=24)
+def showcase_sprite(queen,w,h):
+    ratio=min((w-52)/queen.get_width(),(h-35)/queen.get_height())
+    return pygame.transform.scale(queen,(max(1,int(queen.get_width()*ratio)),max(1,int(queen.get_height()*ratio))))
+
 def showcase(screen,clock,rect,queen):
     """Fixed-foot queen portrait, with a matching grotto, soft grounded shadow
     and slow ambient motes. Never bounce the entire sprite."""
     r=pygame.Rect(rect)
-    art=ant_environment.image("map-47")
-    if art is not None:
-        panel=pygame.transform.scale(art,(r.w,r.h+34))
-        panel=panel.subsurface((0,0,r.w,r.h)).copy()
-        veil=pygame.Surface(r.size,pygame.SRCALPHA);veil.fill((12,17,22,82))
-        panel.blit(veil,(0,0));screen.blit(panel,r.topleft)
+    panel=showcase_panel(r.w,r.h)
+    if panel is not None:screen.blit(panel,r.topleft)
     else:pygame.draw.rect(screen,(32,39,34),r)
     pygame.draw.rect(screen,(19,17,22),r,4)
     pygame.draw.rect(screen,(155,120,77),r.inflate(-6,-6),1)
@@ -60,9 +70,7 @@ def showcase(screen,clock,rect,queen):
     shadow=pygame.Surface((r.w-60,26),pygame.SRCALPHA)
     for i in range(3):pygame.draw.ellipse(shadow,(8,9,15,34+i*22),(i*16,i*3,shadow.get_width()-i*32,26-i*6))
     screen.blit(shadow,shadow.get_rect(center=(r.centerx,floor-2)))
-    ratio=min((r.w-52)/queen.get_width(),(r.h-35)/queen.get_height())
-    size=(max(1,int(queen.get_width()*ratio)),max(1,int(queen.get_height()*ratio)))
-    im=pygame.transform.scale(queen,size)
+    im=showcase_sprite(queen,r.w,r.h)
     screen.blit(im,im.get_rect(midbottom=(r.centerx,floor+5)))
     for i in range(8):
         x=r.left+16+(i*53+int(clock*(4+i%3)))%(r.w-32)
