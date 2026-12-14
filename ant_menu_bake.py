@@ -27,6 +27,10 @@ def bake(root):
         ratio=min(150/src.get_width(),105/src.get_height())
         thumb=pygame.transform.scale(src,(max(1,int(src.get_width()*ratio)),max(1,int(src.get_height()*ratio))))
         pygame.image.save(thumb,str(portraits/(key+".png")))
+        for mw,mh in ((36,36),(110,75),(150,105)):
+            ratio=min(mw/src.get_width(),mh/src.get_height())
+            im=pygame.transform.scale(src,(max(1,int(src.get_width()*ratio)),max(1,int(src.get_height()*ratio))))
+            pygame.image.save(im,str(portraits/(key+"-"+str(mw)+"x"+str(mh)+".png")))
     # Idle: keep legs planted and body still, flex only the upper antenna tips.
     # Work in the painted native pixel grid, with no interpolation or whole-image bob.
     for path in sorted((root/"assets/ant_visuals").glob("*.png")):
@@ -51,7 +55,7 @@ def bake(root):
             atlas.paste(fr,(i*w,0))
         atlas.save(idle/path.name,optimize=True)
     art._atlas.cache_clear();art.frame.cache_clear();art.portrait.cache_clear();art._portrait_source.cache_clear()
-    assert len(list(portraits.glob("*.png")))==14
+    assert len(list(portraits.glob("*.png")))==56
     assert len(list(enemies.glob("*.png")))==14
     assert len(list(idle.glob("*.png")))==len(list((root/"assets/ant_visuals").glob("*.png")))
     print("Baked BattleAnts enemy animations and grounded menu idle atlases.",flush=True)
