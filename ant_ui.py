@@ -5,6 +5,8 @@ import ant_progression as P
 import empire_world
 import ant_battle
 import ant_environment
+import ant_menu_art
+import ant_enemy_art
 import campaign_bridge as bridge
 import ant_civilization_ui as civilization
 
@@ -50,7 +52,7 @@ def frame(g,n,E,title=None):
     p=E.profile(g)
     theme={"ant_campaign":"stages","ant_upgrade":"upgrade","ant_equip":"equip","ant_shop":"shop","ant_colony":"hive","ant_missions":"missions","ant_daily":"missions","ant_lab":"laboratory"}.get(g.state,"base")
     th=n["THEMES"].get(theme,n["THEMES"]["base"])
-    s.blit(g.hexbg(theme),(0,0))
+    if not ant_menu_art.draw_background(s,g.state):s.blit(g.hexbg(theme),(0,0))
     bc=th["bar"];lt=n["_mix"](bc,(255,255,255),.25);dk=n["_mix"](bc,(0,0,0),.45)
     for y in (0,492):
         pygame.draw.rect(s,bc,(0,y,1080,48))
@@ -83,7 +85,7 @@ def draw(g,n,E):
     def fitcenter(t,x,y,w,font=F,c=fg):tf(t,x,y,w,(font,S),c,center=True)
     def card(r,rar=None):g.card(pygame.Rect(*r),rar)
     def ant(key,x,y,w=90,h=70):
-        fr=empire_world.menu_ant(key,p["evo"].get(key,False),p["mut"].get(key))[int(g.anim*8)%6]
+        fr=ant_menu_art.idle(key,g.anim,p["evo"].get(key,False),p["mut"].get(key))
         cache=(id(fr),w,h)
         if cache not in _ANT_FIT:
             ratio=min(w/fr.get_width(),h/fr.get_height())
@@ -141,7 +143,7 @@ def draw(g,n,E):
               ("Construeix cambres al Gran Formiguer.","Build chambers in the Great Anthill."))
         lines=n["wrap_text"](L(*tips[int(g.anim//8)%len(tips)]),F,365)
         for i,line in enumerate(lines):center(line,760,144+i*29,F)
-        ant("queen",760,350+int(math.sin(g.anim*2)*4),400,202)
+        ant_menu_art.showcase(s,g.anim,(560,248,400,210),ant_menu_art.idle("queen",g.anim,p["evo"].get("queen",False),p["mut"].get("queen")))
         g.btn(pygame.Rect(560,248,400,216),go("ant_living"))
         fitcenter(L("Clica la formiga per entrar al Gran Formiguer","Click the ant to enter the Great Anthill"),760,466,550,F,gold)
         entries=((lambda x,y:n["draw_book"](x,y,13,n["C_DARK"]),go("ant_codex"),0),
@@ -190,7 +192,7 @@ def draw(g,n,E):
                 txt(L("Nivell recomanat","Recommended level")+f": {min(15,1+(num-41)*2)}",r.x+120,r.y+58,S,fc,shadow=False)
                 ids=list(dict.fromkeys(k for k,_,_ in spec["spawns"]))[:3]
                 for i,k in enumerate(ids):
-                    im=n["fit"](ant_battle.surface(n,k,0),36,36);s.blit(im,im.get_rect(center=(r.x+330+i*40,r.y+52)))
+                    im=ant_enemy_art.portrait(k,36,36);s.blit(im,im.get_rect(center=(r.x+330+i*40,r.y+52)))
             tf(f"{num-40}. "+(L(ca,en) if ok else L("Bloquejat","Locked")),r.x+120,r.y+8,235,(M,F,S),fc,shadow=False)
         txt(L("Estrelles: conserva un 60% de vida i guanya en 180 s.","Stars: keep 60% health and win within 180 s."),20,380,S,gold)
         txt(L("Campanya","Campaign")+f": {p['progress']}/{len(levels)}",1058,380,S,gold,right=True)
@@ -268,7 +270,7 @@ def draw(g,n,E):
             pygame.draw.rect(s,(202,110,177),r,2)
             fitcenter(L(*data[:2]),r.centerx,y+24,320,M,gold)
             pygame.draw.ellipse(s,(212,163,91),(x+40,y+85,258,94),2)
-            im=bridge.fit_sprite(g,empire_world.menu_ant(k,True,p["mut"].get(k))[int(g.anim*6)%6],260,152)
+            im=bridge.fit_sprite(g,ant_menu_art.idle(k,g.anim,True,p["mut"].get(k)),260,152)
             s.blit(im,im.get_rect(center=(r.centerx,y+129)))
             fitcenter(L(*P.DESCRIPTIONS[k]),r.centerx,y+205,320,S)
             center(L("Mítica · 2 places","Mythic · 2 slots")+f" · Nv {lv}/3",r.centerx,y+231,F,gold)
@@ -307,13 +309,13 @@ def draw(g,n,E):
             button((x+10,404,230,45),"Actiu" if on else "Equipa","Active" if on else "Equip",lambda k=k:action(P.choose_skin,k),ok and not on,on)
         return True
     if state=="ant_enemy_codex":
-        keys=list(P.ENEMY_NAMES)
+        keys=[k for k in P.ENEMY_NAMES if k in ant_battle.ENEMIES and k in ant_enemy_art.DESIGNS]
         for i,k in enumerate(page(keys,"page_ant_enemy_codex")):
             x=22+(i%4)*264;y=65+(i//4)*206;card((x,y,250,195),"legend" if k in ("corrupt_queen","origin","seal_guardian") else None)
             seen=k in p["seen_enemies"]
             fitcenter(L(*P.ENEMY_NAMES[k]) if seen else L("No descobert","Undiscovered"),x+125,y+20,236,F,gold)
             if seen:
-                im=n["fit"](ant_battle.surface(n,k,int(g.anim*8)%8),150,105);s.blit(im,im.get_rect(center=(x+125,y+83)))
+                im=ant_enemy_art.portrait(k,150,105);s.blit(im,im.get_rect(center=(x+125,y+83)))
                 data=ant_battle.ENEMIES[k];center(f"HP {data[1]} · ATK {data[2]}",x+125,y+158,S)
             else:center("?",x+125,y+96,B)
         button((300,495,210,42),"Formigues","Ants",go("ant_codex"))
@@ -470,11 +472,11 @@ def draw(g,n,E):
         if mode=="mut":
             for i,(k,desc) in enumerate(P.MUTATIONS.items()):
                 x=20+i*350;card((x,108,338,355),"rare")
-                im=bridge.fit_sprite(g,empire_world.menu_ant("queen",True,k)[int(g.anim*6)%6],250,138);s.blit(im,im.get_rect(center=(x+169,218)))
+                im=bridge.fit_sprite(g,ant_menu_art.idle("queen",g.anim,True,k),250,138);s.blit(im,im.get_rect(center=(x+169,218)))
                 fitcenter(L(*desc[:2]),x+169,137,320,M,gold);fitcenter(L(*desc[2:]),x+169,323,320,F)
                 fitcenter(L("Disponible després de l'evolució","Available after evolution"),x+169,407,320,S)
             return True
-        keys=list(E.ANTS) if mode=="ants" else list(P.ENEMY_NAMES)
+        keys=list(E.ANTS) if mode=="ants" else [k for k in P.ENEMY_NAMES if k in ant_battle.ENEMIES and k in ant_enemy_art.DESIGNS]
         seen=p["owned"] if mode=="ants" else p["seen_enemies"]
         center(L("Descoberts","Discovered")+f": {len(seen)}/{len(keys)}",635,73,S,gold)
         for i,k in enumerate(page(keys,"page_codex_"+mode,12)):
@@ -491,7 +493,7 @@ def draw(g,n,E):
                 g.btn(r,lambda k=k:(setattr(g,"ant_detail",k),g._go("ant_detail")))
             else:
                 tf(L(*P.ENEMY_NAMES[k]),r.x+8,r.y+6,236,(F,S),gold)
-                im=n["fit"](ant_battle.surface(n,k,0),110,75);s.blit(im,im.get_rect(center=(r.x+63,r.y+65)))
+                im=ant_enemy_art.portrait(k,110,75);s.blit(im,im.get_rect(center=(r.x+63,r.y+65)))
                 v=ant_battle.ENEMIES[k];txt(f"PV {v[1]}",r.x+125,r.y+48,S,fg);txt(f"ATQ {v[2]}",r.x+125,r.y+66,S,fg)
         return True
     if state=="ant_detail":
@@ -536,7 +538,7 @@ def draw(g,n,E):
             card((330,102,688,348),P.RARITY[k])
             center(L("Arbre d'evolució","Evolution tree"),674,134,M,gold)
             for i,(evo,lab) in enumerate(((False,L("Original","Original")),(True,L("Evolució","Evolution")))):
-                x=500+i*345;im=bridge.fit_sprite(g,empire_world.menu_ant(k,evo)[int(g.anim*6)%6],240,140)
+                x=500+i*345;im=bridge.fit_sprite(g,ant_menu_art.idle(k,g.anim,evo),240,140)
                 s.blit(im,im.get_rect(center=(x,241)));center(lab,x,331,F,gold)
             center(L("+15% vida i atac"," +15% health and attack"),674,368,F,gold)
             ok=p["owned"][k]==15 and not p["evo"].get(k) and p["food"]>=1800 and p["crystals"]>=12
