@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, battleants-menu-bestiary-20261214, battleants-web-regression-fix-20261214, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat, dev/royal-story, dev/campaign-mestratge]
+    branches: [main, battleants-web-stability-20261214, battleants-menu-bestiary-20261214, battleants-web-regression-fix-20261214, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat, dev/royal-story, dev/campaign-mestratge]
   workflow_dispatch:
 
 concurrency:
@@ -131,6 +131,18 @@ jobs:
             build/web
             /tmp/battlebees-release.json
           if-no-files-found: error
+      - name: Test real BattleAnts WebAssembly navigation in Chromium
+        if: github.ref == 'refs/heads/battleants-web-stability-20261214'
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8765 --directory build/web > /tmp/ant-http.log 2>&1 &
+          TEST_URL=http://127.0.0.1:8765/ python -u .github/browser_battleants.py
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref == 'refs/heads/battleants-web-stability-20261214'
+        with:
+          name: battleants-real-browser
+          path: browser-diagnostics/
       - name: Publicar a GitHub Pages (branca gh-pages)
         if: github.ref == 'refs/heads/main'
         uses: JamesIves/github-pages-deploy-action@v4
