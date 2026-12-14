@@ -109,6 +109,13 @@ class Battle:
             if level==41:
                 self.spec["spawns"]=(("corrupt_worker",2.,5.8),("corrupt_guard",12.,15.),("corrupt_shooter",22.,19.))
             if self.spec.get("objective")!="defend":self.spec["enemy_hp"]*=fort
+            else:
+                # Defense already scales with campaign depth and timed assault
+                # waves. Avoid multiplying wave pressure a second time.
+                self.enemy_scale=(1+.09*difficulty)*1.04
+                self.enemy_attack=(1+.065*difficulty)*1.02
+                self.spec["spawns"]=tuple((k,max(2,t*(1-.055*difficulty)),max(4,interval*(1-.043*difficulty))) for k,t,interval in MISSIONS[level]["spawns"])
+                self.base_income=13.
         if challenge:
             self.spec["spawns"]=tuple((k,t,max(4,interval*.8)) for k,t,interval in self.spec["spawns"])
             self.spec["enemy_hp"]*=1.35
