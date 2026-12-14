@@ -211,10 +211,11 @@ def draw_credits(g,n):
     g.ui_button(pygame.Rect(720,466,172,55),L(g,"Més avall","Scroll down"),lambda:setattr(g,"credit_offset",min(len(CREDITS)*34+96,g.credit_offset+170)),True,n["FONT_S"])
 def draw_ant_title(g,n,E):
     s=n["screen"];W,H=n["W"],n["H"];p=E.profile(g)
-    g._bg("bg_empire_37")
-    g._veil(.20,(50,25,16))
+    import ant_menu_art
+    if not ant_menu_art.draw_background(s,"ant_title"):g._bg("bg_empire_37")
+    g._veil(.12,(31,20,23))
     for j,key in enumerate(("worker","scout","harvester","guard")):
-        x=int((g.anim*(24+j*5)+j*255)%(W+120))-60;y=366+(j%2)*38
+        x=int((g.anim*(24+j*5)+j*255)%(W+120))-60;y=390
         im=fit_sprite(g,empire_world.menu_ant(key)[int(g.anim*7+j)%6],90,65)
         s.blit(im,im.get_rect(midbottom=(x,y)))
     if not hasattr(g,"ant_logo"):g.ant_logo=g.build_logo("BattleAnts")
@@ -231,7 +232,7 @@ def draw_ant_title(g,n,E):
     btn((544,407,146,40),"El tutorial","Tutorial",lambda:g._go("ant_help"),font=n["FONT_S"])
     btn((850,14,216,42),"Notícies","News",lambda:g._go("ant_news"),font=n["FONT"])
     key="queen"
-    im=fit_sprite(g,empire_world.menu_ant(key)[int(g.anim*6)%6],320,202)
+    im=fit_sprite(g,ant_menu_art.idle(key,g.anim),320,202)
     g._glow(881,324,111,(218,134,65),55)
     r=im.get_rect(center=(879,324));s.blit(im,r)
     g.btn(r,lambda:g._go("ant_living"))
