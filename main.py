@@ -11711,7 +11711,21 @@ async def _main_inner():
             if g.quit_req:
                 return
             chosen=selected_music_for_game(g)
-            music_play(chosen if chosen in AUDIO["music"] else music_for_game(g))
+            # Music uses the browser audio clock; the SDL mixer handles SFX.
+            browser_music=False
+            if WEB:
+                try:
+                    opts=AUDIO["opts"] or g.sv["opts"]
+                    gain=opts.get("music_volume",opts.get("volume",.6))*.55 if opts.get("music",True) else 0.
+                    browser_music=bool(_ls_window().battleMusic.select("combat" if chosen=="approved_combat" else "menu",gain))
+                except Exception:
+                    pass
+            if browser_music:
+                if AUDIO["cur"] is not None:
+                    for channel in AUDIO["channels"]:channel.stop()
+                    AUDIO["cur"]=None
+            else:
+                music_play(chosen if chosen in AUDIO["music"] else music_for_game(g))
             # No invisible drawing: reserve hidden callbacks for simulation.
             if not hidden:
                 g.draw()
