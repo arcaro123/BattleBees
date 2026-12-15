@@ -4051,11 +4051,12 @@ def build_audio(progress=None):
 
 def get_audio(progress=None):
     baked = _asset_path("sounds.bin")
-    if (WEB or not HAS_PIL) and os.path.exists(baked):   # web: so pre-generat
+    if os.path.exists(baked):
         with open(baked, "rb") as f:
             data = pickle.load(f)
-        return {"sfx": {k: zlib.decompress(v) for k, v in data["sfx"].items()},
-                "music": {k: zlib.decompress(v) for k, v in data["music"].items()}}
+        if WEB or not HAS_PIL or all(k in data["music"] for k in ("approved_menu","approved_combat")):
+            return {"sfx": {k: zlib.decompress(v) for k, v in data["sfx"].items()},
+                    "music": {k: zlib.decompress(v) for k, v in data["music"].items()}}
     path = os.path.join(data_dir(), "sounds_cache.bin")
     h = _src_hash("AUDIO_START", "AUDIO_END")
     try:
@@ -5420,6 +5421,11 @@ def music_for_game(g):
             return "boss" if g.stage.get("empire_boss") else "tense"
         return MUSIC_BY_BG.get(g.stage["bg"], "calm")
     return "calm" if g.state == "title" else "hive"
+
+
+def selected_music_for_game(g):
+    """The two approved tracks are shared by both factions."""
+    return "approved_combat" if g.state in ("play","ant_battle") else "approved_menu"
 
 
 def relic_sound(found):
@@ -11704,7 +11710,8 @@ async def _main_inner():
                 g.anim += dt
             if g.quit_req:
                 return
-            music_play(music_for_game(g))
+            chosen=selected_music_for_game(g)
+            music_play(chosen if chosen in AUDIO["music"] else music_for_game(g))
             # No invisible drawing: reserve hidden callbacks for simulation.
             if not hidden:
                 g.draw()

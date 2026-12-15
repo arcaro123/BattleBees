@@ -10,6 +10,33 @@ import pygame
 import main as B
 import survival_bosses as S
 out=B.build_audio()
+# Decode only the two approved source loops; verify their byte identity.
+import base64,hashlib,subprocess
+approved={}
+key=None
+for line in (root/".github/approved_music_loops.txt").read_text().splitlines():
+    if line.startswith(("menu ","combat ")):
+        key,digest,size,samples=line.split()
+        approved[key]=dict(digest=digest,size=int(size),samples=int(samples),chunks=[])
+    elif line=="END":
+        key=None
+    elif key:
+        approved[key]["chunks"].append(line)
+assert set(approved)=={"menu","combat"}
+for key,entry in approved.items():
+    ogg=base64.b64decode("".join(entry["chunks"]),validate=True)
+    assert len(ogg)==entry["size"] and hashlib.sha256(ogg).hexdigest()==entry["digest"],key
+    pcm=subprocess.run(["ffmpeg","-v","error","-f","ogg","-i","pipe:0","-f","s16le","-ac","1","-ar",str(B.SR),"pipe:1"],input=ogg,stdout=subprocess.PIPE,check=True).stdout
+    # Vorbis may retain a short codec padding; keep the exact musical duration.
+    count=entry["samples"]
+    assert abs(len(pcm)//2-count)<1024,(key,len(pcm)//2,count)
+    pcm=pcm[:count*2]
+    samples=array.array("h");samples.frombytes(pcm)
+    peak=max(abs(v) for v in samples)
+    if peak>28500:
+        samples=array.array("h",(round(v*28500/peak) for v in samples))
+    out["music"]["approved_"+key]=samples.tobytes()
+    print("Approved loop",key,len(pcm)//2/B.SR,"seconds",entry["digest"],flush=True)
 for group in out.values():
     for key,raw in group.items():
         samples=array.array("h");samples.frombytes(raw)
@@ -55,6 +82,21 @@ assert B.AUDIO["cur"]=="guardian_amber_final"
 assert B.AUDIO["chan"].get_busy()
 assert abs(B.AUDIO["music"]["guardian_amber_final"].get_volume()-.3*.55)<.03
 assert B.AUDIO["opts"]["sfx_volume"]==.8
+# Validate the actual two-track playback selector used by the game loop.
+for state in ("title","base","stages","upgrade","ant_title","ant_base","ant_campaign","ant_codex","win","lose","ant_result"):
+    assert B.selected_music_for_game(SimpleNamespace(state=state))=="approved_menu",state
+for state in ("play","ant_battle"):
+    assert B.selected_music_for_game(SimpleNamespace(state=state))=="approved_combat",state
+B.music_play("approved_menu")
+assert B.AUDIO["cur"]=="approved_menu" and B.AUDIO["chan"].get_busy()
+ch=B.AUDIO["chan"]
+B.music_play(B.selected_music_for_game(SimpleNamespace(state="ant_base")))
+assert B.AUDIO["chan"] is ch and B.AUDIO["cur"]=="approved_menu"
+B.music_play(B.selected_music_for_game(SimpleNamespace(state="play")))
+assert B.AUDIO["cur"]=="approved_combat" and B.AUDIO["chan"].get_busy()
+ch=B.AUDIO["chan"]
+B.music_play(B.selected_music_for_game(SimpleNamespace(state="ant_battle")))
+assert B.AUDIO["chan"] is ch and B.AUDIO["cur"]=="approved_combat"
 B.IMG=B.HeadlessImg()
 # Same boss scheduling and final theme across all four simulation speeds.
 for speed in (1,2,3,4):
@@ -82,7 +124,7 @@ with (root/"assets/sounds.bin").open("wb") as f:
 preview=Path("/tmp/battlebees-audio");preview.mkdir(exist_ok=True)
 for group,items in out.items():
     for key,raw in items.items():
-        if key.startswith(("guardian_","enter_","impact_","bee_","relic_")) or key in ("hive","victory","defeat"):
+        if key.startswith(("guardian_","enter_","impact_","bee_","relic_")) or key in ("hive","victory","defeat","approved_menu","approved_combat"):
             with wave.open(str(preview/(key+".wav")),"wb") as f:
                 f.setnchannels(1);f.setsampwidth(2);f.setframerate(B.SR);f.writeframes(raw)
 print("Audio validated:",len(out["music"]),"tracks,",len(out["sfx"]),"effects;",(root/"assets/sounds.bin").stat().st_size,"packed bytes")

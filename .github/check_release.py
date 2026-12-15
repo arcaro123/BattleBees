@@ -30,6 +30,9 @@ with zipfile.ZipFile(apk) as z:
     audio_bytes=z.read(audio_paths[0])
     assert audio_bytes==Path("assets/sounds.bin").read_bytes(),"Stale or changed audio pack"
     audio=pickle.loads(audio_bytes)
+    for key,frames in (("approved_menu",445067),("approved_combat",323265)):
+        raw=zlib.decompress(audio["music"][key])
+        assert abs(len(raw)//2-frames)<1024,key
     for k in ("amber","obsidian","void","forest","dragon"):
         for suffix in ("","_final"):
             assert len(zlib.decompress(audio["music"]["guardian_"+k+suffix]))>32000,k

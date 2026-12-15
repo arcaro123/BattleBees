@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, battleants-web-stability-20261214, battleants-menu-bestiary-20261214, battleants-web-regression-fix-20261214, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat, dev/royal-story, dev/campaign-mestratge]
+    branches: [main, battle-music-bm1-bc1-20261215, battleants-web-stability-20261214, battleants-menu-bestiary-20261214, battleants-web-regression-fix-20261214, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat, dev/royal-story, dev/campaign-mestratge]
   workflow_dispatch:
 
 concurrency:
@@ -39,6 +39,7 @@ jobs:
           python .github/test_relics.py
           python .github/test_titan.py
           python .github/test_guardians.py
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python .github/bake_adaptive_audio.py
           python .github/test_hive_expansion.py
           python .github/test_campaign_mastery.py
