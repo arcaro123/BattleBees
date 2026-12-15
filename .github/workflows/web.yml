@@ -2,7 +2,7 @@ name: Versió web (pygbag)
 
 on:
   push:
-    branches: [main, battle-music-bm1-bc1-20261215, battleants-web-stability-20261214, battleants-menu-bestiary-20261214, battleants-web-regression-fix-20261214, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat, dev/royal-story, dev/campaign-mestratge]
+    branches: [main, battle-music-continuous-20261215, battle-music-bm1-bc1-20261215, battleants-web-stability-20261214, battleants-menu-bestiary-20261214, battleants-web-regression-fix-20261214, dev/classic-tita-minut30, dev/avantatges-torres, dev/reliquies-bossos-so, dev/bossos-art-final, dev/expansio-rusc, dev/rusc-admin, dev/menu-original-tabs, dev/reina-cura-dues, dev/imperi-oblidat, dev/bee-visuals, dev/formicaria-completa, dev/battleants-paritat, dev/royal-story, dev/campaign-mestratge]
   workflow_dispatch:
 
 concurrency:
@@ -123,6 +123,10 @@ jobs:
         run: python .github/install_background.py build/web/index.html
       - name: Instal·lar la pantalla de càrrega del rusc
         run: python .github/install_loading.py .
+      - name: Instal·lar i verificar la música contínua
+        run: |
+          python .github/install_continuous_music.py
+          node .github/test_continuous_music.js
       - name: Verificar el paquet web definitiu
         run: python .github/check_release.py
       - uses: actions/upload-artifact@v4
