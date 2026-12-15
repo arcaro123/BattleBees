@@ -4051,11 +4051,12 @@ def build_audio(progress=None):
 
 def get_audio(progress=None):
     baked = _asset_path("sounds.bin")
-    if os.path.exists(baked):   # Prefer the validated pack, including approved loops, on web and desktop
+    if os.path.exists(baked):
         with open(baked, "rb") as f:
             data = pickle.load(f)
-        return {"sfx": {k: zlib.decompress(v) for k, v in data["sfx"].items()},
-                "music": {k: zlib.decompress(v) for k, v in data["music"].items()}}
+        if WEB or not HAS_PIL or all(k in data["music"] for k in ("approved_menu","approved_combat")):
+            return {"sfx": {k: zlib.decompress(v) for k, v in data["sfx"].items()},
+                    "music": {k: zlib.decompress(v) for k, v in data["music"].items()}}
     path = os.path.join(data_dir(), "sounds_cache.bin")
     h = _src_hash("AUDIO_START", "AUDIO_END")
     try:
@@ -11709,7 +11710,8 @@ async def _main_inner():
                 g.anim += dt
             if g.quit_req:
                 return
-            music_play(selected_music_for_game(g))
+            chosen=selected_music_for_game(g)
+            music_play(chosen if chosen in AUDIO["music"] else music_for_game(g))
             # No invisible drawing: reserve hidden callbacks for simulation.
             if not hidden:
                 g.draw()
