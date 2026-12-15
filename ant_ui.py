@@ -72,7 +72,72 @@ def frame(g,n,E,title=None):
     if g.state=="ant_detail":target="ant_codex"
     g.ui_button(pygame.Rect(8,495,80,42),"<",lambda:g._go(target),True,B)
     return L,p
+def _browser_render_status(g,error=""):
+    """Expose only screen/render status, never save data, for browser smoke tests."""
+    if not __import__("sys").platform=="emscripten":return
+    state=g.state
+    if state=="ant_codex":state+=":"+getattr(g,"ant_codex_mode","ants")
+    page=(getattr(g,"ant_campaign_page",0) if g.state=="ant_campaign" else getattr(g,"page_codex_enemies",0) if state=="ant_codex:enemies" else getattr(g,"page_ant_enemy_codex",0) if g.state=="ant_enemy_codex" else 0)
+    status=(state,error,page)
+    if getattr(g,"_ant_render_status",None)==status:return
+    g._ant_render_status=status
+    try:
+        import platform
+        doc=platform.window.document.documentElement
+        doc.setAttribute("data-ant-screen",state)
+        doc.setAttribute("data-ant-error",error)
+        doc.setAttribute("data-ant-page",str(page))
+    except Exception:pass
+
 def draw(g,n,E):
+    if g.state not in STATES:return False
+    # Keep recoverable UI exceptions from terminating the entire web game.
+    # Do not mask failures during native validation.
+    web=__import__("sys").platform=="emscripten"
+    if not web:return _draw(g,n,E)
+    try:
+        value=_draw(g,n,E)
+        _browser_render_status(g)
+        return value
+    except Exception as exc:
+        if g.state not in ("ant_campaign","ant_codex","ant_enemy_codex"):raise
+        import traceback
+        traceback.print_exc()
+        _browser_render_status(g,type(exc).__name__+": "+str(exc))
+        return _safe_navigation(g,n,E)
+
+def _safe_navigation(g,n,E):
+    """Minimal recovery view with functional mission and bestiary buttons."""
+    s=n["screen"];F=n["FONT"];M=n["FONT_M"];S=n["FONT_S"];B=n["FONT_B"]
+    p=E.profile(g);en=g.sv["opts"].get("language")=="en"
+    L=lambda ca,eng:eng if en else ca
+    g.hits=[];s.fill((36,31,34))
+    n["txt"](L("Mode de recuperació","Recovery mode"),20,14,M,n["C_GOLD"])
+    if g.state=="ant_campaign":
+        levels=sorted(ant_battle.MISSIONS)
+        pg=max(0,min(2,getattr(g,"ant_campaign_page",min(p["progress"],14)//6)))
+        for i,lv in enumerate(levels[pg*6:pg*6+6]):
+            r=pygame.Rect(20+i%2*530,65+i//2*116,510,100)
+            g.ui_button(r,str(lv-40)+". "+L(*ant_battle.MISSIONS[lv]["name"]),lambda lv=lv:ant_battle.begin(g,lv,E),lv<=41+p["progress"],F)
+        g.ui_button(pygame.Rect(850,420,210,48),L("Supervivència","Survival"),lambda:ant_battle.begin_survival(g,E),p["progress"]>=3,F)
+        attr="ant_campaign_page"
+    else:
+        keys=list(P.ENEMY_NAMES)
+        pg=max(0,min(1,getattr(g,"page_ant_enemy_codex",0)))
+        for i,k in enumerate(keys[pg*8:pg*8+8]):
+            x=20+i%4*264;y=65+i//4*195
+            pygame.draw.rect(s,(64,49,42),(x,y,250,180))
+            known=k in p["seen_enemies"]
+            n["txt_fit"](L(*P.ENEMY_NAMES[k]) if known else L("No descobert","Undiscovered"),x+10,y+20,230,(F,S),n["C_GOLD"])
+            if known and k in ant_battle.ENEMIES:
+                v=ant_battle.ENEMIES[k];n["txt"](f"PV {v[1]} · ATQ {v[2]}",x+10,y+72,F,n["C_TXT"])
+        attr="page_ant_enemy_codex"
+    g.ui_button(pygame.Rect(8,495,80,42),"<",lambda:g._go("ant_base"),True,B)
+    g.ui_button(pygame.Rect(98,495,60,42),"<",lambda:setattr(g,attr,pg-1),pg>0,F)
+    g.ui_button(pygame.Rect(204,495,60,42),">",lambda:setattr(g,attr,pg+1),pg<(2 if g.state=="ant_campaign" else 1),F)
+    return True
+
+def _draw(g,n,E):
     if g.state not in STATES:return False
     if g.state=="ant_title":bridge.draw_ant_title(g,n,E);return True
     if g.state=="ant_civilization":return civilization.draw(g,n,E)
@@ -176,13 +241,14 @@ def draw(g,n,E):
         levels=[(lv,*spec["name"]) for lv,spec in sorted(ant_battle.MISSIONS.items())]
         pages=(len(levels)+5)//6
         pg=max(0,min(pages-1,getattr(g,"ant_campaign_page",min(p["progress"],len(levels)-1)//6)))
+        g.ant_campaign_page=pg
         for j,(num,ca,en) in enumerate(levels[pg*6:(pg+1)*6]):
             r=pygame.Rect(20+(j%2)*490,56+(j//2)*100,470,92)
             ok=num<=41+p["progress"];done=num<41+p["progress"];spec=ant_battle.MISSIONS[num]
             g.ui_button(r,"",lambda num=num:ant_battle.begin(g,num,E),ok)
             fc=n["C_DARK"] if ok else (126,114,100)
             if ok:
-                im=n["fit"](ant_battle.finale.citadel(num),100,70);s.blit(im,im.get_rect(center=(r.x+56,r.centery)))
+                im=ant_menu_art.campaign_citadel(num);s.blit(im,im.get_rect(center=(r.x+56,r.centery)))
                 lab=L("SUPERAT","CLEARED") if done else L("NOU!","NEW!")
                 tw=S.size(lab)[0]+16;tag=pygame.Rect(r.right-tw-6,r.y+6,tw,18)
                 pygame.draw.rect(s,(70,128,62) if done else (196,64,52),tag,border_radius=8)
