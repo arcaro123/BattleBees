@@ -31,7 +31,11 @@ for key,entry in approved.items():
     count=entry["samples"]
     assert abs(len(pcm)//2-count)<1024,(key,len(pcm)//2,count)
     pcm=pcm[:count*2]
-    out["music"]["approved_"+key]=pcm
+    samples=array.array("h");samples.frombytes(pcm)
+    peak=max(abs(v) for v in samples)
+    if peak>28500:
+        samples=array.array("h",(round(v*28500/peak) for v in samples))
+    out["music"]["approved_"+key]=samples.tobytes()
     print("Approved loop",key,len(pcm)//2/B.SR,"seconds",entry["digest"],flush=True)
 for group in out.values():
     for key,raw in group.items():
