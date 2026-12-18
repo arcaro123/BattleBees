@@ -84,6 +84,7 @@ jobs:
           compile(Path("main.py").read_bytes(), "main.py", "exec")
           p = Path("build/web/index.html")
           s = p.read_text(encoding="utf-8")
+          s = re.sub(r'<html[^>]*>', '<html lang="ca">', s, count=1)
           for key, value in (("fb_ar", "2.0"), ("fb_width", '"1080"'), ("fb_height", '"540"')):
               s, count = re.subn(r"("+key+r"\s*:\s*)(?:\"[^\"]*\"|[\d.]+)", lambda m: m[1] + value, s, count=1)
               assert count == 1, key
